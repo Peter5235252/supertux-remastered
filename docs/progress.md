@@ -4,13 +4,15 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
+**Last updated:** 2026-12-07. **Working on now:** Phase 2b (CI workflows), one agent.
+
 ## Overview
 
 | Phase | What | Status |
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | In progress (2a done, 2b next) |
+| 2 | CI, tests, release pipeline | In progress (2a done, 2b running) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -53,9 +55,15 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 ## Phase 2: CI, tests, release pipeline (In progress)
 
-- **2a, unit tests and ctest**: Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
+- **2a, unit tests and ctest** (`6def676`): Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
 - Bug found by the new tests and fixed: `Color::YELLOW` was white (`src/video/color.hpp:163`), so editor notifications, tooltip labels and the collision debug overlay that ask for yellow now actually draw yellow.
-- **2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures**: In progress. Also diagnosing why `binaries.yml` has failed on every `main` run since Nov 1.
+- **2b, CI workflows**: In progress. Scope:
+  - Find and fix why `binaries.yml` has failed on every `main` run since Nov 1 (known: the render smoke check greps log lines without `--verbose`).
+  - One publish job for the `test-build` release instead of three racing jobs.
+  - Remove `|| true` and `2>/dev/null` masks in macOS packaging.
+  - Retarget or delete the `master`-only workflows; add ctest to Linux CI.
+  - Delete or disarm workflows that push to upstream SuperTux (translations, wiki, S3, download.supertux.org).
+  - Pin Cppcheck; lint every workflow with actionlint; point README badges at this fork.
 - 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
 - 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.
@@ -63,6 +71,20 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 ## Phase 3 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
+
+## Commit log
+
+| Commit | What |
+|---|---|
+| `8b0bf86` | Phased improvement plan |
+| `cc58ffb` | Phase 0: local build and smoke-test harness |
+| `e73b8b4` | Phase 1A: TLS, rename leak, safe process spawning, null checks |
+| `0676697` | Phase 1B: options menu fixes |
+| `5ba89e4` | Phase 1C: jump buffer, backgrounds, script calls, coin drain, Plant |
+| `556fc9c` | Phase 1D+E: touch controls, haptics, audio streams |
+| `add4a67` | Phase 1F+G: editor save errors, community links |
+| `335f39c` | Progress tracker added |
+| `6def676` | Phase 2a: unit test suite (59 tests), `Color::YELLOW` fix |
 
 ## Open decisions for the owner
 
