@@ -297,6 +297,10 @@ static void load_level(const std::string& filename)
   {
     throw std::runtime_error("Can't start level without active level.");
   }
+  else if (!GameSession::current()->has_savegame())
+  {
+    throw std::runtime_error("Can't load level without a savegame.");
+  }
   else
   {
     ScreenManager::current()->push_screen(std::make_unique<GameSession>(filename, GameSession::current()->get_savegame()));
@@ -766,7 +770,7 @@ static void resume_target_timer()
  */
 static void override_item_pocket(const std::string& allow)
 {
-  if (!GameSession::current()) return;
+  if (!GameSession::current() || !GameSession::current()->has_savegame()) return;
   GameSession::current()->get_savegame().get_player_status().m_override_item_pocket = ::Level::get_setting_from_name(allow);
 }
 
@@ -777,7 +781,7 @@ static void override_item_pocket(const std::string& allow)
  */
 static std::string is_item_pocket_overridden()
 {
-  if (!GameSession::current()) return "off";
+  if (!GameSession::current() || !GameSession::current()->has_savegame()) return "off";
   return ::Level::get_setting_name(GameSession::current()->get_savegame().get_player_status().m_override_item_pocket);
 }
 
@@ -787,7 +791,7 @@ static std::string is_item_pocket_overridden()
  */
 static bool is_item_pocket_allowed()
 {
-  if (!GameSession::current()) return false;
+  if (!GameSession::current() || !GameSession::current()->has_savegame()) return false;
   return GameSession::current()->get_savegame().get_player_status().is_item_pocket_allowed();
 }
 

@@ -52,6 +52,68 @@ size_t my_curl_string_append(void* ptr, size_t size, size_t nmemb, void* userdat
 }
 
 #ifdef NETWORKING
+#ifdef __ANDROID__
+/** Mozilla CA bundle shipped in the game data (loaded once). The system CA
+    directory is not usable: its files are named with OpenSSL's old subject
+    hash, which the OpenSSL used by curl doesn't look up. */
+const std::string& android_ca_bundle()
+{
+  static const std::string bundle = []() {
+    std::string data;
+    PHYSFS_File* file = PHYSFS_openRead("certs/cacert.pem");
+    if (!file)
+    {
+      log_warning << "Failed to open certs/cacert.pem: "
+                  << PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()) << std::endl;
+      return data;
+    }
+    const PHYSFS_sint64 length = PHYSFS_fileLength(file);
+    if (length > 0)
+    {
+      data.resize(static_cast<size_t>(length));
+      if (PHYSFS_readBytes(file, &data[0], static_cast<PHYSFS_uint64>(length)) != length)
+      {
+        log_warning << "Failed to read certs/cacert.pem" << std::endl;
+        data.clear();
+      }
+    }
+    PHYSFS_close(file);
+    return data;
+  }();
+  return bundle;
+}
+#endif
+
+/** Enable TLS certificate verification and make sure a CA store is found. */
+void setup_tls(CURL* handle)
+{
+  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYPEER, 1L);
+  curl_easy_setopt(handle, CURLOPT_SSL_VERIFYHOST, 2L);
+#if defined(_WIN32) && defined(CURLSSLOPT_NATIVE_CA)
+  // vcpkg's curl uses Schannel (native store) by default; if it was built
+  // with OpenSSL instead, this makes it use the Windows certificate store.
+  curl_easy_setopt(handle, CURLOPT_SSL_OPTIONS, static_cast<long>(CURLSSLOPT_NATIVE_CA));
+#elif defined(__ANDROID__)
+#ifdef CURLOPT_CAINFO_BLOB
+  const std::string& bundle = android_ca_bundle();
+  if (!bundle.empty())
+  {
+    curl_blob blob;
+    blob.data = const_cast<char*>(bundle.data());
+    blob.len = bundle.size();
+    blob.flags = CURL_BLOB_COPY;
+    curl_easy_setopt(handle, CURLOPT_CAINFO_BLOB, &blob);
+  }
+  else
+  {
+    log_warning << "No CA bundle available; HTTPS downloads will fail." << std::endl;
+  }
+#else
+  log_warning << "libcurl is too old for CURLOPT_CAINFO_BLOB; HTTPS downloads may fail." << std::endl;
+#endif
+#endif
+}
+
 size_t my_curl_physfs_write(void* ptr, size_t size, size_t nmemb, void* userdata)
 {
   PHYSFS_file* f = static_cast<PHYSFS_file*>(userdata);
@@ -271,7 +333,7 @@ public:
       curl_easy_setopt(m_handle, CURLOPT_URL, url.c_str());
       // cppcheck-suppress unknownMacro
       curl_easy_setopt(m_handle, CURLOPT_USERAGENT, "SuperTux/" PACKAGE_VERSION " libcURL");
-      curl_easy_setopt(m_handle, CURLOPT_SSL_VERIFYPEER, 0);
+      setup_tls(m_handle);
 
       curl_easy_setopt(m_handle, CURLOPT_WRITEDATA, this);
       curl_easy_setopt(m_handle, CURLOPT_WRITEFUNCTION, &Transfer::on_data_wrap);
@@ -505,7 +567,7 @@ Downloader::download(const std::string& url,
   curl_easy_setopt(curl_handle, CURLOPT_NOSIGNAL, 1);
   curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, 1);
   curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1);
-  curl_easy_setopt(curl_handle, CURLOPT_SSL_VERIFYPEER, 0);
+  setup_tls(curl_handle);
 
   CURLcode result = curl_easy_perform(curl_handle);
   curl_easy_cleanup(curl_handle);

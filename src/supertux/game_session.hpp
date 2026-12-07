@@ -144,6 +144,7 @@ public:
   // TODO: Use pointer instead of reference. m_savegame can be NULL when the
   //   editor is active; this results in many cases where people check
   //   Editor::is_active()
+  bool has_savegame() const { return m_savegame != nullptr; }
   Savegame& get_savegame() const {
     assert(m_savegame != nullptr);
     return *m_savegame;

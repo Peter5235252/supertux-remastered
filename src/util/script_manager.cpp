@@ -48,6 +48,12 @@ ScriptManager::clear_tmp()
 {
   m_watcher.clear();
   char** files = PHYSFS_enumerateFiles(TMP_DIR);
+  if (!files)
+  {
+    log_warning << "Failed to enumerate \"" << TMP_DIR << "\": "
+                << PHYSFS_getLastErrorCode() << std::endl;
+    return;
+  }
 
   for (char** f = files; *f; ++f)
   {

@@ -18,6 +18,7 @@
 #include "supertux/globals.hpp"
 
 #include <physfs.h>
+#include <cerrno>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
@@ -27,6 +28,8 @@
 #ifndef WIN32
 #include <unistd.h>
 #include <spawn.h>
+#include <sys/wait.h>
+#include <thread>
 #endif
 #include <vector>
 #if defined(WIN32)
@@ -232,6 +235,12 @@ bool remove(const std::string& path)
 bool
 rename(const std::string& old_filename, const std::string& new_filename)
 {
+  if (old_filename == new_filename)
+  {
+    // Nothing to do; opening for write below would truncate the source.
+    return true;
+  }
+
   std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> oldfile
     { PHYSFS_openRead(old_filename.c_str()), PHYSFS_close };
 
@@ -240,27 +249,71 @@ rename(const std::string& old_filename, const std::string& new_filename)
     return false;
   }
 
-  size_t oldfile_len = PHYSFS_fileLength(oldfile.get());
-  char* oldfile_data = new char[oldfile_len];
-
-  if (PHYSFS_readBytes(oldfile.get(), oldfile_data, oldfile_len) != oldfile_len)
+  const PHYSFS_sint64 length = PHYSFS_fileLength(oldfile.get());
+  if (length < 0)
   {
-    // give up to be safe
-    delete[] oldfile_data;
     return false;
   }
 
-  std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> newfile =
-    { PHYSFS_openWrite(new_filename.c_str()), PHYSFS_close };
-  if (PHYSFS_writeBytes(newfile.get(), oldfile_data, oldfile_len) != oldfile_len)
+  const size_t oldfile_len = static_cast<size_t>(length);
+  std::vector<char> oldfile_data(oldfile_len);
+
+  if (oldfile_len > 0 &&
+      PHYSFS_readBytes(oldfile.get(), oldfile_data.data(), oldfile_len) !=
+        static_cast<PHYSFS_sint64>(oldfile_len))
   {
-    delete[] oldfile_data;
+    // give up to be safe
+    return false;
+  }
+
+  std::unique_ptr<PHYSFS_File, decltype(&PHYSFS_close)> newfile
+    { PHYSFS_openWrite(new_filename.c_str()), PHYSFS_close };
+  if (!newfile)
+  {
+    return false;
+  }
+
+  if (oldfile_len > 0 &&
+      PHYSFS_writeBytes(newfile.get(), oldfile_data.data(), oldfile_len) !=
+        static_cast<PHYSFS_sint64>(oldfile_len))
+  {
+    return false;
+  }
+
+  // Close the destination so it is flushed before the source is deleted.
+  if (!PHYSFS_close(newfile.release()))
+  {
     return false;
   }
 
   oldfile.reset();
   return PHYSFS_delete(old_filename.c_str()) != 0;
 }
+
+#if !defined(WIN32) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__)
+namespace {
+
+/** Spawn a program without a shell and reap it in the background, so it
+    neither blocks the UI nor stays around as a zombie. */
+bool spawn_detached(const char* program, const char* arg)
+{
+  const char* argv[] = { program, arg, nullptr };
+  pid_t proc;
+  if (posix_spawnp(&proc, program, nullptr, nullptr,
+                   const_cast<char* const*>(argv), environ) != 0)
+  {
+    return false;
+  }
+
+  std::thread([proc]() {
+    int status;
+    while (waitpid(proc, &status, 0) < 0 && errno == EINTR) {}
+  }).detach();
+  return true;
+}
+
+} // namespace
+#endif
 
 void open_path(const std::string& path)
 {
@@ -270,23 +323,19 @@ void open_path(const std::string& path)
 #elif defined(_WIN32) || defined (_WIN64)
   ShellExecute(NULL, "open", path.c_str(), NULL, NULL, SW_SHOWNORMAL);
 #elif defined(__EMSCRIPTEN__)
-  emscripten_run_script(("window.supertux_download('" + path + "');").c_str());
+  // Pass the path as data, never as part of the script source.
+  EM_ASM({ window.supertux_download(UTF8ToString($0)); }, path.c_str());
 #else
-  // TODO Use posix_spawn
   #if defined(__APPLE__)
-  std::string cmd = "open \"" + path + "\"";
+  const char* opener = "open";
   #else
-  std::string cmd = "xdg-open \"" + path + "\"";
+  const char* opener = "xdg-open";
   #endif
 
-  int ret = system(cmd.c_str());
-  if (ret < 0)
+  // No shell involved: the path is passed as a single argv entry.
+  if (!spawn_detached(opener, path.c_str()))
   {
-    log_fatal << "failed to spawn: " << cmd << std::endl;
-  }
-  else if (ret > 0)
-  {
-    log_fatal << "error " << ret << " while executing: " << cmd << std::endl;
+    log_fatal << "failed to spawn: " << opener << " " << path << std::endl;
   }
 #endif
 }
@@ -312,9 +361,7 @@ open_editor(const std::string& filename)
   }
 
 #ifndef WIN32
-  const char *argv[] = { editor.c_str(), filename.c_str(), NULL };
-  pid_t proc;
-  if (posix_spawnp(&proc, editor.c_str(), NULL, NULL, const_cast<char** const>(argv), environ) != 0)
+  if (!spawn_detached(editor.c_str(), filename.c_str()))
   {
     log_fatal << "Failed to spawn editor: " << editor << std::endl;
   }
