@@ -11,11 +11,13 @@
 #include <SDL3/SDL.h>
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
 #include "video/blend.hpp"
 
+#include "video/color.hpp"
 #include "video/gl.hpp"
 #include "video/painter.hpp"
 #include "video/renderer.hpp"
@@ -29,6 +31,8 @@ class WebGLTexture final : public Texture
 {
 public:
   WebGLTexture(const SDL_Surface& image, const Sampler& sampler);
+  /** RGBA8 render target (linear filtering, clamped), cleared to black. */
+  WebGLTexture(int width, int height);
   ~WebGLTexture() override;
 
   void reload(const SDL_Surface& image) override;
@@ -39,16 +43,46 @@ public:
   int get_image_height() const override { return m_height; }
 
   GLuint get_handle() const { return m_handle; }
+  /** Framebuffer rendering into this texture; 0 for plain textures. */
+  GLuint get_framebuffer() const { return m_framebuffer; }
 
 private:
   void upload(const SDL_Surface& image);
 
   GLuint m_handle;
+  GLuint m_framebuffer;
   int m_width;
   int m_height;
 };
 
 class WebGLVideoSystem;
+
+/** Which pass the video system is recording draws for. */
+enum class WebGLPass { NONE, LIGHTMAP, SCREEN };
+
+/** State shared by all primitives of one batched draw call. */
+struct WebGLDrawState
+{
+  GLuint texture = 0;
+  Blend blend = Blend::BLEND;
+  bool lines = false;
+  int blur_radius = 0; // 0: none
+  bool clip_enabled = false;
+  SDL_Rect clip_rect{0, 0, 0, 0}; // logical pixels
+  float animate_x = 0.0f;
+  float animate_y = 0.0f;
+
+  bool operator==(const WebGLDrawState& o) const
+  {
+    return texture == o.texture && blend == o.blend && lines == o.lines &&
+           blur_radius == o.blur_radius && clip_enabled == o.clip_enabled &&
+           (!clip_enabled || (clip_rect.x == o.clip_rect.x &&
+                              clip_rect.y == o.clip_rect.y &&
+                              clip_rect.w == o.clip_rect.w &&
+                              clip_rect.h == o.clip_rect.h)) &&
+           animate_x == o.animate_x && animate_y == o.animate_y;
+  }
+};
 
 class WebGLPainter final : public Painter
 {
@@ -68,12 +102,11 @@ public:
   void clear_clip_rect() override;
 
 private:
-  void push_quad(std::vector<float>& out,
-                 float left, float top, float right, float bottom,
-                 float uv_left, float uv_top, float uv_right, float uv_bottom,
-                 const Color& color, float alpha);
-  void draw_vertices(Blend blend, bool lines, const WebGLTexture* texture,
-                     const Vector& animate, const float* data, size_t float_count);
+  /** Reserve @a vertex_count vertices (8 floats each: x, y, u, v, r, g, b, a)
+      in the frame arena for a draw with the current clip; null when this
+      painter's pass is not being recorded. */
+  float* begin_vertices(Blend blend, bool lines, const WebGLTexture* texture,
+                        const Vector& animate, int blur, size_t vertex_count);
 
   WebGLVideoSystem& m_video_system;
   bool m_is_screen;
@@ -84,6 +117,9 @@ private:
 class WebGLRenderer final : public Renderer
 {
 public:
+  /** The lightmap is 1/LIGHTMAP_DIV of the logical screen size. */
+  static constexpr int LIGHTMAP_DIV = 5;
+
   WebGLRenderer(WebGLVideoSystem& video_system, bool is_screen);
 
   void start_draw() override;
@@ -91,15 +127,24 @@ public:
   Painter& get_painter() override;
   Rect get_rect() const override;
   Size get_logical_size() const override;
-  TexturePtr get_texture() const override { return {}; }
+  TexturePtr get_texture() const override { return m_texture; }
 
 private:
+  void ensure_target();
+
   WebGLVideoSystem& m_video_system;
   bool m_is_screen;
   std::unique_ptr<WebGLPainter> m_painter;
+  TexturePtr m_texture;
+  Size m_texture_logical_size;
 };
 
-/** WebAssembly-only GLES 3.0 renderer, presented through browser WebGL 2. */
+/** WebAssembly-only GLES 3.0 renderer, presented through browser WebGL 2.
+
+    Draws are recorded into a per-pass vertex arena (merging consecutive
+    draws with identical state) and replayed at the end of the pass with one
+    buffer upload. Passes: lightmap (offscreen, ambient color plus additive
+    lights) then screen; the screen pass multiplies the lightmap in. */
 class WebGLVideoSystem final : public SDLBaseVideoSystem
 {
 public:
@@ -123,27 +168,66 @@ public:
   void set_vsync(int mode) override;
   int get_vsync() const override { return m_vsync_mode; }
   SDLSurfacePtr make_screenshot() override;
+  void request_screenshot() override { m_screenshot_pending = true; }
 
   Color& clear_color() { return m_clear_color; }
   const WebGLTexture* white_texture() const;
 
-  void begin_draw();
-  void draw_vertices(const float* data, size_t float_count,
-                     const WebGLTexture& texture, Blend blend, bool lines,
-                     const Vector& animate, bool clip_enabled,
-                     const SDL_Rect& clip_rect);
+  // Pass control (called by WebGLRenderer).
+  void begin_pass(WebGLPass pass, WebGLTexture* lightmap_target);
+  void end_pass(WebGLPass pass);
+  bool is_recording(WebGLPass pass) const { return m_pass == pass; }
+
+  /** Record a draw; returns where to write @a vertex_count vertices. */
+  float* record_draw(const WebGLDrawState& state, size_t vertex_count);
+  /** Record a clear of the lightmap to @a color. */
+  void record_lightmap_clear(const Color& color);
+  /** Queue a lightmap texel read at logical position @a pos. */
+  void request_lightmap_pixel(const Vector& pos, const std::shared_ptr<Color>& out);
+
+  Size pass_logical_size() const { return m_viewport.get_screen_size(); }
+  void report_dropped_draw();
 
 private:
+  struct DrawCmd
+  {
+    WebGLDrawState state;
+    Uint32 first_vertex = 0;
+    Uint32 vertex_count = 0;
+    bool is_clear = false;
+    Color clear_color;
+  };
+
+  struct PixelRequest
+  {
+    int x;
+    int y;
+    std::shared_ptr<Color> out;
+  };
+
+  void shutdown();
+  void flush_pass();
+  void upload_arena(Uint32& base_vertex);
+  void ensure_backdrop(int width, int height);
+  void queue_lightmap_readback(int width, int height);
+  void poll_lightmap_readback();
+  void release_readback();
+
   SDL_GLContext m_context;
   GLuint m_program;
   GLuint m_vao;
   GLuint m_vbo;
+  size_t m_vbo_capacity;
+  size_t m_vbo_offset; // bytes of the vertex buffer already written
   GLint m_target_size_uniform;
   GLint m_viewport_uniform;
   GLint m_logical_size_uniform;
+  GLint m_y_sign_uniform;
   GLint m_texture_uniform;
+  GLint m_backdrop_uniform;
   GLint m_animate_uniform;
   GLint m_game_time_uniform;
+  GLint m_blur_uniform;
 
   Viewport m_viewport;
   std::unique_ptr<TextureManager> m_texture_manager;
@@ -152,4 +236,33 @@ private:
   TexturePtr m_white_texture;
   Color m_clear_color;
   int m_vsync_mode;
+
+  // Window size in pixels, read once per frame at the start of the screen pass.
+  int m_window_width;
+  int m_window_height;
+
+  // Recording state of the pass in progress.
+  WebGLPass m_pass;
+  WebGLTexture* m_pass_target; // lightmap target while recording it
+  std::vector<float> m_arena;
+  std::vector<DrawCmd> m_cmds;
+
+  // Copy of the screen so far, sampled by blurred fills.
+  GLuint m_backdrop;
+  int m_backdrop_width;
+  int m_backdrop_height;
+  bool m_backdrop_copied; // this frame
+
+  // MagicBlock lightmap readback: requests gathered while recording, then a
+  // pixel-pack-buffer read that is resolved a frame or two later.
+  std::vector<PixelRequest> m_pixel_requests;
+  GLuint m_readback_pbo;
+  GLsync m_readback_fence;
+  int m_readback_width;
+  int m_readback_height;
+  std::vector<PixelRequest> m_readback_requests;
+  std::vector<Uint8> m_readback_pixels;
+
+  bool m_screenshot_pending;
+  bool m_dropped_draw_reported;
 };

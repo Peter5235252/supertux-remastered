@@ -89,6 +89,10 @@ public:
   virtual SDLSurfacePtr make_screenshot() = 0;
 
   void do_take_screenshot();
+  /** Screenshot requested from input handling, i.e. between frames.
+      Backends whose backbuffer is undefined after presentation (WebGL)
+      override this to capture during the next frame, before the swap. */
+  virtual void request_screenshot() { do_take_screenshot(); }
 
 private:
   VideoSystem(const VideoSystem&) = delete;

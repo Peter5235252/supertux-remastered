@@ -1068,8 +1068,15 @@
       errorElement.style.display = 'flex';
     }
 
+    // Test hook: web/run-wasm-smoke.mjs defines window.__supertuxTest before
+    // this script runs to pass game arguments and stage files. Absent in
+    // normal use.
+    const testHooks = window.__supertuxTest || {};
+
     window.Module = {
       canvas: document.getElementById('canvas'),
+      arguments: Array.isArray(testHooks.arguments) ? testHooks.arguments : [],
+      preRun: typeof testHooks.preRun === 'function' ? [testHooks.preRun] : [],
       print: (text) => { console.log('[superTux]', text); },
       printErr: (text) => { console.warn('[superTux]', text); },
       noInitialRun: false,

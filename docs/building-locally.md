@@ -152,6 +152,27 @@ a screenshot is written to `build.wasm/browser-smoke.png` and the log to
 `build.wasm/browser-smoke.log`. Set `SUPERTUX_WASM_SMOKE_TIMEOUT_MS` to change the
 180 s timeout.
 
+The same script can capture a scene (environment variables, all optional; the first
+four are needed to capture):
+
+```
+SUPERTUX_WASM_LEVEL="levels/world2/cave_patrol.stl" \   # game arguments, e.g. "--editor levels/..."
+SUPERTUX_WASM_FRAMES=200 \                             # animation frames to wait before the shot
+SUPERTUX_WASM_SHOT=/tmp/shots/cave \                   # writes cave.png (what the browser shows)
+SUPERTUX_WASM_KEYS=Space \                             # keys to press first; Space dismisses the level intro
+SUPERTUX_WASM_F12=1 \                                  # also press F12 and save the game's own screenshot (cave-f12.png)
+SUPERTUX_WASM_MEASURE=60 SUPERTUX_WASM_COUNT_GL=1 \    # then log CPU time and WebGL calls per frame
+tools/local-build.sh wasm-smoke
+```
+
+`SUPERTUX_WASM_STAGE=host-file:/virtual/path` copies a file into the game's file system
+first (for a scratch level: `SUPERTUX_WASM_STAGE=magic.stl:/tmp/magic.stl`, level
+`/tmp/magic.stl`). `SUPERTUX_WASM_BURST`, `_KEY_FRAMES` and `_HIDE_LOADING=1` take
+back-to-back screenshots to catch fades; `SUPERTUX_WASM_VIEWPORT=WxH` sets the page size.
+Native shots to compare against: `SUPERTUX_AUTOTEST_FRAMES=N build/supertux2 --window
+--geometry 1280x720 ...` (see above). Frame counts differ in game time between the two, so
+scenes with timers (MagicBlock needs a second or more of game time) need more native frames.
+
 ## Dependencies in CI (vcpkg) versus locally
 
 `vcpkg.json` is the single dependency list for every vcpkg-based CI job (Windows,

@@ -516,7 +516,7 @@ ScreenManager::process_events()
         else if (event.key.key == SDLK_PRINTSCREEN ||
                  event.key.key == SDLK_F12)
         {
-          m_video_system.do_take_screenshot();
+          m_video_system.request_screenshot();
         }
         else if (event.key.key == SDLK_F2 &&
                  event.key.mod & SDL_KMOD_CTRL)
