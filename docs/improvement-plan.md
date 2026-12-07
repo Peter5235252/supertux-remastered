@@ -2,6 +2,12 @@
 
 Built from a four-part code audit (fork/infra, engine, gameplay/content, UI/editor/scripting) in December 2026. Every item below was found by reading the code. Items marked *(verify)* need a build or playtest to confirm before fixing.
 
+## Status (2026-12-07)
+
+- Plan written and committed. No fixes landed yet.
+- Phase 0 was started and paused: submodules init cleanly, and SDL3 dependency builds were underway in the container (not persisted). Restart Phase 0 from scratch next session.
+- Work runs one subagent at a time: Phase 0, then Phase 1 tracks A, B, C, D+E, F+G in order, each compiled, reviewed and committed before the next starts.
+
 Phases run in order. Within a phase, work is split into tracks that touch disjoint files so they can run in parallel.
 
 ## Phase 0: Local build and test harness
