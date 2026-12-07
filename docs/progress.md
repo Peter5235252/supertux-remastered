@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 3 (renderer parity and frame pacing).
+**Last updated:** 2026-12-07. **Working on now:** Phase 3b (shrink-fade, readback, rounded corners, blur on SDL_GPU).
 
 ## Overview
 
@@ -13,7 +13,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
-| 3 | Renderer parity and frame pacing | In progress (3a) |
+| 3 | Renderer parity and frame pacing | In progress (3a done, 3b running) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
 | 6 | Gameplay polish and content | Not started |
@@ -79,8 +79,8 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 Split into passes, run one at a time:
 
-- **3a, lighting on SDL_GPU**: Done on Vulkan (Metal and D3D12 untested here). `GPURenderer` for the lightmap owns a render-target `GPUTexture` (logical size / 5, swapchain format); the lightmap pass runs first in the frame's single command buffer, then the screen pass samples it with `Blend::MOD`, then the FSR/HDR post passes. Draws with no open pass now log once instead of vanishing silently. `GPUPainter::clear_clip_rect` was a no-op (stale scissor) and is fixed. Verified with before/after screenshots of dark levels.
-- 3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU: Not started.
+- **3a, lighting on SDL_GPU** (`2b428f1`): Done on Vulkan; Metal and D3D12 untested. Lightmap renders into a 1/5-scale target and is multiplied into the screen before FSR/HDR. Dark levels (`noloks_party_pit`, `cave_patrol`, `through_dark`) now go dark with light around torches; daylight levels unchanged. Also fixed `clear_clip_rect()`, which never cleared the scissor.
+- **3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU**: In progress.
 - 3c, SDL_GPU draw batching (no render-pass break per draw): Not started.
 - 3d, WebGL2 parity, batching and cleanup: Not started.
 - 3e, frame pacing and gamepad axis ownership: Not started.
@@ -106,6 +106,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `e774484` | Phase 2c: persistent Android signing, per-run versionCode |
 | `c778691` | Phase 2d: vcpkg manifest as single dependency source, packaging cleanup |
 | `08edc3d` | Phase 2e: reproducible shaders, fail-closed installer, clang-tidy (2 bugs fixed), ccache |
+| `2b428f1` | Phase 3a: lighting works on SDL_GPU |
 
 ## Open decisions for the owner
 
