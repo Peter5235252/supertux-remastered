@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <config.h>
+
 #include <optional>
 
 #include "control/joystick_config.hpp"

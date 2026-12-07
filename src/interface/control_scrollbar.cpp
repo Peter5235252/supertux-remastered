@@ -143,6 +143,8 @@ ControlScrollbar::on_mouse_wheel(const SDL_MouseWheelEvent& wheel)
       The control's parent manager should check conditions, if needed,
       before calling this function. */
 
+  // Both branches are identical only on SDL < 3.2.12 (no integer_y).
+  // cppcheck-suppress duplicateExpressionTernary
   scroll(static_cast<float>(g_config->precise_scrolling ? -wheel.y :
 #if SDL_VERSION_ATLEAST(3, 2, 12)
     -wheel.integer_y

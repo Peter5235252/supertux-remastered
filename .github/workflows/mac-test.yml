@@ -46,9 +46,11 @@ jobs:
             echo "available=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "available=true" >> "$GITHUB_OUTPUT"
-          echo "run_id=$RUN" >> "$GITHUB_OUTPUT"
-          echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)" >> "$GITHUB_OUTPUT"
+          {
+            echo "available=true"
+            echo "run_id=$RUN"
+            echo "sha=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" --jq .head_sha)"
+          } >> "$GITHUB_OUTPUT"
 
   smoke:
     needs: package

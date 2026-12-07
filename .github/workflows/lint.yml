@@ -25,45 +25,51 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - master
-    tags:
-      - '*'
+      - main
     paths:
       - 'src/**'
+      - 'mk/cppcheck/**'
+      - '.github/workflows/lint.yml'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'mk/cppcheck/**'
+      - '.github/workflows/lint.yml'
+
+permissions:
+  contents: read
+
+env:
+  # Pinned so lint results do not change underneath unrelated commits.
+  # Bump deliberately and fix any new findings in the same change.
+  CPPCHECK_VERSION: "2.22.0"
+
 jobs:
   lint_cppcheck:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
-      # Build the latest Cppcheck release from its current upstream repository.
-      - name: Install Cppcheck
+      - name: Cache Cppcheck build
+        id: cppcheck-cache
+        uses: actions/cache@v4
+        with:
+          path: cppcheck-install
+          key: cppcheck-${{ env.CPPCHECK_VERSION }}-ubuntu-24.04
+
+      - name: Build Cppcheck ${{ env.CPPCHECK_VERSION }}
+        if: steps.cppcheck-cache.outputs.cache-hit != 'true'
         run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y g++ make curl jq
-
-          RELEASE_API_URL="https://api.github.com/repos/cppcheck-opensource/cppcheck/releases/latest"
-          curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 \
-            "$RELEASE_API_URL" -o cppcheck-release.json
-
-          if ! TARBALL_URL=$(jq --exit-status --raw-output \
-            '.tarball_url | select(type == "string" and length > 0)' cppcheck-release.json); then
-            echo "GitHub's Cppcheck release response did not contain a tarball_url:"
-            cat cppcheck-release.json
-            exit 1
-          fi
-
-          curl --fail --location --silent --show-error --retry 5 --retry-all-errors --retry-delay 2 \
-            "$TARBALL_URL" -o cppcheck.tar.gz
-
-          mkdir cppcheck-src
-          tar --extract --gzip --file=cppcheck.tar.gz --strip-components=1 --directory=cppcheck-src
+          git clone --quiet --depth 1 --branch "$CPPCHECK_VERSION" \
+            https://github.com/cppcheck-opensource/cppcheck.git cppcheck-src
           make -C cppcheck-src -j"$(nproc)" CXXFLAGS="-O1 -DNDEBUG"
+          mkdir -p cppcheck-install
+          cp cppcheck-src/cppcheck cppcheck-install/
+          cp -r cppcheck-src/cfg cppcheck-src/platforms cppcheck-install/
 
       - name: Lint code with Cppcheck
         run: |
-          ./cppcheck-src/cppcheck \
+          ./cppcheck-install/cppcheck \
             --check-level=exhaustive --include=mk/cppcheck/include/SDL.h \
             --quiet --inline-suppr --language=c++ --error-exitcode=10 \
             -j"$(nproc)" --std=c++17 --enable=warning,style \

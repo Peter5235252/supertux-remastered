@@ -130,13 +130,14 @@ not stable releases.
 
 ---
 
-[![Windows](https://github.com/SuperTux/supertux/actions/workflows/windows.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/windows.yml?branch=master)
-[![MacOS](https://github.com/SuperTux/supertux/actions/workflows/macos.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/macos.yml?branch=master)
-[![GNU/Linux](https://github.com/SuperTux/supertux/actions/workflows/gnulinux.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/gnulinux.yml?branch=master)
-[![Android](https://github.com/SuperTux/supertux/actions/workflows/android.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/android.yml?branch=master)
-[![FreeBSD](https://github.com/SuperTux/supertux/actions/workflows/freebsd.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/freebsd.yml?branch=master)
-[![WebAssembly](https://github.com/SuperTux/supertux/actions/workflows/wasm.yml/badge.svg?branch=master)](https://github.com/SuperTux/supertux/actions/workflows/wasm.yml?branch=master)
-[![Github All Releases](https://img.shields.io/github/downloads/supertux/supertux/total.svg?maxAge=2592000)](https://github.com/SuperTux/supertux)
+[![CI](https://github.com/Peter5235252/supertux-remastered/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/ci.yml?query=branch%3Amain)
+[![Game Binaries](https://github.com/Peter5235252/supertux-remastered/actions/workflows/binaries.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/binaries.yml?query=branch%3Amain)
+[![Lint](https://github.com/Peter5235252/supertux-remastered/actions/workflows/lint.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/lint.yml?query=branch%3Amain)
+[![Android](https://github.com/Peter5235252/supertux-remastered/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/android.yml?query=branch%3Amain)
+[![WebAssembly](https://github.com/Peter5235252/supertux-remastered/actions/workflows/wasm.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/wasm.yml?query=branch%3Amain)
+[![macOS package test](https://github.com/Peter5235252/supertux-remastered/actions/workflows/mac-test.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/mac-test.yml?query=branch%3Amain)
+[![Linux installer](https://github.com/Peter5235252/supertux-remastered/actions/workflows/installer.yml/badge.svg?branch=main)](https://github.com/Peter5235252/supertux-remastered/actions/workflows/installer.yml?query=branch%3Amain)
+[![Downloads](https://img.shields.io/github/downloads/Peter5235252/supertux-remastered/total.svg?maxAge=2592000)](https://github.com/Peter5235252/supertux-remastered/releases)
 
 SuperTux is a jump'n'run game with strong inspiration from the
 Super Mario Bros. games for the various Nintendo platforms.

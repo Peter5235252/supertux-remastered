@@ -50,7 +50,7 @@ GPUShader::GPUShader(SDL_GPUDevice* device, const std::string& physfs_base_path,
   m_shader(nullptr)
 {
   // Prefer the device's native format; the path carries no extension.
-  struct FormatPick { SDL_GPUShaderFormat format; const char* ext; const char* entry; };
+  struct FormatPick { SDL_GPUShaderFormat format; const char* ext = nullptr; const char* entry = nullptr; };
   static const FormatPick kPicks[] = {
 #if defined(__EMSCRIPTEN__)
     // WebGPU on Emscripten/WASM uses WGSL shaders.

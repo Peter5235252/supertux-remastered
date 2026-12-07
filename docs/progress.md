@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 2b (CI workflows), one agent.
+**Last updated:** 2026-12-07. **Working on now:** Phase 2c (Android signing).
 
 ## Overview
 
@@ -12,7 +12,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | In progress (2a done, 2b running) |
+| 2 | CI, tests, release pipeline | In progress (2a, 2b done; 2c next) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -57,13 +57,15 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 - **2a, unit tests and ctest** (`6def676`): Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
 - Bug found by the new tests and fixed: `Color::YELLOW` was white (`src/video/color.hpp:163`), so editor notifications, tooltip labels and the collision debug overlay that ask for yellow now actually draw yellow.
-- **2b, CI workflows**: In progress. Scope:
-  - Find and fix why `binaries.yml` has failed on every `main` run since Nov 1 (known: the render smoke check greps log lines without `--verbose`).
-  - One publish job for the `test-build` release instead of three racing jobs.
-  - Remove `|| true` and `2>/dev/null` masks in macOS packaging.
-  - Retarget or delete the `master`-only workflows; add ctest to Linux CI.
-  - Delete or disarm workflows that push to upstream SuperTux (translations, wiki, S3, download.supertux.org).
-  - Pin Cppcheck; lint every workflow with actionlint; point README badges at this fork.
+- **2b, CI workflows** (`COMMIT2B`): Done. Needs a run on `main` to fully confirm Windows, the publish job and macOS signing.
+  - Why `binaries.yml` failed since Nov 1: the Linux render check lacked `--verbose` (empty log), and Windows didn't compile (`gameconfig.hpp` tested `ENABLE_DISCORD` without including `config.h`). Both fixed. macOS was the only platform still publishing.
+  - Build jobs upload artifacts; one `publish` job updates the `test-build` release. Asset names unchanged.
+  - macOS packaging masks removed; duplicate rpaths handled explicitly.
+  - New `ci.yml` runs the 59 unit tests on every push to `main` and every PR.
+  - Deleted: `gnulinux`, `windows`, `macos`, `freebsd`, `flatpak`, `scripting`, `translations`, `translation_templates`, `wiki` workflows and `.ci_scripts/`. Nothing pushes to upstream SuperTux, S3 or download.supertux.org anymore.
+  - `lint.yml` retargeted to `main`, Cppcheck pinned to 2.22.0; its 7 findings in `src/` fixed so lint starts green.
+  - All workflows pass actionlint 1.7.12. README badges point at this fork.
+  - Spotted for 2d: `wasm.yml` passes `~/emsdk` in a CMake arg (no tilde expansion); `android.yml`/`wasm.yml` may flip the release's prerelease flag; `INSTALL.md` links upstream nightlies.
 - 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
 - 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.

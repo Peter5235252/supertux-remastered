@@ -1,0 +1,58 @@
+# Linux build + unit tests for every push to main and every pull request.
+#
+# binaries.yml (main only) builds the shipped packages and runs the render
+# smoke test; this workflow is the fast pre-merge check: configure with
+# tests enabled, build the unit-test binary and run ctest.
+name: CI
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'website/**'
+      - 'installer/**'
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'website/**'
+      - 'installer/**'
+
+jobs:
+  linux-test:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build build-essential \
+            libogg-dev libvorbis-dev libopenal-dev \
+            libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev \
+            libfreetype6-dev libraqm-dev \
+            libcurl4-openssl-dev libglm-dev libfmt-dev libphysfs-dev \
+            zlib1g-dev libgtest-dev
+
+      - name: Configure (Release, tests on)
+        run: cmake -S . -B build.test -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+
+      - name: Build unit tests
+        run: cmake --build build.test --target supertux2_unit_tests
+
+      - name: Run unit tests
+        run: ctest --test-dir build.test --output-on-failure --timeout 60

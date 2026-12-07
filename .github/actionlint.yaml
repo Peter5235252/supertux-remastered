@@ -1,0 +1,5 @@
+# ubuntu-26.04 is a real GitHub-hosted image (see binaries.yml run logs) that
+# the bundled actionlint runner-label list does not know yet.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04

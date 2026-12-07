@@ -78,7 +78,7 @@ jobs:
       - name: Prepare SUPERTUX_VERSION
         run: |
           tag=$(git describe --tags --abbrev=0)
-          echo "SUPERTUX_VERSION=$tag" >> $GITHUB_ENV
+          echo "SUPERTUX_VERSION=$tag" >> "$GITHUB_ENV"
           echo "SUPERTUX_VERSION: $tag"
 
       - name: Select Android vcpkg triplet
@@ -103,13 +103,13 @@ jobs:
       - name: Bootstrap custom vcpkg
         if: steps.cache-dependencies.outputs.cache-hit != 'true'
         run: |
-          echo "VCPKG_ROOT=$VCPKG_ROOT" >> $GITHUB_ENV
+          echo "VCPKG_ROOT=$VCPKG_ROOT" >> "$GITHUB_ENV"
 
-          git clone https://github.com/microsoft/vcpkg.git $VCPKG_ROOT
+          git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
           cd vcpkg
           ./bootstrap-vcpkg.sh
 
-          ./vcpkg install --classic --triplet=$VCPKG_TRIPLET \
+          ./vcpkg install --classic --triplet="$VCPKG_TRIPLET" \
             fmt     \
             libogg   \
             libvorbis \
@@ -121,14 +121,14 @@ jobs:
             zlib        \
             vulkan      \
             "sdl3[vulkan]"   \
-            sdl3-image[jpeg,png]  \
+            "sdl3-image[jpeg,png]"  \
             sdl3-ttf    \
             curl        \
             openal-soft \
             libogg      \
             libvorbis
 
-          find $VCPKG_ROOT/installed -name '*.pc' -exec sed -i -E 's/-lc\+\+//g' {} \;
+          find "$VCPKG_ROOT/installed" -name '*.pc' -exec sed -i -E 's/-lc\+\+//g' {} \;
 
       - name: Match SDL Android project to the native vcpkg SDL
         run: |
@@ -236,7 +236,8 @@ jobs:
         run: |
           APK="SuperTux-Android-${{ matrix.arch }}.apk"
           cp "SuperTux-Android-${{ matrix.arch }}-unsigned.apk" "$APK"
-          export ANDROID_SIGNING_PW="$(cat "$GITHUB_WORKSPACE/android-signing/password")"
+          ANDROID_SIGNING_PW="$(cat "$GITHUB_WORKSPACE/android-signing/password")"
+          export ANDROID_SIGNING_PW
           "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" sign --ks "$GITHUB_WORKSPACE/android-signing/supertux.keystore" --ks-key-alias supertux --ks-pass env:ANDROID_SIGNING_PW "$APK"
           "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" verify --verbose "$APK"
 
