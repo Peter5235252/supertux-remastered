@@ -13,7 +13,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
-| 3 | Renderer parity and frame pacing | Not started |
+| 3 | Renderer parity and frame pacing | In progress (3a) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
 | 6 | Gameplay polish and content | Not started |
@@ -75,7 +75,17 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
   - Lint: new clang-tidy job in `lint.yml` (changed `.cpp` files on push and PR, everything on manual run) with a curated check list in `.clang-tidy`, clean on the current tree. Real bugs found and fixed: `GhostTree` called the one-argument `vector::erase` after `remove_if` (undefined behavior when the will-o-wisp is not in the list) and `ButtonWidget::set_sprite` dereferenced the moved-from argument. The old `.clang-tidy` could not be parsed by current clang-tidy (`AnalyzeTemporaryDtors` was removed).
   - ccache: enabled for the Linux jobs of `ci.yml` and `binaries.yml` via `-DSUPERTUX_CCACHE=ON` and `actions/cache`.
 
-## Phase 3 to 7
+## Phase 3: Renderer parity and frame pacing (In progress)
+
+Split into passes, run one at a time:
+
+- **3a, lighting on SDL_GPU**: In progress. Lightmap render target, multiply composite before post-processing, no silently dropped draws. Verified with before/after screenshots of dark levels.
+- 3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU: Not started.
+- 3c, SDL_GPU draw batching (no render-pass break per draw): Not started.
+- 3d, WebGL2 parity, batching and cleanup: Not started.
+- 3e, frame pacing and gamepad axis ownership: Not started.
+
+## Phase 4 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
 
