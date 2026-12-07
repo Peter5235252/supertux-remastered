@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 3c (SDL_GPU draw batching).
+**Last updated:** 2026-12-07. **Working on now:** Phase 3d (WebGL2 parity and batching).
 
 ## Overview
 
@@ -13,7 +13,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
-| 3 | Renderer parity and frame pacing | In progress (3a, 3b done; 3c running) |
+| 3 | Renderer parity and frame pacing | In progress (3a to 3c done; 3d running) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
 | 6 | Gameplay polish and content | Not started |
@@ -81,8 +81,8 @@ Split into passes, run one at a time:
 
 - **3a, lighting on SDL_GPU** (`2b428f1`): Done on Vulkan; Metal and D3D12 untested. Lightmap renders into a 1/5-scale target and is multiplied into the screen before FSR/HDR. Dark levels (`noloks_party_pit`, `cave_patrol`, `through_dark`) now go dark with light around torches; daylight levels unchanged. Also fixed `clear_clip_rect()`, which never cleared the scissor.
 - **3b, shrink-fade, readback, rounded corners, blur** (`5e9539d`): Done on Vulkan; Metal and D3D12 untested. Shrink-fade circle draws again; MagicBlock reads the lightmap (about 2 frames of latency, no stall); rounded menus and dialogs; editor toolbar blur. Fixed rects, ellipses, lines and triangles fading twice.
-- **3c, SDL_GPU draw batching (no render-pass break per draw)**: Done on Vulkan (lavapipe); Metal, D3D12 and Android untested. `GPUPainter` no longer draws directly: it appends vertices (already in NDC) to a per-frame arena and records a draw (pipeline, textures, uniforms, scissor, vertex range) in `GPUVideoSystem`. When a pass ends, the new arena range goes up in one copy pass (growable GPU vertex buffer plus transfer buffer, reused across frames), then one render pass replays the draws, merging neighbours with identical state. Draw order is unchanged. The only remaining mid-frame break is the blur backbuffer copy (once per frame, only when a blurred fill is drawn). Removed the per-draw `std::vector` copies, the per-draw map and the dead `own_cmd` branch. The line pipeline is now a line list instead of a strip so line draws can merge. Set `SUPERTUX_GPU_STATS=N` to log per-frame render passes, copy passes, draw calls and timings every N frames. On lavapipe a typical level went from 23 to 105 render passes per frame down to 2, and frame time dropped by 25 to 60 percent.
-- 3d, WebGL2 parity, batching and cleanup: Not started.
+- **3c, SDL_GPU draw batching** (`d4eb32e`): Done on Vulkan; Metal, D3D12 and Android untested. Render passes per frame went from 23-173 to 2; frame time on lavapipe roughly halved (e.g. `let_us_snow` 16.7 to 7.5 ms, editor 110.9 to 69.9 ms). Screenshots match. `SUPERTUX_GPU_STATS=N` logs counters.
+- **3d, WebGL2 parity, batching and cleanup**: In progress.
 - 3e, frame pacing and gamepad axis ownership: Not started.
 
 ## Phase 4 to 7
@@ -108,6 +108,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `08edc3d` | Phase 2e: reproducible shaders, fail-closed installer, clang-tidy (2 bugs fixed), ccache |
 | `2b428f1` | Phase 3a: lighting works on SDL_GPU |
 | `5e9539d` | Phase 3b: shrink-fade, MagicBlock readback, rounded corners, blur |
+| `d4eb32e` | Phase 3c: SDL_GPU draw batching, about 2x faster frames on lavapipe |
 
 ## Open decisions for the owner
 
