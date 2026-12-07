@@ -32,9 +32,6 @@ Plant::Plant(const ReaderMapping& reader) :
 void
 Plant::initialize()
 {
-  // FIXME: Turns plant around for debugging.
-  m_dir = m_dir == Direction::LEFT ? Direction::RIGHT : Direction::LEFT;
-
   state = PLANT_SLEEPING;
   m_physic.set_velocity_x(0);
   set_action("sleeping", m_dir);

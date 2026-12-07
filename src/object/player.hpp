@@ -250,16 +250,17 @@ public:
 
   /**
    * @scripting
-   * @description Makes Tux do a backflip, if possible.
+   * @description Makes Tux do a backflip, if possible. Returns ""true"" if the backflip happened.
    */
-  void do_backflip();
+  bool do_backflip();
 
   /**
    * @scripting
    * @description Makes Tux jump in the air, if possible.
    * @param float $yspeed Sensible values are negative - unless we want to jump into the ground of course.
+   * @return bool ""true"" if the jump happened.
    */
-  void do_jump(float yspeed);
+  bool do_jump(float yspeed);
 
   void clear_jump_state_for_bounce();
 
@@ -493,6 +494,8 @@ private:
   void set_pos_reset(const Vector& vector);
 
   void do_jump_apex();
+  /** Keeps m_can_jump in sync with the ground / coyote state. */
+  void update_can_jump();
   void early_jump_apex();
 
   void slide();
@@ -577,7 +580,7 @@ public:
 private:
   bool m_on_ground_flag;
   bool m_jumping;
-  bool m_can_jump;
+  bool m_can_jump; /**< true while a jump may start: on the ground, or within the coyote time after leaving it; false once a jump was used */
   Timer m_jump_button_timer; /**< started when player presses the jump button; runs until Tux jumps or JUMP_GRACE_TIME runs out */
   Timer m_coyote_timer; /**< started when Tux falls off a ledge; runs until Tux jumps or COYOTE_TIME runs out */
   bool m_wants_buttjump;

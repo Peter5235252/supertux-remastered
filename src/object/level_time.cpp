@@ -70,7 +70,7 @@ LevelTime::update(float dt_sec)
   if (!players_alive)
     return;
 
-  int prev_time = static_cast<int>(floorf(time_left*5));
+  int prev_time = static_cast<int>(floorf(time_left));
   time_left -= dt_sec;
   if (time_left <= 0) {
     // Needed to avoid charging a player coins if they had a checkpoint
@@ -86,7 +86,7 @@ LevelTime::update(float dt_sec)
       stop();
     }
 
-    if (prev_time != static_cast<int>(floorf(time_left*5)))
+    if (prev_time != static_cast<int>(floorf(time_left)))
     {
       for (auto& p : Sector::get().get_players())
       {

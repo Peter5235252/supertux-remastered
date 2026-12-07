@@ -1412,26 +1412,27 @@ Player::do_standup(bool force_standup)
 
 }
 
-void
+bool
 Player::do_backflip() {
   if (!m_duck)
-    return;
+    return false;
   if (m_crawl)
-    return;
+    return false;
   if (!on_ground())
-    return;
+    return false;
 
   m_backflip_direction = (m_dir == Direction::LEFT)?(+1):(-1);
   m_backflipping = true;
   do_jump((get_bonus() == BONUS_AIR) ? -720.0f : -580.0f);
   SoundManager::current()->play("sounds/flip.wav", get_pos());
   m_backflip_timer.start(TUX_BACKFLIP_TIME);
+  return true;
 }
 
-void
+bool
 Player::do_jump(float yspeed) {
   if (!m_can_walljump && !on_ground() && !m_coyote_timer.started())
-    return;
+    return false;
 
   // jump only if it would make Tux go faster upwards
   if (m_can_walljump || m_physic.get_velocity_y() > yspeed) {
@@ -1456,7 +1457,19 @@ Player::do_jump(float yspeed) {
     } else {
       SoundManager::current()->play("sounds/jump.wav", get_pos());
     }
+    return true;
   }
+
+  return false;
+}
+
+void
+Player::update_can_jump()
+{
+  if (on_ground())
+    m_can_jump = true;
+  else if (!m_coyote_timer.started())
+    m_can_jump = false;
 }
 
 void
@@ -1494,31 +1507,44 @@ Player::handle_vertical_input()
   // Press jump key
   if (m_controller->pressed(Control::JUMP)) m_jump_button_timer.start(JUMP_GRACE_TIME);
   if (m_controller->hold(Control::JUMP) && m_jump_button_timer.started() && (m_can_jump || m_coyote_timer.started())) {
-    m_jump_button_timer.stop();
+    // The buffered press is only used up when a jump really happens. Otherwise
+    // it stays buffered until JUMP_GRACE_TIME runs out, so that landing in time
+    // (with the button still held) jumps.
+    bool jumped = false;
     if (m_duck && !m_sliding) {
       // when running, only jump a little bit; else do a backflip
       if ((m_physic.get_velocity_x() != 0) ||
           (m_controller->hold(Control::LEFT)) ||
           (m_controller->hold(Control::RIGHT)))
       {
-        do_jump(-300);
+        jumped = do_jump(-300);
       }
       else
       {
-        do_backflip();
+        jumped = do_backflip();
       }
     } else {
       // airflower allows for higher jumps-
       // jump a bit higher if we are running; else do a normal jump
       if (!m_can_walljump) {
         if (get_bonus() == BONUS_AIR)
-          do_jump((fabsf(m_physic.get_velocity_x()) > MAX_WALK_XM) ? -620.0f : -580.0f);
+          jumped = do_jump((fabsf(m_physic.get_velocity_x()) > MAX_WALK_XM) ? -620.0f : -580.0f);
         else
-          do_jump((fabsf(m_physic.get_velocity_x()) > MAX_WALK_XM) ? -580.0f : -520.0f);
+          jumped = do_jump((fabsf(m_physic.get_velocity_x()) > MAX_WALK_XM) ? -580.0f : -520.0f);
+      }
+      else
+      {
+        // The wall jump below handles this press.
+        jumped = true;
       }
     }
-    //Stop the coyote timer only after calling do_jump, because do_jump also checks for the timer
-    m_coyote_timer.stop();
+
+    if (jumped)
+    {
+      m_jump_button_timer.stop();
+      //Stop the coyote timer only after calling do_jump, because do_jump also checks for the timer
+      m_coyote_timer.stop();
+    }
     // airflower glide only when holding jump key
   }
   else if (m_controller->hold(Control::JUMP) && get_bonus() == BONUS_AIR && m_physic.get_velocity_y() > MAX_GLIDE_YM) {
@@ -1659,8 +1685,7 @@ Player::handle_input()
   if (!m_backflipping && !m_stone && !m_swimming && !m_sliding) handle_horizontal_input();
 
   /* Jump/jumping? */
-  if (on_ground())
-    m_can_jump = true;
+  update_can_jump();
 
   /* Handle vertical movement: */
   if (!m_stone && !m_swimming) handle_vertical_input();
@@ -2878,11 +2903,15 @@ Player::handle_input_rolling()
 
   // handle jumping
   if (m_controller->pressed(Control::JUMP)) m_jump_button_timer.start(JUMP_GRACE_TIME);
+  update_can_jump();
   if (m_controller->hold(Control::JUMP) && m_jump_button_timer.started() && (m_can_jump || m_coyote_timer.started()))
   {
-    m_jump_button_timer.stop();
-    do_jump(-450.f);
-    m_coyote_timer.stop();
+    // Only use up the buffered press if the jump really happens.
+    if (do_jump(-450.f))
+    {
+      m_jump_button_timer.stop();
+      m_coyote_timer.stop();
+    }
   }
 
   // Let go of jump key

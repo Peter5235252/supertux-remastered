@@ -21,6 +21,7 @@
 #include <sqstdaux.h>
 
 #include "audio/sound_manager.hpp"
+#include "editor/editor.hpp"
 #include "math/anchor_point.hpp"
 #include "math/random.hpp"
 #include "object/camera.hpp"
@@ -264,6 +265,15 @@ static std::string __(const std::string& text, const std::string& text_plural, i
 static void display_text_file(const std::string& filename)
 {
   ScreenManager::current()->push_screen(std::make_unique<TextScrollerScreen>(filename));
+}
+
+/**
+ * @scripting
+ * @description Exits the current screen (on next screenswitch), returning to the previous one.
+ */
+static void exit_screen()
+{
+  ScreenManager::current()->pop_screen();
 }
 
 /**
@@ -736,6 +746,31 @@ static void flip_vertically()
 
 /**
  * @scripting
+ * @description Switches between the level editor and a test run of the level. Only works for levels opened from the editor.
+ * @param bool $edit_mode If ""true"", aborts the test run and returns to the editor. If ""false"", starts a test run from the editor.
+ */
+static void edit(bool edit_mode)
+{
+  Editor* editor = Editor::current();
+  if (!editor)
+  {
+    log_warning << "Level.edit(): the editor is not open." << std::endl;
+    return;
+  }
+
+  if (edit_mode)
+  {
+    if (editor->is_testing_level() && GameSession::current())
+      GameSession::current()->abort_level();
+  }
+  else if (Editor::is_active())
+  {
+    editor->request_test();
+  }
+}
+
+/**
+ * @scripting
  * @description Toggles pause.
  */
 static void toggle_pause()
@@ -838,6 +873,7 @@ void register_supertux_scripting_api(ssq::VM& vm)
   vm.addFunc("check_cutscene", &scripting::Globals::check_cutscene);
   vm.addFunc("wait", &scripting::Globals::wait, ssq::DefaultArguments<bool>(false));
   vm.addFunc("wait_for_screenswitch", &scripting::Globals::wait_for_screenswitch);
+  vm.addFunc("exit_screen", &scripting::Globals::exit_screen);
   vm.addFunc("translate", &scripting::Globals::translate);
   vm.addFunc("_", &scripting::Globals::translate);
   vm.addFunc("translate_plural", &scripting::Globals::translate_plural);
@@ -881,6 +917,7 @@ void register_supertux_scripting_api(ssq::VM& vm)
   level.addFunc("set_respawn_point", &scripting::Level::set_respawn_point);
   level.addFunc("set_respawn_pos", &scripting::Level::set_respawn_pos);
   level.addFunc("flip_vertically", &scripting::Level::flip_vertically);
+  level.addFunc("edit", &scripting::Level::edit);
   level.addFunc("toggle_pause", &scripting::Level::toggle_pause);
   level.addFunc("pause_target_timer", &scripting::Level::pause_target_timer);
   level.addFunc("resume_target_timer", &scripting::Level::resume_target_timer);

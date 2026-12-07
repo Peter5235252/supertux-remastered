@@ -157,6 +157,7 @@ public:
   inline bool get_draggables_visible() { return m_show_draggables; }
 
   inline void disable_testing() { m_testing_disabled = true; }
+  inline void request_test() { m_test_request = true; }
 
   void select_tilegroup(int id);
   void select_last_tilegroup();

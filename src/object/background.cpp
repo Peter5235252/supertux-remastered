@@ -29,55 +29,58 @@
 #include "supertux/flip_level_transformer.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
+#include "util/file_system.hpp"
 #include "util/reader.hpp"
 #include "util/reader_mapping.hpp"
 #include "util/writer.hpp"
 #include "video/drawing_context.hpp"
 
-//Note to remove a bunch of these once we remove deprecated backgrounds 
+// Maps the old flat background file names to their new subdirectories. Entries
+// whose new-style file has been renamed to "*.deprecated.*" point at that file
+// directly. Remove entries once the deprecated backgrounds are removed.
 static const std::unordered_map<std::string, std::string> fallback_paths = {
-  {"arctis2.png", "antarctic/arctis2.png"},
-  {"misty_snowhills_small.png", "antarctic/misty_snowhills_small.png"},
-  {"semi_arctic.jpg", "antarctic/semi_arctic.jpg"},
-  {"bridgecloud-dark.png", "arctic_bridge/bridgecloud-dark.png"},
-  {"bridgecloud-light.png", "arctic_bridge/bridgecloud-light.png"},
-  {"bridgeocean-fade.png", "arctic_bridge/bridgeocean-fade.png"},
-  {"bridgeocean-nofade.png", "arctic_bridge/bridgeocean-nofade.png"},
-  {"bridgeocean-original.png", "arctic_bridge/bridgeocean-original.png"},
-  {"arcticskies1.png", "arcticskies/arcticskies1.png"},
-  {"arcticskies2.png", "arcticskies/arcticskies2.png"},
+  {"arctis2.png", "antarctic/arctis2.deprecated.png"},
+  {"misty_snowhills_small.png", "antarctic/misty_snowhills_small.deprecated.png"},
+  {"semi_arctic.jpg", "antarctic/semi_arctic.deprecated.jpg"},
+  {"bridgecloud-dark.png", "arctic_bridge/bridgecloud-dark.deprecated.png"},
+  {"bridgecloud-light.png", "arctic_bridge/bridgecloud-light.deprecated.png"},
+  {"bridgeocean-fade.png", "arctic_bridge/bridgeocean-fade.deprecated.png"},
+  {"bridgeocean-nofade.png", "arctic_bridge/bridgeocean-nofade.deprecated.png"},
+  {"bridgeocean-original.png", "arctic_bridge/bridgeocean-original.deprecated.png"},
+  {"arcticskies1.png", "arcticskies/arcticskies1.deprecated.png"},
+  {"arcticskies2.png", "arcticskies/arcticskies2.deprecated.png"},
   {"arcticskies3.png", "arcticskies/arcticskies3.png"},
   {"arcticskies35.png", "arcticskies/arcticskies35.png"},
-  {"arcticskies4.png", "arcticskies/arcticskies4.png"},
-  {"block-snow-background.png", "block_snow/block-snow-background.png"},
-  {"block-snow-midground.png", "block_snow/block-snow-midground.png"},
-  {"block-snow-top.png", "block_snow/block-snow-top.png"},
-  {"bluemountain-bottom.png", "bluemountain/bluemountain-bottom.png"},
-  {"bluemountain-middle.png", "bluemountain/bluemountain-middle.png"},
-  {"bluemountain-top.png", "bluemountain/bluemountain-top.png"},
-  {"bluemountain2.png", "bluemountain/bluemountain2.png"},
-  {"castle_foreground.png", "castle/castle_foreground.png"},
-  {"snowcastle.png", "castle/snowcastle.png"},
-  {"cloud-mountains-background.png", "cloud_mountains/cloud-mountains-background.png"},
-  {"cloud-mountains-bottom.png", "cloud_mountains/cloud-mountains-bottom.png"},
-  {"cloud-mountains-forground.png", "cloud_mountains/cloud-mountains-forground.png"},
-  {"cloud-mountains-midground.png", "cloud_mountains/cloud-mountains-midground.png"},
-  {"dawn_hill_para_blur.png", "forest/dawn_hill_para_blur.png"},
-  {"forest2_para.png", "forest/forest2_para.png"},
-  {"forest_para2.png", "forest/forest_para2.png"},
-  {"forest_para3.png", "forest/forest_para3.png"},
-  {"forest_para3_bottom.png", "forest/forest_para3_bottom.png"},
-  {"nighthills.png", "forest/nighthills.png"},
-  {"ghostforest.jpg", "ghostforest/ghostforest.jpg"},
-  {"ghostforest_grave.png", "ghostforest/ghostforest_grave.png"},
-  {"ghostforest_para.png", "ghostforest/ghostforest_para.png"},
-  {"cave2.jpg", "ice_cave/cave2.jpg"},
-  {"darkcave-background.png", "ice_cave/darkcave-background.png"},
-  {"darkcave-middle.png", "ice_cave/darkcave-middle.png"},
-  {"darkcave-preview.png", "ice_cave/darkcave-preview.png"},
-  {"darkcave-top_and_bottom.png", "ice_cave/darkcave-top_and_bottom.png"},
-  {"darkcavemidground-middle.png", "ice_cave/darkcavemidground-middle.png"},
-  {"darkcavemidground-top_and_bottom.png", "ice_cave/darkcavemidground-top_and_bottom.png"},
+  {"arcticskies4.png", "arcticskies/arcticskies4.deprecated.png"},
+  {"block-snow-background.png", "block_snow/block-snow-background.deprecated.png"},
+  {"block-snow-midground.png", "block_snow/block-snow-midground.deprecated.png"},
+  {"block-snow-top.png", "block_snow/block-snow-top.deprecated.png"},
+  {"bluemountain-bottom.png", "bluemountain/bluemountain-bottom.deprecated.png"},
+  {"bluemountain-middle.png", "bluemountain/bluemountain-middle.deprecated.png"},
+  {"bluemountain-top.png", "bluemountain/bluemountain-top.deprecated.png"},
+  {"bluemountain2.png", "bluemountain/bluemountain2.deprecated.png"},
+  {"castle_foreground.png", "castle/castle_foreground.deprecated.png"},
+  {"snowcastle.png", "castle/snowcastle.deprecated.png"},
+  {"cloud-mountains-background.png", "cloud_mountains/cloud-mountains-background.deprecated.png"},
+  {"cloud-mountains-bottom.png", "cloud_mountains/cloud-mountains-bottom.deprecated.png"},
+  {"cloud-mountains-forground.png", "cloud_mountains/cloud-mountains-forground.deprecated.png"},
+  {"cloud-mountains-midground.png", "cloud_mountains/cloud-mountains-midground.deprecated.png"},
+  {"dawn_hill_para_blur.png", "forest/dawn_hill_para_blur.deprecated.png"},
+  {"forest2_para.png", "forest/forest2_para.deprecated.png"},
+  {"forest_para2.png", "forest/forest_para2.deprecated.png"},
+  {"forest_para3.png", "forest/forest_para3.deprecated.png"},
+  {"forest_para3_bottom.png", "forest/forest_para3_bottom.deprecated.png"},
+  {"nighthills.png", "forest/nighthills.deprecated.png"},
+  {"ghostforest.jpg", "ghostforest/ghostforest.deprecated.jpg"},
+  {"ghostforest_grave.png", "ghostforest/ghostforest_grave.deprecated.png"},
+  {"ghostforest_para.png", "ghostforest/ghostforest_para.deprecated.png"},
+  {"cave2.jpg", "ice_cave/cave2.deprecated.jpg"},
+  {"darkcave-background.png", "ice_cave/darkcave-background.deprecated.png"},
+  {"darkcave-middle.png", "ice_cave/darkcave-middle.deprecated.png"},
+  {"darkcave-preview.png", "ice_cave/darkcave-preview.deprecated.png"},
+  {"darkcave-top_and_bottom.png", "ice_cave/darkcave-top_and_bottom.deprecated.png"},
+  {"darkcavemidground-middle.png", "ice_cave/darkcavemidground-middle.deprecated.png"},
+  {"darkcavemidground-top_and_bottom.png", "ice_cave/darkcavemidground-top_and_bottom.deprecated.png"},
   {"black_800px.png", "misc/black_800px.png"},
   {"fog.png", "misc/fog.png"},
   {"grid.png", "misc/grid.png"},
@@ -88,11 +91,11 @@ static const std::unordered_map<std::string, std::string> fallback_paths = {
   {"leaves.png", "misc/leaves.png"},
   {"oiltux.jpg", "misc/oiltux.png"},
   {"transparent_up.png", "misc/transparent_up.png"},
-  {"nightsky.png", "nightsky/nightsky.png"},
-  {"nightsky_bottom.png", "nightsky/nightsky_bottom.png"},
-  {"nightsky_middle.png", "nightsky/nightsky_middle.png"},
-  {"nightsky_para.png", "nightsky/nightsky_para.png"},
-  {"nightsky_top.png", "nightsky/nightsky_top.png"},
+  {"nightsky.png", "nightsky/nightsky.deprecated.png"},
+  {"nightsky_bottom.png", "nightsky/nightsky_bottom.deprecated.png"},
+  {"nightsky_middle.png", "nightsky/nightsky_middle.deprecated.png"},
+  {"nightsky_para.png", "nightsky/nightsky_para.deprecated.png"},
+  {"nightsky_top.png", "nightsky/nightsky_top.deprecated.png"},
 };
 
 static SpritePtr load_background_sprite(const std::string& image_path)
@@ -115,8 +118,17 @@ static SpritePtr load_background_sprite(const std::string& image_path)
 
   auto it = fallback_paths.find(new_path);
   if (it == fallback_paths.end())
-    // Unknown image, try checking for a ".deprecated" version, or use the dummy texture.
+  {
+    // Not a known old-style name. Use the ".deprecated" version of the image if
+    // that is what exists on disk; otherwise load as is, and TextureManager falls
+    // back to the dummy texture.
+    const std::string deprecated_path = FileSystem::strip_extension(image_path) + ".deprecated" +
+                                        FileSystem::extension(image_path);
+    if (PHYSFS_exists(deprecated_path.c_str()))
+      return SpriteManager::current()->create(deprecated_path);
+
     return SpriteManager::current()->create(image_path);
+  }
 
   new_path = default_dir + it->second;
   return SpriteManager::current()->create(new_path);
