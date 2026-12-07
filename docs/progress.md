@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 2c (Android signing).
+**Last updated:** 2026-12-07. **Working on now:** Phase 2d (dependencies and packaging).
 
 ## Overview
 
@@ -12,7 +12,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | In progress (2a, 2b done; 2c next) |
+| 2 | CI, tests, release pipeline | In progress (2a to 2c done; 2d next) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -66,7 +66,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
   - `lint.yml` retargeted to `main`, Cppcheck pinned to 2.22.0; its 7 findings in `src/` fixed so lint starts green.
   - All workflows pass actionlint 1.7.12. README badges point at this fork.
   - Spotted for 2d: `wasm.yml` passes `~/emsdk` in a CMake arg (no tilde expansion); `android.yml`/`wasm.yml` may flip the release's prerelease flag; `INSTALL.md` links upstream nightlies.
-- 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
+- **2c, Android signing** (`e774484`): Done in code; waiting on the owner. CI signs with a persistent key from four repo secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without them it uses an ephemeral key, warns, and skips publishing the APK. `versionCode` = 1000 + run number, `versionName` = tag-sha. Setup steps in [android-signing.md](android-signing.md). Until the secrets exist, the `test-build` APK stays at its last published version.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
 - 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.
 
@@ -88,10 +88,11 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `335f39c` | Progress tracker added |
 | `6def676` | Phase 2a: unit test suite (59 tests), `Color::YELLOW` fix |
 | `d582867` | Phase 2b: CI fixes, single release publish, workflow cleanup |
+| `e774484` | Phase 2c: persistent Android signing, per-run versionCode |
 
 ## Open decisions for the owner
 
-- Android signing key: generate one and add it as a repo secret (Phase 2c).
+- Android signing key: generate one and add the four repo secrets, following [android-signing.md](android-signing.md) (Phase 2c). Until then, Android builds aren't published.
 - Translations: machine-translate the 15 locales stuck at 56%, or only show completion and hide near-empty ones (Phase 5).
 - World 3 and World 4: AI-built levels will need playtesting (Phase 6).
 - Coin drain speed change in Phase 1 Track C.
