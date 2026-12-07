@@ -21,6 +21,7 @@
 #include <map>
 #include <memory>
 #include <tuple>
+#include <vector>
 
 #include "video/color.hpp"
 #include "video/sdlbase_video_system.hpp"
@@ -39,7 +40,9 @@ class TextureManager;
     Owns the SDL_GPUDevice, the per-frame command buffer, the scene/post
     targets and presents the swapchain. Per frame: optional lightmap pass,
     screen pass (lightmap composited with Blend::MOD), FSR/HDR post passes,
-    blit to the swapchain. The backbuffer renderer is not implemented yet. */
+    blit to the swapchain. There is no separate backbuffer renderer: the
+    backdrop for blurred fills is a copy of the scene target taken on
+    demand (ensure_backbuffer_copy()). */
 class GPUVideoSystem final : public SDLBaseVideoSystem
 {
 public:
@@ -77,7 +80,6 @@ public:
   // Frame state. One command buffer per frame: begin_frame() acquires it
   // and the swapchain; the lightmap pass (optional) runs first, then the
   // screen pass (scene target), then the post chain and blit in flip().
-  // The backbuffer renderer is still a no-op.
   /** Acquire the command buffer and swapchain once per frame and make
       sure the scene/present targets exist. False when there is nothing
       to draw into (minimized window, acquire failure). */
@@ -133,6 +135,20 @@ public:
   Uint32 swapchain_width() const { return m_swap_w; }
   Uint32 swapchain_height() const { return m_swap_h; }
 
+  /** Copy what the screen pass has drawn so far into a sampleable
+      texture (once per frame) and return it, for blurred fills. Ends and
+      re-begins the render pass. Null outside the screen pass. */
+  SDL_GPUTexture* ensure_backbuffer_copy();
+
+  /** Queue a read of one lightmap texel (physical pixel x, y in the
+      lightmap texture, origin top-left). Only valid while the lightmap
+      pass is open. The color is written one or two frames later, once
+      the GPU has finished the frame (no stall). */
+  void request_lightmap_pixel(int x, int y, const std::shared_ptr<Color>& out);
+  bool lightmap_pass_open() const { return m_lightmap_pass && m_pass; }
+  Uint32 active_target_width() const { return m_active_w; }
+  Uint32 active_target_height() const { return m_active_h; }
+
   /** Upload CPU vertex data to the shared vertex buffer; returns offset.
       Ends/re-begins the render pass around a copy pass as needed. */
   Uint32 upload_vertices(const float* data, size_t float_count);
@@ -175,6 +191,31 @@ private:
   SDL_GPUTexture* m_active_target;
   Uint32 m_active_w;
   Uint32 m_active_h;
+
+  // Backdrop copy for blurred fills (screen pass only, once per frame).
+  SDL_GPUTexture* m_backbuffer_copy;
+  Uint32 m_backbuffer_w;
+  Uint32 m_backbuffer_h;
+  SDL_GPUTextureFormat m_backbuffer_format;
+  bool m_backbuffer_copied;
+
+  // Lightmap texel readbacks (MagicBlock). Requests collected during the
+  // lightmap pass are downloaded (whole, small, lightmap) in one copy
+  // pass and resolved after the frame's fence signalled.
+  struct PixelRequest { int x, y; std::shared_ptr<Color> out; };
+  struct LightmapReadback
+  {
+    SDL_GPUTransferBuffer* buffer = nullptr;
+    Uint32 w = 0, h = 0;
+    SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID;
+    std::vector<PixelRequest> requests;
+  };
+  std::vector<PixelRequest> m_pixel_requests;
+  LightmapReadback m_readback_recorded;  // recorded in the current frame
+  LightmapReadback m_readback_inflight;  // submitted, resolved after its fence
+  void record_lightmap_readback();
+  void resolve_readback(LightmapReadback& rb);
+  void release_readback(LightmapReadback& rb);
 
   SDL_GPUTransferBuffer* m_staging;
   SDL_GPUBuffer* m_vertex_buf;

@@ -47,7 +47,7 @@ public:
 
   virtual void clear(const Color& color) override;
 
-  virtual void get_pixel(const DrawingRequest& request) const override {}
+  virtual void get_pixel(const DrawingRequest& request) const override;
 
   virtual void set_clip_rect(const Rect& rect) override;
   virtual void clear_clip_rect() override { m_clip_enabled = false; }
@@ -60,6 +60,8 @@ private:
                  float uv_left, float uv_top, float uv_right, float uv_bottom,
                  const Color& color, float alpha);
   void push_quad_wrapper(const DrawingRequest& draw_req, const Rectf& rect, const Color& color);
+  void push_triangle(std::vector<float>& out, const Vector& a, const Vector& b,
+                     const Vector& c, const Color& color, float alpha);
   void draw_vertices(Blend blend, bool lines,
                      const GPUTexture* diffuse, const GPUTexture* displacement,
                      const Vector& animate, int blur,

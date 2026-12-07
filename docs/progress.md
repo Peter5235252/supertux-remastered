@@ -80,7 +80,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 Split into passes, run one at a time:
 
 - **3a, lighting on SDL_GPU** (`2b428f1`): Done on Vulkan; Metal and D3D12 untested. Lightmap renders into a 1/5-scale target and is multiplied into the screen before FSR/HDR. Dark levels (`noloks_party_pit`, `cave_patrol`, `through_dark`) now go dark with light around torches; daylight levels unchanged. Also fixed `clear_clip_rect()`, which never cleared the scissor.
-- **3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU**: In progress.
+- **3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU** (uncommitted): Done on Vulkan (lavapipe); Metal and D3D12 untested. `draw_inverse_ellipse` and rounded rects are tessellated like `GLPainter`. `get_pixel` queues lightmap texels, downloads the small lightmap once per frame and resolves after the frame's fence (about two frames of latency, no stall). Blur (editor panels only, `fancy_gfx`) copies the scene target once per frame at the first blurred fill. `gpu_textured.frag` lost its y flip in the blur path; SPIR-V/MSL/DXIL regenerated. Fill rects/ellipses no longer apply the context alpha twice. WebGL2 is Phase 3d.
 - 3c, SDL_GPU draw batching (no render-pass break per draw): Not started.
 - 3d, WebGL2 parity, batching and cleanup: Not started.
 - 3e, frame pacing and gamepad axis ownership: Not started.

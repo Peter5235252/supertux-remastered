@@ -16,6 +16,7 @@
 
 #include "video/gpu/gpu_video_system.hpp"
 
+#include <algorithm>
 #include <cstring>
 #include <cstdlib>
 #include <map>
@@ -72,6 +73,14 @@ GPUVideoSystem::GPUVideoSystem() :
   m_active_target(nullptr),
   m_active_w(0),
   m_active_h(0),
+  m_backbuffer_copy(nullptr),
+  m_backbuffer_w(0),
+  m_backbuffer_h(0),
+  m_backbuffer_format(SDL_GPU_TEXTUREFORMAT_INVALID),
+  m_backbuffer_copied(false),
+  m_pixel_requests(),
+  m_readback_recorded(),
+  m_readback_inflight(),
   m_staging(nullptr),
   m_vertex_buf(nullptr),
   m_vertex_cursor(0),
@@ -218,6 +227,10 @@ GPUVideoSystem::~GPUVideoSystem()
     SDL_ReleaseGPUFence(m_device.get(), m_inflight);
     m_inflight = nullptr;
   }
+  release_readback(m_readback_recorded);
+  release_readback(m_readback_inflight);
+  if (m_backbuffer_copy)
+    SDL_ReleaseGPUTexture(m_device.get(), m_backbuffer_copy);
   if (m_vertex_buf)
     SDL_ReleaseGPUBuffer(m_device.get(), m_vertex_buf);
   if (m_staging)
@@ -567,6 +580,7 @@ GPUVideoSystem::begin_screen_pass()
   if (!begin_frame())
     return;
   m_screen_pass_begun = true;
+  m_backbuffer_copied = false;
   if (m_pass)
   {
     SDL_EndGPURenderPass(m_pass);
@@ -605,7 +619,158 @@ GPUVideoSystem::end_screen_pass()
     SDL_EndGPURenderPass(m_pass);
     m_pass = nullptr;
   }
-  m_lightmap_pass = false;
+  if (m_lightmap_pass)
+  {
+    if (!m_pixel_requests.empty())
+      record_lightmap_readback();
+    m_lightmap_pass = false;
+  }
+  m_pixel_requests.clear();
+}
+
+void
+GPUVideoSystem::request_lightmap_pixel(int x, int y, const std::shared_ptr<Color>& out)
+{
+  if (!lightmap_pass_open() || m_active_w == 0 || m_active_h == 0 || !out)
+    return;
+  x = std::min(std::max(x, 0), static_cast<int>(m_active_w) - 1);
+  y = std::min(std::max(y, 0), static_cast<int>(m_active_h) - 1);
+  m_pixel_requests.push_back({x, y, out});
+}
+
+void
+GPUVideoSystem::record_lightmap_readback()
+{
+  release_readback(m_readback_recorded);
+  if (!m_cmd || !m_active_target)
+    return;
+
+  SDL_GPUTransferBufferCreateInfo info{};
+  info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;
+  info.size = m_active_w * m_active_h * 4;
+  SDL_GPUTransferBuffer* buffer = SDL_CreateGPUTransferBuffer(m_device.get(), &info);
+  if (!buffer)
+  {
+    log_warning << "Lightmap readback buffer failed: " << SDL_GetError() << std::endl;
+    SDL_ClearError();
+    return;
+  }
+
+  SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(m_cmd);
+  SDL_GPUTextureRegion src{};
+  src.texture = m_active_target;
+  src.w = m_active_w;
+  src.h = m_active_h;
+  src.d = 1;
+  SDL_GPUTextureTransferInfo dst{};
+  dst.transfer_buffer = buffer;
+  dst.pixels_per_row = m_active_w;
+  dst.rows_per_layer = m_active_h;
+  SDL_DownloadFromGPUTexture(copy, &src, &dst);
+  SDL_EndGPUCopyPass(copy);
+
+  m_readback_recorded.buffer = buffer;
+  m_readback_recorded.w = m_active_w;
+  m_readback_recorded.h = m_active_h;
+  m_readback_recorded.format = swapchain_format();
+  m_readback_recorded.requests = std::move(m_pixel_requests);
+  m_pixel_requests.clear();
+}
+
+void
+GPUVideoSystem::resolve_readback(LightmapReadback& rb)
+{
+  if (!rb.buffer)
+    return;
+  if (const Uint8* mapped = static_cast<const Uint8*>(
+        SDL_MapGPUTransferBuffer(m_device.get(), rb.buffer, false)))
+  {
+    const bool bgra = rb.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ||
+                      rb.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM_SRGB;
+    const bool rgb10 = rb.format == SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
+    for (const PixelRequest& req : rb.requests)
+    {
+      const Uint8* px = mapped + (static_cast<size_t>(req.y) * rb.w + req.x) * 4;
+      if (rgb10)
+      {
+        Uint32 v;
+        memcpy(&v, px, 4);
+        *req.out = Color(static_cast<float>(v & 0x3FF) / 1023.0f,
+                         static_cast<float>((v >> 10) & 0x3FF) / 1023.0f,
+                         static_cast<float>((v >> 20) & 0x3FF) / 1023.0f);
+      }
+      else
+      {
+        *req.out = Color(static_cast<float>(px[bgra ? 2 : 0]) / 255.0f,
+                         static_cast<float>(px[1]) / 255.0f,
+                         static_cast<float>(px[bgra ? 0 : 2]) / 255.0f);
+      }
+    }
+    SDL_UnmapGPUTransferBuffer(m_device.get(), rb.buffer);
+  }
+  release_readback(rb);
+}
+
+void
+GPUVideoSystem::release_readback(LightmapReadback& rb)
+{
+  if (rb.buffer)
+    SDL_ReleaseGPUTransferBuffer(m_device.get(), rb.buffer);
+  rb = LightmapReadback();
+}
+
+SDL_GPUTexture*
+GPUVideoSystem::ensure_backbuffer_copy()
+{
+  if (!m_pass || m_lightmap_pass || !m_active_target || m_active_w == 0 || m_active_h == 0)
+    return nullptr;
+  if (m_backbuffer_copied && m_backbuffer_copy)
+    return m_backbuffer_copy;
+
+  const SDL_GPUTextureFormat fmt = swapchain_format();
+  if (!m_backbuffer_copy || m_backbuffer_w != m_active_w ||
+      m_backbuffer_h != m_active_h || m_backbuffer_format != fmt)
+  {
+    if (m_backbuffer_copy)
+      SDL_ReleaseGPUTexture(m_device.get(), m_backbuffer_copy);
+    SDL_GPUTextureCreateInfo info{};
+    info.type = SDL_GPU_TEXTURETYPE_2D;
+    info.format = fmt;
+    info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    info.width = m_active_w;
+    info.height = m_active_h;
+    info.layer_count_or_depth = 1;
+    info.num_levels = 1;
+    info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    m_backbuffer_copy = SDL_CreateGPUTexture(m_device.get(), &info);
+    m_backbuffer_w = m_active_w;
+    m_backbuffer_h = m_active_h;
+    m_backbuffer_format = fmt;
+    if (!m_backbuffer_copy)
+    {
+      log_warning << "Couldn't create backbuffer copy: " << SDL_GetError() << std::endl;
+      SDL_ClearError();
+      return nullptr;
+    }
+  }
+
+  // Copy passes cannot run inside a render pass: close it, copy, reopen.
+  SDL_EndGPURenderPass(m_pass);
+  SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(m_cmd);
+  SDL_GPUTextureLocation src{};
+  src.texture = m_active_target;
+  SDL_GPUTextureLocation dst{};
+  dst.texture = m_backbuffer_copy;
+  SDL_CopyGPUTextureToTexture(copy, &src, &dst, m_active_w, m_active_h, 1, false);
+  SDL_EndGPUCopyPass(copy);
+
+  SDL_GPUColorTargetInfo target{};
+  target.texture = m_active_target;
+  target.load_op = SDL_GPU_LOADOP_LOAD;
+  target.store_op = SDL_GPU_STOREOP_STORE;
+  m_pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
+  m_backbuffer_copied = true;
+  return m_backbuffer_copy;
 }
 
 void
@@ -639,6 +804,11 @@ GPUVideoSystem::flip()
     SDL_ReleaseGPUFence(m_device.get(), m_inflight);
     m_inflight = nullptr;
   }
+  // The previous frame is complete: hand its lightmap texels to the
+  // requesters; this frame's readback resolves on the next flip().
+  resolve_readback(m_readback_inflight);
+  m_readback_inflight = std::move(m_readback_recorded);
+  m_readback_recorded = LightmapReadback();
   // Ownership of the swapchain image ends at submission/presentation.
   // Screenshots read m_present_target, which is owned by this video system.
   m_swapchain = nullptr;

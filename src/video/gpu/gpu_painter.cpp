@@ -180,6 +180,16 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
     ndc[i + 1] = 1.0f - 2.0f * phys_y / fh;
   }
 
+  // Blurred fills sample a copy of what the scene pass drew so far.
+  // Taken before the upload, since both close and reopen the pass.
+  SDL_GPUTexture* backdrop = nullptr;
+  if (blur != 0)
+  {
+    backdrop = m_video_system.ensure_backbuffer_copy();
+    if (!backdrop)
+      blur = 0;
+  }
+
   // Uploading closes and reopens the pass; fetch it afterwards.
   const Uint32 offset = m_video_system.upload_vertices(ndc.data(), float_count);
   pass = m_video_system.get_pass();
@@ -201,6 +211,11 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
     {const_cast<GPUTexture*>(disp_tex)->get_handle(), const_cast<GPUTexture*>(disp_tex)->get_sampler_handle()},
     {const_cast<GPUTexture*>(fb_tex)->get_handle(), const_cast<GPUTexture*>(fb_tex)->get_sampler_handle()},
   };
+  if (backdrop)
+  {
+    samplers[2].texture = backdrop;
+    samplers[2].sampler = m_video_system.get_shared_sampler(true, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+  }
   SDL_BindGPUFragmentSamplers(pass, 0, samplers, 3);
 
   FragUniforms frag{};
@@ -219,7 +234,7 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
   frag.disp_x = 0.0f;
   frag.disp_y = 0.0f;
   frag.is_displacement = (displacement && displacement->get_handle()) ? 1 : 0;
-  frag.blur = blur;
+  frag.blur = backdrop ? blur : 0;
   SDL_PushGPUFragmentUniformData(cmd, 0, &frag, sizeof(frag));
 
   apply_scissor(pass);
@@ -356,10 +371,74 @@ void
 GPUPainter::draw_filled_rect(const DrawingRequest& draw_req)
 {
   auto&& request = std::get<FillRectRequest>(draw_req.request);
-  // Phase 2: rounded corners (radius) and framebuffer blur need the
-  // backbuffer target (Phase 3/4); plain rect for now.
+  // Canvas already folded the context alpha into request.color.alpha;
+  // GLPainter ignores draw_req.alpha here, so do the same (no double fade).
   const Rectf& rect = request.rect;
-  push_quad_wrapper(draw_req, rect, request.color);
+
+  if (request.radius == 0.0f)
+  {
+    std::vector<float> verts;
+    verts.reserve(6 * 8);
+    push_quad(verts, rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom(),
+              0.0f, 0.0f, 1.0f, 1.0f, request.color, 1.0f);
+    draw_vertices(draw_req.blend, false, m_video_system.white_texture(), nullptr,
+                  Vector(0.0f, 0.0f), request.blur, verts.data(), verts.size());
+    return;
+  }
+
+  // Rounded rectangle, same outline as GLPainter: a triangle strip whose
+  // rows run along the corner arcs (top arc, then bottom arc), expanded
+  // here into a triangle list.
+  const float radius = std::min(request.radius,
+                                std::min(rect.get_width() / 2.0f, rect.get_height() / 2.0f));
+  const float il = rect.get_left() + radius;
+  const float it = rect.get_top() + radius;
+  const float ir = rect.get_right() - radius;
+  const float ib = rect.get_bottom() - radius;
+
+  constexpr int n = 8;
+  std::vector<Vector> strip;
+  strip.reserve((n + 1) * 4);
+  for (int i = 0; i <= n; ++i)
+  {
+    const float x = sinf(static_cast<float>(i) * math::PI_2 / static_cast<float>(n)) * radius;
+    const float y = cosf(static_cast<float>(i) * math::PI_2 / static_cast<float>(n)) * radius;
+    strip.emplace_back(il - x, it - y);
+    strip.emplace_back(ir + x, it - y);
+  }
+  for (int i = 0; i <= n; ++i)
+  {
+    const float x = cosf(static_cast<float>(i) * math::PI_2 / static_cast<float>(n)) * radius;
+    const float y = sinf(static_cast<float>(i) * math::PI_2 / static_cast<float>(n)) * radius;
+    strip.emplace_back(il - x, ib + y);
+    strip.emplace_back(ir + x, ib + y);
+  }
+
+  std::vector<float> verts;
+  verts.reserve((strip.size() - 2) * 3 * 8);
+  for (size_t i = 0; i + 2 < strip.size(); ++i)
+  {
+    // Alternate winding to keep strip order; culling is off anyway.
+    if (i % 2 == 0)
+      push_triangle(verts, strip[i], strip[i + 1], strip[i + 2], request.color, 1.0f);
+    else
+      push_triangle(verts, strip[i + 1], strip[i], strip[i + 2], request.color, 1.0f);
+  }
+  draw_vertices(draw_req.blend, false, m_video_system.white_texture(), nullptr,
+                Vector(0.0f, 0.0f), request.blur, verts.data(), verts.size());
+}
+
+void
+GPUPainter::push_triangle(std::vector<float>& out, const Vector& a, const Vector& b,
+                          const Vector& c, const Color& color, float alpha)
+{
+  const float verts[3][8] = {
+    {a.x, a.y, 0.0f, 0.0f, color.red, color.green, color.blue, color.alpha * alpha},
+    {b.x, b.y, 0.0f, 0.0f, color.red, color.green, color.blue, color.alpha * alpha},
+    {c.x, c.y, 0.0f, 0.0f, color.red, color.green, color.blue, color.alpha * alpha},
+  };
+  for (const auto& v : verts)
+    out.insert(out.end(), v, v + 8);
 }
 
 void
@@ -376,19 +455,80 @@ GPUPainter::push_quad_wrapper(const DrawingRequest& draw_req, const Rectf& rect,
 void
 GPUPainter::draw_inverse_ellipse(const DrawingRequest& draw_req)
 {
-  // Phase 2: needs stencil/lightmap interplay (Phase 3). No-op.
-  (void)draw_req;
+  // Same tessellation as GLPainter: the screen outside the ellipse is
+  // covered by triangles fanning from the screen corners/edge midpoints
+  // to the ellipse outline.
+  auto&& request = std::get<InverseEllipseRequest>(draw_req.request);
+
+  const float x = request.pos.x;
+  const float y = request.pos.y;
+  const float w = request.size.x / 2.0f;
+  const float h = request.size.y / 2.0f;
+
+  const Size screen = m_video_system.get_viewport().get_screen_size();
+  const float sw = static_cast<float>(screen.width);
+  const float sh = static_cast<float>(screen.height);
+
+  constexpr int slices = 16;
+  std::vector<float> verts;
+  verts.reserve((4 + 4 * slices) * 3 * 8);
+  auto tri = [&](Vector a, Vector b, Vector c) {
+    push_triangle(verts, a, b, c, request.color, 1.0f);
+  };
+
+  // Bottom, top, left, right.
+  tri(Vector(sw, sh), Vector(0, sh), Vector(x, y + h));
+  tri(Vector(sw, 0), Vector(0, 0), Vector(x, y - h));
+  tri(Vector(sw, 0), Vector(sw, sh), Vector(x + w, y));
+  tri(Vector(0, 0), Vector(0, sh), Vector(x - w, y));
+
+  for (int i = 0; i < slices; ++i)
+  {
+    const float a1 = math::PI_2 / static_cast<float>(slices) * static_cast<float>(i);
+    const float a2 = math::PI_2 / static_cast<float>(slices) * static_cast<float>(i + 1);
+    const float ex1 = sinf(a1) * w, ey1 = cosf(a1) * h;
+    const float ex2 = sinf(a2) * w, ey2 = cosf(a2) * h;
+
+    tri(Vector(sw, sh), Vector(x + ex1, y + ey1), Vector(x + ex2, y + ey2));
+    tri(Vector(0, 0),   Vector(x - ex1, y - ey1), Vector(x - ex2, y - ey2));
+    tri(Vector(sw, 0),  Vector(x + ex1, y - ey1), Vector(x + ex2, y - ey2));
+    tri(Vector(0, sh),  Vector(x - ex1, y + ey1), Vector(x - ex2, y + ey2));
+  }
+
+  draw_vertices(draw_req.blend, false, m_video_system.white_texture(), nullptr,
+                Vector(0.0f, 0.0f), 0, verts.data(), verts.size());
+}
+
+void
+GPUPainter::get_pixel(const DrawingRequest& draw_req) const
+{
+  // Lightmap texel under the requested logical position (like GLPainter's
+  // glReadPixels, but queued: the color arrives a frame or two later).
+  auto&& request = std::get<GetPixelRequest>(draw_req.request);
+  if (!m_video_system.lightmap_pass_open())
+    return;
+
+  const Size logical = m_video_system.get_viewport().get_screen_size();
+  if (logical.width <= 0 || logical.height <= 0)
+    return;
+  const int x = static_cast<int>(request.pos.x *
+    static_cast<float>(m_video_system.active_target_width()) / static_cast<float>(logical.width));
+  const int y = static_cast<int>(request.pos.y *
+    static_cast<float>(m_video_system.active_target_height()) / static_cast<float>(logical.height));
+  m_video_system.request_lightmap_pixel(x, y, request.color_ptr);
 }
 
 void
 GPUPainter::draw_line(const DrawingRequest& draw_req)
 {
+  // Canvas folds the context alpha into request.color.alpha (as for
+  // rects, ellipses and triangles); draw_req.alpha must not apply again.
   auto&& request = std::get<LineRequest>(draw_req.request);
   const float v[16] = {
     request.pos.x, request.pos.y, 0.0f, 0.0f,
-    request.color.red, request.color.green, request.color.blue, request.color.alpha * draw_req.alpha,
+    request.color.red, request.color.green, request.color.blue, request.color.alpha,
     request.dest_pos.x, request.dest_pos.y, 0.0f, 0.0f,
-    request.color.red, request.color.green, request.color.blue, request.color.alpha * draw_req.alpha,
+    request.color.red, request.color.green, request.color.blue, request.color.alpha,
   };
   draw_vertices(draw_req.blend, true, m_video_system.white_texture(), nullptr,
                 Vector(0.0f, 0.0f), 0, v, 16);
@@ -400,11 +540,11 @@ GPUPainter::draw_triangle(const DrawingRequest& draw_req)
   auto&& request = std::get<TriangleRequest>(draw_req.request);
   const float v[24] = {
     request.pos1.x, request.pos1.y, 0.0f, 0.0f,
-    request.color.red, request.color.green, request.color.blue, request.color.alpha * draw_req.alpha,
+    request.color.red, request.color.green, request.color.blue, request.color.alpha,
     request.pos2.x, request.pos2.y, 0.0f, 0.0f,
-    request.color.red, request.color.green, request.color.blue, request.color.alpha * draw_req.alpha,
+    request.color.red, request.color.green, request.color.blue, request.color.alpha,
     request.pos3.x, request.pos3.y, 0.0f, 0.0f,
-    request.color.red, request.color.green, request.color.blue, request.color.alpha * draw_req.alpha,
+    request.color.red, request.color.green, request.color.blue, request.color.alpha,
   };
   draw_vertices(draw_req.blend, false, m_video_system.white_texture(), nullptr,
                 Vector(0.0f, 0.0f), 0, v, 24);
