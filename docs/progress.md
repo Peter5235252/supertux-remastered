@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 2d (dependencies and packaging).
+**Last updated:** 2026-12-07. **Working on now:** Phase 2e (shaders, installer, lint).
 
 ## Overview
 
@@ -12,7 +12,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | In progress (2a to 2c done; 2d next) |
+| 2 | CI, tests, release pipeline | In progress (2a to 2d done; 2e next) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -67,7 +67,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
   - All workflows pass actionlint 1.7.12. README badges point at this fork.
   - Spotted for 2d: `wasm.yml` passes `~/emsdk` in a CMake arg (no tilde expansion); `android.yml`/`wasm.yml` may flip the release's prerelease flag; `INSTALL.md` links upstream nightlies.
 - **2c, Android signing** (`e774484`): Done in code; waiting on the owner. CI signs with a persistent key from four repo secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); without them it uses an ephemeral key, warns, and skips publishing the APK. `versionCode` = 1000 + run number, `versionName` = tag-sha. Setup steps in [android-signing.md](android-signing.md). Until the secrets exist, the `test-build` APK stays at its last published version.
-- **2d, dependencies, cache keys, Flatpak, packaging metadata**: Done in code, uncommitted; needs a CI run (see [building-locally.md](building-locally.md#dependencies-in-ci-vcpkg-versus-locally)). `vcpkg.json` now has a `builtin-baseline` and per-platform `platform` expressions, and Windows, macOS, Android and WASM all install from it (composite action `.github/actions/setup-vcpkg`, cache key from `hashFiles('vcpkg.json')`). Android/WASM release uploads go through `.github/actions/upload-test-build-assets` (assets only; `binaries.yml` publish owns name, body, prerelease). Deleted Flatpak, `makedist.sh`, `flake.nix`/`flake.lock`, `guix.scm`; `BuildCPack.cmake` fixed; Android bootstrap script no longer overwrites tracked files; dead `TODO: SDL3` blocks removed from `CMakeLists.txt`.
+- **2d, dependencies, cache keys, Flatpak, packaging metadata** (`c778691`): Done; needs a CI run (see [building-locally.md](building-locally.md#dependencies-in-ci-vcpkg-versus-locally)). `vcpkg.json` now has a `builtin-baseline` and per-platform `platform` expressions, and Windows, macOS, Android and WASM all install from it (composite action `.github/actions/setup-vcpkg`, cache key from `hashFiles('vcpkg.json')`). Android/WASM release uploads go through `.github/actions/upload-test-build-assets` (assets only; `binaries.yml` publish owns name, body, prerelease). Deleted Flatpak, `makedist.sh`, `flake.nix`/`flake.lock`, `guix.scm`; `BuildCPack.cmake` fixed; Android bootstrap script no longer overwrites tracked files; dead `TODO: SDL3` blocks removed from `CMakeLists.txt`.
 - 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.
 
 ## Phase 3 to 7
@@ -89,6 +89,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `6def676` | Phase 2a: unit test suite (59 tests), `Color::YELLOW` fix |
 | `d582867` | Phase 2b: CI fixes, single release publish, workflow cleanup |
 | `e774484` | Phase 2c: persistent Android signing, per-run versionCode |
+| `c778691` | Phase 2d: vcpkg manifest as single dependency source, packaging cleanup |
 
 ## Open decisions for the owner
 
@@ -96,3 +97,5 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 - Translations: machine-translate the 15 locales stuck at 56%, or only show completion and hide near-empty ones (Phase 5).
 - World 3 and World 4: AI-built levels will need playtesting (Phase 6).
 - Coin drain speed change in Phase 1 Track C.
+- `CMakeLists.txt` carries a GPL-2-or-later header while `LICENSE.txt` is GPL-3. Not contradictory, but worth a deliberate choice.
+- Phase 2b to 2d CI changes are only proven by a run on `main` (or a manual dispatch of each workflow on this branch, which won't publish since publishing is main-only).
