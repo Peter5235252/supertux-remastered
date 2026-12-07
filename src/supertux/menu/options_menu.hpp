@@ -90,6 +90,7 @@ private:
     MNID_CONFIRMATION_DIALOG,
     MNID_PAUSE_ON_FOCUSLOSS,
     MNID_CUSTOM_CURSOR,
+    MNID_NATIVE_CURSOR,
     MNID_MAX_VIEWPORT,
     MNID_RELEASE_CHECK,
     MNID_DISABLE_NETWORK,
@@ -105,6 +106,7 @@ private:
     // Lousy hack: my excuse is that this code is terrible anyway
     struct StringOptionData {
       std::optional<SDL_DisplayMode> mode;
+      bool is_desktop = false; // the list entry is the translated "Desktop" label
     };
     std::vector<std::string> list = {};
     // ughs

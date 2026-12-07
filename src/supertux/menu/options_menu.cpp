@@ -40,6 +40,8 @@
 #include "video/viewport.hpp"
 
 #include <cassert>
+#include <cmath>
+#include <cstdlib>
 #include <sstream>
 
 #include <physfs.h>
@@ -107,7 +109,7 @@ OptionsMenu::refresh()
       insert_label(_("Video"));
 
 #if !defined(HIDE_NONMOBILE_OPTIONS) && !defined(__EMSCRIPTEN__)
-      add_toggle(MNID_FULLSCREEN,_("Window Resizable"), &g_config->window_resizable)
+      add_toggle(MNID_WINDOW_RESIZABLE, _("Window Resizable"), &g_config->window_resizable)
         .set_help(_("Allow window resizing, might require a restart to take effect"));
 
       add_window_resolutions();
@@ -193,6 +195,8 @@ OptionsMenu::refresh()
 
       add_toggle(-1, _("Only Haptic Feedback for D-Pad"), &g_config->touch_just_directional)
         .set_help(_("Only enable haptic feedback for the D-Pad"));
+
+      add_mobile_control_scales();
 #endif
 
       add_submenu(_("Setup Keyboard"), MenuStorage::KEYBOARD_MENU)
@@ -254,7 +258,7 @@ OptionsMenu::refresh()
 #ifndef HIDE_NONMOBILE_OPTIONS
       add_toggle(MNID_CUSTOM_CURSOR, _("Use custom mouse cursor"), &g_config->custom_mouse_cursor).set_help(_("Whether the game renders its own cursor or uses the system's cursor"));
 
-      add_toggle(MNID_CUSTOM_CURSOR, _("Use native custom cursor"), &g_config->custom_system_cursor).set_help(_("Whether the game uses a native custom cursor or renders it in the game"));
+      add_toggle(MNID_NATIVE_CURSOR, _("Use native custom cursor"), &g_config->custom_system_cursor).set_help(_("Whether the game uses a native custom cursor or renders it in the game"));
 
       add_toggle(MNID_PRECISE_SCROLLING, _("Precise scrolling"), &g_config->precise_scrolling)
         .set_help(_("Most modern touchpads report precise scrolling events.\nDisable this if scrolling with a typical mouse seems unusual, or you simply dislike it"));
@@ -457,10 +461,13 @@ OptionsMenu::add_resolutions()
     mode.internal = nullptr; // brevity
     m_resolutions.data.insert(m_resolutions.data.begin(), {mode});
   }
-  m_resolutions.list.push_back("Desktop");
-  m_resolutions.data.push_back({std::nullopt});
+  // The list holds display labels; the Desktop entry is identified by its
+  // is_desktop flag, not by comparing text, so translations can't break it.
+  const std::string desktop_label = _("Desktop");
+  m_resolutions.list.push_back(desktop_label);
+  m_resolutions.data.push_back({std::nullopt, true});
 
-  std::string fullscreen_size_str = _("Desktop");
+  std::string fullscreen_size_str = desktop_label;
   std::ostringstream out;
   if (g_config->fullscreen_size != Size(0, 0))
   {
@@ -696,11 +703,19 @@ OptionsMenu::add_flash_intensity()
 void
 OptionsMenu::add_mobile_control_scales()
 {
-  for (unsigned i = 50; i <= 300; i += 25)
+  // Select the entry closest to the configured scale (the default, 130%,
+  // lies between two steps).
+  const int current = static_cast<int>(std::lround(g_config->m_mobile_controls_scale * 100.0f));
+  int best_diff = -1;
+  for (int i = 50; i <= 300; i += 25)
   {
     m_mobile_control_scales.list.push_back(std::to_string(i) + "%");
-    if (i == static_cast<unsigned>(g_config->m_mobile_controls_scale * 100))
+    const int diff = std::abs(i - current);
+    if (best_diff < 0 || diff < best_diff)
+    {
+      best_diff = diff;
       m_mobile_control_scales.next = (i - 50) / 25;
+    }
   }
 
   add_string_select(MNID_MOBILE_CONTROLS_SCALE, _("On-screen controls scale"), &m_mobile_control_scales.next, m_mobile_control_scales.list);
@@ -756,8 +771,8 @@ OptionsMenu::menu_action(MenuItem& item)
       break;
 
     case MNID_WINDOW_RESIZABLE:
-      if (!g_config->window_resizable)
-        m_resolutions.next = 0;
+      VideoSystem::current()->apply_config();
+      g_config->save();
       break;
 
     case MNID_WINDOW_RESOLUTION:
@@ -784,8 +799,8 @@ OptionsMenu::menu_action(MenuItem& item)
         int width;
         int height;
         float refresh_rate;
-        auto& mode = m_resolutions.data[m_resolutions.next].mode;
-        if (m_resolutions.list[m_resolutions.next] == "Desktop")
+        const auto& mode = m_resolutions.data[m_resolutions.next].mode;
+        if (m_resolutions.data[m_resolutions.next].is_desktop)
         {
           g_config->fullscreen_size.width = 0;
           g_config->fullscreen_size.height = 0;
@@ -793,7 +808,7 @@ OptionsMenu::menu_action(MenuItem& item)
           g_config->fullscreen_pixel_density = 0;
         }
         else if (sscanf(m_resolutions.list[m_resolutions.next].c_str(), "%dx%d@%f",
-                  &width, &height, &refresh_rate) == 3)
+                  &width, &height, &refresh_rate) == 3 && mode)
         {
           // do nothing, changes are only applied when toggling fullscreen mode
           g_config->fullscreen_size.width = width;
@@ -810,7 +825,7 @@ OptionsMenu::menu_action(MenuItem& item)
             g_config->fullscreen_size.height = height;
             g_config->fullscreen_refresh_rate = 0;
             g_config->fullscreen_refresh_rate_numerator = 0;
-            g_config->fullscreen_refresh_rate_numerator = 0;
+            g_config->fullscreen_refresh_rate_denominator = 0;
             g_config->fullscreen_pixel_density = 0;
         }
       }
@@ -919,8 +934,6 @@ OptionsMenu::menu_action(MenuItem& item)
     case MNID_SOUND_VOLUME:
       if (sscanf(m_sound_volumes.list[m_sound_volumes.next].c_str(), "%i", &g_config->sound_volume) == 1)
       {
-        bool sound_enabled = g_config->sound_volume > 0 ? true : false;
-        SoundManager::current()->enable_sound(sound_enabled);
         SoundManager::current()->set_sound_volume(g_config->sound_volume);
         g_config->save();
       }
@@ -934,8 +947,6 @@ OptionsMenu::menu_action(MenuItem& item)
     case MNID_MUSIC_VOLUME:
       if (sscanf(m_music_volumes.list[m_music_volumes.next].c_str(), "%i", &g_config->music_volume) == 1)
       {
-        bool music_enabled = g_config->music_volume > 0 ? true : false;
-        SoundManager::current()->enable_music(music_enabled);
         SoundManager::current()->set_music_volume(g_config->music_volume);
         g_config->save();
       }
@@ -957,7 +968,10 @@ OptionsMenu::menu_action(MenuItem& item)
       break;
 
     case MNID_CUSTOM_CURSOR:
-      if (g_config->custom_mouse_cursor)
+    case MNID_NATIVE_CURSOR:
+      // Same rule as at startup (main.cpp): the system cursor is hidden only
+      // when the game draws its own cursor.
+      if (g_config->custom_mouse_cursor && !g_config->custom_system_cursor)
         SDL_HideCursor();
       else
         SDL_ShowCursor();
@@ -968,10 +982,11 @@ OptionsMenu::menu_action(MenuItem& item)
       break;
 
     case MNID_MOBILE_CONTROLS_SCALE:
-      if (sscanf(m_mobile_control_scales.list[m_mobile_control_scales.next].c_str(), "%f", &g_config->m_mobile_controls_scale) == EOF)
+      if (sscanf(m_mobile_control_scales.list[m_mobile_control_scales.next].c_str(), "%f", &g_config->m_mobile_controls_scale) != 1)
         g_config->m_mobile_controls_scale = 1; // if sscanf fails revert to default scale
       else
         g_config->m_mobile_controls_scale /= 100.0f;
+      g_config->save();
       break;
 
     case MNID_DISABLE_NETWORK:
