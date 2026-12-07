@@ -84,6 +84,11 @@ public:
   VideoSystem::Enum video;
   int vsync;
   bool frame_prediction;
+  /** Enable frame prediction automatically on high-refresh displays (config: frame_prediction_auto). */
+  bool frame_prediction_auto;
+  /** Runtime only, set by ScreenManager from the display refresh rate. */
+  bool frame_prediction_auto_active;
+  bool use_frame_prediction() const { return frame_prediction || (frame_prediction_auto && frame_prediction_auto_active); }
   bool show_fps;
   bool show_player_pos;
   bool show_controller;

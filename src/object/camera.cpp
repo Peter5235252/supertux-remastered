@@ -225,7 +225,7 @@ void Camera::reset_prediction_state()
 std::pair<Vector, float>
 Camera::get_predicted_transform(float time_offset) const
 {
-  if (g_config->frame_prediction) {
+  if (g_config->use_frame_prediction()) {
     // TODO: extrapolate forwards instead of interpolating over the last frame
     float x = time_offset * LOGICAL_FPS;
     Vector translation = get_translation() * x + (1.f - x) * m_last_translation;

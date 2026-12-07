@@ -23,8 +23,10 @@
 #include <SDL3/SDL.h>
 
 #include "control/controller.hpp"
+#include "control/input_source_tracker.hpp"
 
 class InputManager;
+class JoystickConfig;
 
 /**
  * Manages GameControllers.
@@ -34,7 +36,7 @@ class InputManager;
 class GameControllerManager final
 {
 public:
-  GameControllerManager(InputManager* parent);
+  GameControllerManager(InputManager* parent, const JoystickConfig& joystick_config);
   ~GameControllerManager();
 
   void process_button_event(const SDL_GamepadButtonEvent& ev);
@@ -44,6 +46,7 @@ public:
   void on_controller_removed(int instance_id);
 
   void on_player_removed(int player_id);
+  void reset_sources() { m_sources.clear(); }
   bool has_corresponding_game_controller(int player_id) const;
 
   /** @returns 0 if success, 1 if controller doesn't support rumbling, 2 if game doesn't support rumbling */
@@ -56,7 +59,9 @@ public:
 
 private:
   InputManager* m_parent;
-  int m_deadzone;
+  const JoystickConfig& m_joystick_config;
+  /** Per player: which source (axis/button) holds each control. */
+  std::unordered_map<int, InputSourceTracker> m_sources;
   std::unordered_map<SDL_Gamepad*, int> m_game_controllers;
 
 private:

@@ -22,6 +22,7 @@
 #include <unordered_map>
 
 #include "control/controller.hpp"
+#include "control/input_source_tracker.hpp"
 
 class InputManager;
 class JoystickConfig;
@@ -46,7 +47,7 @@ public:
 
   void bind_next_event_to(Control id);
 
-  void set_joy_controls(SDL_JoystickID joystick, Control id, bool value);
+  void set_joy_controls(SDL_JoystickID joystick, Control id, bool value, InputSourceTracker::Source source);
 
   void on_joystick_added(int joystick_index);
   void on_joystick_removed(int instance_id);
@@ -54,6 +55,7 @@ public:
   inline int get_num_joysticks() const { return static_cast<int>(joysticks.size()); }
 
   void on_player_removed(int player_id);
+  void reset_sources() { m_sources.clear(); }
   bool has_corresponding_joystick(int player_id) const;
 
   /** @returns 0 if success, 1 if controller doesn't support rumbling, 2 if game doesn't support rumbling */
@@ -82,6 +84,9 @@ private:
   int wait_for_joystick;
 
   std::unordered_map<SDL_Joystick*, int> joysticks;
+
+  /** Per player: which source (axis/hat/button) holds each control. */
+  std::unordered_map<int, InputSourceTracker> m_sources;
 
 private:
   JoystickManager(const JoystickManager&) = delete;

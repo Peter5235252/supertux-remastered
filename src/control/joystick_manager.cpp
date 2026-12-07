@@ -166,28 +166,28 @@ JoystickManager::process_hat_event(const SDL_JoyHatEvent& jhat)
     {
       auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_UP));
       if (it != m_joystick_config.m_joy_hat_map.end())
-        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_UP) != 0);
+        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_UP) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_DOWN)
     {
       auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_DOWN));
       if (it != m_joystick_config.m_joy_hat_map.end())
-        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_DOWN) != 0);
+        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_DOWN) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_LEFT)
     {
       auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_LEFT));
       if (it != m_joystick_config.m_joy_hat_map.end())
-        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_LEFT) != 0);
+        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_LEFT) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_RIGHT)
     {
       auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_RIGHT));
       if (it != m_joystick_config.m_joy_hat_map.end())
-        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_RIGHT) != 0);
+        set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_RIGHT) != 0, InputSourceTracker::SOURCE_HAT);
     }
   }
 
@@ -225,18 +225,18 @@ JoystickManager::process_axis_event(const SDL_JoyAxisEvent& jaxis)
       // std::cout << "Unmapped joyaxis " << (int)jaxis.axis << " moved" << std::endl;
     } else {
       if (jaxis.value < -m_joystick_config.m_dead_zone)
-        set_joy_controls(jaxis.which, left->second,  true);
+        set_joy_controls(jaxis.which, left->second,  true, InputSourceTracker::SOURCE_AXIS);
       else
-        set_joy_controls(jaxis.which, left->second, false);
+        set_joy_controls(jaxis.which, left->second, false, InputSourceTracker::SOURCE_AXIS);
     }
 
     if (right == m_joystick_config.m_joy_axis_map.end()) {
       // std::cout << "Unmapped joyaxis " << (int)jaxis.axis << " moved" << std::endl;
     } else {
       if (jaxis.value > m_joystick_config.m_dead_zone)
-        set_joy_controls(jaxis.which, right->second, true);
+        set_joy_controls(jaxis.which, right->second, true, InputSourceTracker::SOURCE_AXIS);
       else
-        set_joy_controls(jaxis.which, right->second, false);
+        set_joy_controls(jaxis.which, right->second, false, InputSourceTracker::SOURCE_AXIS);
     }
   }
 }
@@ -260,7 +260,7 @@ JoystickManager::process_button_event(const SDL_JoyButtonEvent& jbutton)
     if (i == m_joystick_config.m_joy_button_map.end()) {
       log_debug << "Unmapped joybutton " << static_cast<int>(jbutton.button) << " pressed" << std::endl;
     } else {
-      set_joy_controls(jbutton.which, i->second, (jbutton.down == true));
+      set_joy_controls(jbutton.which, i->second, (jbutton.down == true), InputSourceTracker::SOURCE_BUTTON);
     }
   }
 }
@@ -272,24 +272,32 @@ JoystickManager::bind_next_event_to(Control id)
 }
 
 void
-JoystickManager::set_joy_controls(SDL_JoystickID joystick, Control id, bool value)
+JoystickManager::set_joy_controls(SDL_JoystickID joystick, Control id, bool value, InputSourceTracker::Source source)
 {
   auto it = joysticks.find(SDL_GetJoystickFromID(joystick));
   if (it == joysticks.end() || it->second < 0)
     return;
 
+  // Several inputs (axis, hat, buttons) can be mapped to the same control;
+  // a control stays held until every source holding it has released it.
+  InputSourceTracker& sources = m_sources[it->second];
+  Controller& controller = parent->get_controller(it->second);
+
+  const bool held = sources.set(id, source, value);
+
   if (m_joystick_config.m_jump_with_up_joy &&
       id == Control::UP)
   {
-    parent->get_controller(it->second).set_control(Control::JUMP, value);
+    controller.set_control(Control::JUMP, sources.set(Control::JUMP, InputSourceTracker::SOURCE_MIRROR, held));
   }
 
-  parent->get_controller(it->second).set_control(id, value);
+  controller.set_control(id, held);
 }
 
 void
 JoystickManager::on_player_removed(int player_id)
 {
+  m_sources.erase(player_id);
   auto it2 = std::find_if(joysticks.begin(), joysticks.end(), [player_id](decltype(joysticks)::const_reference pair) {
     return pair.second == player_id;
   });

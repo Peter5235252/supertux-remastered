@@ -75,6 +75,8 @@ private:
   void handle_screen_switch();
   /** CI smoke-test hook: called once per drawn frame. */
   void autotest_note_frame_drawn();
+  void frame_stats_note_frame_drawn();
+  void update_auto_frame_prediction();
 
 private:
   VideoSystem& m_video_system;
@@ -86,6 +88,8 @@ private:
 
   std::chrono::steady_clock::time_point last_time;
   float elapsed_time;
+  unsigned long long m_loop_iterations;
+  float m_auto_prediction_check_time;
   const float seconds_per_step;
   std::unique_ptr<FPS_Stats> m_fps_statistics;
 

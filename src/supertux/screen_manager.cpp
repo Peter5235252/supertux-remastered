@@ -46,7 +46,12 @@
 #include "video/drawing_context.hpp"
 
 #include <stdio.h>
+#include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <ctime>
+#include <cstdlib>
+#include <vector>
 #include <iostream>
 
 #ifdef __EMSCRIPTEN__
@@ -141,6 +146,8 @@ ScreenManager::ScreenManager(VideoSystem& video_system, InputManager& input_mana
   m_mobile_controller(),
   last_time(std::chrono::steady_clock::now()),
   elapsed_time(0.0f),
+  m_loop_iterations(0),
+  m_auto_prediction_check_time(0.0f),
   seconds_per_step(1.0f / LOGICAL_FPS),
   m_fps_statistics(new FPS_Stats()),
   m_speed(1.0),
@@ -651,8 +658,87 @@ ScreenManager::autotest_note_frame_drawn()
   quit();
 }
 
+void
+ScreenManager::frame_stats_note_frame_drawn()
+{
+  // SUPERTUX_FRAME_STATS=N logs the interval distribution between drawn frames
+  // (and loop iterations per frame) every N drawn frames. Unset: no overhead.
+  static const int window = []{
+    const char* v = std::getenv("SUPERTUX_FRAME_STATS");
+    return v ? std::max(0, std::atoi(v)) : 0;
+  }();
+  if (window <= 0)
+    return;
+  static std::vector<double> intervals_ms;
+  static std::chrono::steady_clock::time_point prev;
+  static bool have_prev = false;
+  static std::clock_t cpu_prev = 0;
+  static unsigned long long iter_prev = 0;
+  const auto now = std::chrono::steady_clock::now();
+  if (have_prev)
+    intervals_ms.push_back(std::chrono::duration<double, std::milli>(now - prev).count());
+  if (!have_prev) { cpu_prev = std::clock(); iter_prev = m_loop_iterations; }
+  prev = now;
+  have_prev = true;
+  if (static_cast<int>(intervals_ms.size()) < window)
+    return;
+  std::sort(intervals_ms.begin(), intervals_ms.end());
+  double sum = 0.0;
+  for (double v : intervals_ms) sum += v;
+  const double n = static_cast<double>(intervals_ms.size());
+  const double mean = sum / n;
+  double var = 0.0;
+  for (double v : intervals_ms) var += (v - mean) * (v - mean);
+  auto pct = [&](double p) { return intervals_ms[static_cast<size_t>(p * (n - 1))]; };
+  log_info << "FRAMESTATS n=" << intervals_ms.size()
+           << " mean_ms=" << mean << " stddev_ms=" << std::sqrt(var / n)
+           << " min_ms=" << intervals_ms.front() << " p50_ms=" << pct(0.5)
+           << " p99_ms=" << pct(0.99) << " max_ms=" << intervals_ms.back()
+           << " prediction=" << (g_config->use_frame_prediction() ? 1 : 0) << std::endl;
+  const double cpu_ms = 1000.0 * static_cast<double>(std::clock() - cpu_prev) / CLOCKS_PER_SEC;
+  log_info << "FRAMESTATS cpu_ms_per_frame=" << cpu_ms / n
+           << " loop_iters_per_frame=" << static_cast<double>(m_loop_iterations - iter_prev) / n << std::endl;
+  intervals_ms.clear();
+  have_prev = false;
+}
+
+void
+ScreenManager::update_auto_frame_prediction()
+{
+  // On displays running well above the logic rate (e.g. 120-165 Hz vs. 66.7 Hz)
+  // drawing only after a logic step repeats frames unevenly (judder). Frame
+  // prediction draws every vsync with interpolated/extrapolated positions, so
+  // switch it on automatically there. Needs vsync, otherwise the loop would not
+  // be paced and spin. Not used on Emscripten: requestAnimationFrame paces the
+  // loop and SDL cannot report the browser's refresh rate.
+  bool active = false;
+#ifndef __EMSCRIPTEN__
+  if (g_config->frame_prediction_auto && !g_config->frame_prediction &&
+      m_video_system.get_vsync() != 0)
+  {
+    float refresh = 0.0f;
+    if (const char* v = std::getenv("SUPERTUX_REFRESH_HZ")) // test override
+    {
+      refresh = static_cast<float>(std::atof(v));
+    }
+    else if (SDL_Window* window = m_video_system.get_window())
+    {
+      if (const SDL_DisplayMode* mode = SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window)))
+        refresh = mode->refresh_rate;
+    }
+    active = refresh >= 1.4f * LOGICAL_FPS;
+  }
+#endif
+  if (active != g_config->frame_prediction_auto_active)
+  {
+    log_info << "Automatic frame prediction " << (active ? "enabled" : "disabled") << std::endl;
+    g_config->frame_prediction_auto_active = active;
+  }
+}
+
 void ScreenManager::loop_iter()
 {
+  ++m_loop_iterations;
   auto now = std::chrono::steady_clock::now();
   auto nsecs = std::chrono::duration_cast<std::chrono::nanoseconds>(now - last_time).count();
   elapsed_time += 1e-9f * static_cast<float>(nsecs);
@@ -667,14 +753,29 @@ void ScreenManager::loop_iter()
     elapsed_time = max_elapsed_time;
   }
 
-  bool always_draw = g_debug.draw_redundant_frames || g_config->frame_prediction;
+  // The display (or its refresh rate) can change at runtime; re-check once a second.
+  m_auto_prediction_check_time -= static_cast<float>(nsecs) * 1e-9f;
+  if (m_auto_prediction_check_time <= 0.0f)
+  {
+    m_auto_prediction_check_time = 1.0f;
+    update_auto_frame_prediction();
+  }
+
+  bool always_draw = g_debug.draw_redundant_frames || g_config->use_frame_prediction();
 
   if (elapsed_time < seconds_per_step && !always_draw) {
 #ifndef __EMSCRIPTEN__
     // Native builds need to sleep to avoid busy-waiting. The Emscripten main
     // loop is already paced by requestAnimationFrame; SDL_Delay would suspend
     // and asynchronously rewind a browser frame callback through Asyncify.
-    SDL_Delay(static_cast<Uint32>(1000.0f * (seconds_per_step - elapsed_time)));
+    // Sleep until the next logic step is due. Rounding up (never truncating to
+    // ms) avoids waking early and spinning through SDL_Delay(0); DelayPrecise
+    // corrects for coarse OS timer granularity (e.g. Windows).
+    // With vsync the present call already blocked, so elapsed_time includes
+    // that wait and the remaining sleep here is only what is actually left.
+    const double remaining_ns = std::ceil(1e9 * static_cast<double>(seconds_per_step - elapsed_time));
+    if (remaining_ns > 0.0)
+      SDL_DelayPrecise(static_cast<Uint64>(remaining_ns));
 #endif
     return;
   }
@@ -729,7 +830,7 @@ void ScreenManager::loop_iter()
   if (((steps > 0 && !m_screen_stack.empty())
       || always_draw) && m_actions.empty() || m_screen_fade) {
     // Draw a frame
-    Compositor compositor(m_video_system, g_config->frame_prediction ? time_offset : 0.0f);
+    Compositor compositor(m_video_system, g_config->use_frame_prediction() ? time_offset : 0.0f);
     draw(compositor, *m_fps_statistics);
 #ifdef __EMSCRIPTEN__
     static bool wasm_first_frame_reported = false;
@@ -740,6 +841,7 @@ void ScreenManager::loop_iter()
     }
 #endif
     m_fps_statistics->report_frame();
+    frame_stats_note_frame_drawn();
     autotest_note_frame_drawn();
   }
 

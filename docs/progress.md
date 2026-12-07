@@ -83,7 +83,7 @@ Split into passes, run one at a time:
 - **3b, shrink-fade, readback, rounded corners, blur** (`5e9539d`): Done on Vulkan; Metal and D3D12 untested. Shrink-fade circle draws again; MagicBlock reads the lightmap (about 2 frames of latency, no stall); rounded menus and dialogs; editor toolbar blur. Fixed rects, ellipses, lines and triangles fading twice.
 - **3c, SDL_GPU draw batching** (`d4eb32e`): Done on Vulkan; Metal, D3D12 and Android untested. Render passes per frame went from 23-173 to 2; frame time on lavapipe roughly halved (e.g. `let_us_snow` 16.7 to 7.5 ms, editor 110.9 to 69.9 ms). Screenshots match. `SUPERTUX_GPU_STATS=N` logs counters.
 - **3d, WebGL2 parity, batching and cleanup** (`6768082`): Done in headless Chromium (SwiftShader); real GPUs, Safari and mobile untested. Lighting, shrink-fade, MagicBlock readback, rounded corners, blur and batching (GL calls per frame down 4-9x). Fixed the context leak, null `glGetString`, overwritten HDR/FSR settings, and white F12 screenshots. Not done: displacement textures and WebGL context-loss handling.
-- **3e, frame pacing and gamepad axis ownership**: In progress.
+- **3e, frame pacing and gamepad axis ownership**: Done (uncommitted). Idle sleep uses `SDL_DelayPrecise` with a rounded-up duration (loop wake-ups per frame 2.9 to 1.07). Frame prediction turns on automatically when vsync is on and the display refresh is at least 1.4x the 66.7 Hz logic rate (`frame_prediction_auto`, default true); not on Emscripten. `SUPERTUX_FRAME_STATS=N` logs frame-interval stats. Gamepad axis, D-pad and hat no longer release each other (`InputSourceTracker`); controller dead zone now follows the joystick `dead-zone` config value. Real high-refresh displays untested.
 
 ## Phase 4 to 7
 

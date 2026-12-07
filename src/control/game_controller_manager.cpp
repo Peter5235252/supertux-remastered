@@ -20,6 +20,7 @@
 
 #include "editor/editor.hpp"
 #include "control/input_manager.hpp"
+#include "control/joystick_config.hpp"
 #include "object/player.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
@@ -27,9 +28,10 @@
 #include "supertux/savegame.hpp"
 #include "util/log.hpp"
 
-GameControllerManager::GameControllerManager(InputManager* parent) :
+GameControllerManager::GameControllerManager(InputManager* parent, const JoystickConfig& joystick_config) :
   m_parent(parent),
-  m_deadzone(8000),
+  m_joystick_config(joystick_config),
+  m_sources(),
   m_game_controllers()
 {
 }
@@ -58,10 +60,13 @@ GameControllerManager::process_button_event(const SDL_GamepadButtonEvent& ev)
 
   //log_info << "button event: " << static_cast<int>(ev.button) << " " << static_cast<int>(ev.down) << std::endl;
   Controller& controller = m_parent->get_controller(player_id);
-  auto set_control = [this, &controller](Control control, Uint8 value)
+  // Buttons (incl. D-pad) and analog axes can both drive the same control;
+  // only release what the button source itself set.
+  InputSourceTracker& sources = m_sources[player_id];
+  auto set_control = [&controller, &sources](Control control, Uint8 value)
   {
     const bool pressed = (value == true);
-    controller.set_control(control, pressed);
+    controller.set_control(control, sources.set(control, InputSourceTracker::SOURCE_BUTTON, pressed));
   };
   switch (ev.button)
   {
@@ -145,33 +150,19 @@ GameControllerManager::process_axis_event(const SDL_GamepadAxisEvent& ev)
     player_id = it->second;
   }
 
-  // FIXME: Buttons and axis are fighting for control ownership, need jump slightly if we encounter a suitable totem.
-
   //log_info << "axis event: " << static_cast<int>(ev.axis) << " " << ev.value << std::endl;
   Controller& controller = m_parent->get_controller(player_id);
-  auto set_control = [this, &controller](Control control, bool value)
-  {
-    controller.set_control(control, value);
-  };
+  InputSourceTracker& sources = m_sources[player_id];
+  const int deadzone = m_joystick_config.get_dead_zone();
 
-  auto axis2button = [this, &set_control](int value, Control control_left, Control control_right)
-    {
-      if (value < -m_deadzone)
-      {
-        set_control(control_left, true);
-        set_control(control_right, false);
-      }
-      else if (value > m_deadzone)
-      {
-        set_control(control_left, false);
-        set_control(control_right, true);
-      }
-      else
-      {
-        set_control(control_left, false);
-        set_control(control_right, false);
-      }
-    };
+  // Buttons (incl. D-pad) can drive the same controls; the tracker keeps
+  // each source's claim separate so the axis only releases what it set.
+  auto axis2button = [&](int value, Control control_left, Control control_right)
+  {
+    sources.set_axis(control_left, control_right, value, deadzone);
+    controller.set_control(control_left, sources.held(control_left));
+    controller.set_control(control_right, sources.held(control_right));
+  };
 
   switch (ev.axis)
   {
@@ -287,6 +278,7 @@ GameControllerManager::on_controller_removed(int instance_id)
 void
 GameControllerManager::on_player_removed(int player_id)
 {
+  m_sources.erase(player_id);
   auto it2 = std::find_if(m_game_controllers.begin(), m_game_controllers.end(), [player_id](decltype(m_game_controllers)::const_reference pair) {
     return pair.second == player_id;
   });

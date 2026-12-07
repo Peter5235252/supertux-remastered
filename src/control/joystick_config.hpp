@@ -48,6 +48,8 @@ public:
   void bind_joyaxis(JoystickID joy_id, int axis, Control c);
   void bind_joyhat(JoystickID joy_id, int dir, Control c);
 
+  int get_dead_zone() const { return m_dead_zone; }
+
   void read(const ReaderMapping& joystick_mapping);
   void write(Writer& writer);
 
