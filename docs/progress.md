@@ -91,6 +91,8 @@ Split into passes, run one at a time:
 - **4b, parity checks and non-blocking frames** (`04a6958`): Done in headless Chromium (SwiftShader); real GPUs, Safari, Firefox untested. The frame loop no longer waits on fences (polled, XDL drops a frame when two are in flight); on SwiftShader frame time changed little (MagicBlock scene 143 to 83 ms, others within run-to-run noise). Fixed: every editor frame (blur backdrop) was rejected by WebGPU because XDL drops sampler bindings on a pipeline change. MagicBlock readback, F12, FSR and device-lost reload verified; HDR is hidden in the browser (options menu says so). Displacement textures are off in the shared renderer on every backend. Uniform ring peaks at 6 of 4096 pushes. Screenshots match WebGL 2. See [webgpu.md](webgpu.md).
 - 4c, browser tests for both paths, docs: Paused. Done so far: `tools/check-wasm-link-order.sh` reads the linker map and fails the WASM build (CMake post-build step) if stock `libSDL3.a` GPU code wins over XDL_wgpu; tested against the real map (OK) and a doctored bad map (fails). Remaining: CI smoke runs in the WASM workflow (auto/WebGPU, forced WebGL 2, no-`navigator.gpu` fallback), the link check in CI, docs in webgpu.md. The post-build step hasn't run in a full WASM build yet.
 
+Session handoff: [session-summary.md](session-summary.md).
+
 ## Phase 5 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
