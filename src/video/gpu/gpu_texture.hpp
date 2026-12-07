@@ -29,7 +29,9 @@ class GPUVideoSystem;
 class GPUTexture final : public Texture
 {
 public:
-  GPUTexture(GPUVideoSystem* video_system, int width, int height);
+  /** Offscreen render target that can also be sampled (lightmap).
+      Linear filtering, clamp-to-edge, a single mip level. */
+  GPUTexture(GPUVideoSystem* video_system, int width, int height, SDL_GPUTextureFormat format);
   GPUTexture(GPUVideoSystem* video_system, const SDL_Surface& image, const Sampler& sampler);
   ~GPUTexture() override;
 

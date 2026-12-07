@@ -65,6 +65,9 @@ GPUVideoSystem::GPUVideoSystem() :
   m_present_h(0),
   m_present_format(SDL_GPU_TEXTUREFORMAT_INVALID),
   m_pass_cleared(false),
+  m_screen_pass_begun(false),
+  m_lightmap_pass(false),
+  m_dropped_draw_reported(false),
   m_inflight(nullptr),
   m_active_target(nullptr),
   m_active_w(0),
@@ -302,6 +305,8 @@ GPUVideoSystem::fsr_upscale_active() const
 Rect
 GPUVideoSystem::render_viewport_rect() const
 {
+  if (m_lightmap_pass)
+    return Rect(0, 0, static_cast<int>(m_active_w), static_cast<int>(m_active_h));
   const Rect& vprect = m_viewport.get_rect();
   if (!fsr_post_active() || m_swap_w == 0 || m_swap_h == 0)
     return vprect;
@@ -460,18 +465,18 @@ GPUVideoSystem::run_post_pass(bool easu,
   SDL_EndGPURenderPass(pass);
 }
 
-void
-GPUVideoSystem::begin_screen_pass()
+bool
+GPUVideoSystem::begin_frame()
 {
   if (m_cmd)
-    return;
+    return m_swapchain != nullptr;
 
   m_cmd = SDL_AcquireGPUCommandBuffer(m_device.get());
   if (!m_cmd)
   {
     log_warning << "SDL_AcquireGPUCommandBuffer failed: " << SDL_GetError() << std::endl;
     SDL_ClearError();
-    return;
+    return false;
   }
 
   m_swapchain = nullptr;
@@ -483,11 +488,11 @@ GPUVideoSystem::begin_screen_pass()
     SDL_ClearError();
     SDL_CancelGPUCommandBuffer(m_cmd);
     m_cmd = nullptr;
-    return;
+    return false;
   }
 
   if (!m_swapchain)
-    return; // Minimized; flip() submits the empty command buffer.
+    return false; // Minimized; flip() submits the empty command buffer.
 
   {
     static bool s_fmt_logged = false;
@@ -502,12 +507,74 @@ GPUVideoSystem::begin_screen_pass()
 
   // The swapchain is only written during flip(), never downloaded.
   ensure_present_target();
-  SDL_GPUTexture* target_tex = m_present_target;
   if (fsr_post_active())
-  {
     ensure_post_targets();
-    target_tex = m_scene_target;
+  return true;
+}
+
+SDL_GPUTextureFormat
+GPUVideoSystem::swapchain_format() const
+{
+  return SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get());
+}
+
+void
+GPUVideoSystem::report_dropped_draw()
+{
+  // Minimized window: no swapchain, nothing to draw into. Not a bug.
+  if (m_cmd && !m_swapchain)
+    return;
+  if (m_dropped_draw_reported)
+    return;
+  m_dropped_draw_reported = true;
+  log_warning << "GPU draw dropped: no render pass is open (draw outside "
+                 "start_draw()/end_draw(), or the lightmap pass ran after "
+                 "the screen pass). Further occurrences are not logged."
+              << std::endl;
+}
+
+bool
+GPUVideoSystem::begin_lightmap_pass(GPUTexture& target)
+{
+  if (!begin_frame() || !target.get_handle())
+    return false;
+  if (m_screen_pass_begun)
+  {
+    log_warning << "Lightmap pass requested after the screen pass; skipping" << std::endl;
+    return false;
   }
+  if (m_pass)
+    SDL_EndGPURenderPass(m_pass);
+
+  SDL_GPUColorTargetInfo info{};
+  info.texture = target.get_handle();
+  info.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
+  info.load_op = SDL_GPU_LOADOP_CLEAR;
+  info.store_op = SDL_GPU_STOREOP_STORE;
+  m_pass = SDL_BeginGPURenderPass(m_cmd, &info, 1, nullptr);
+  m_active_target = target.get_handle();
+  m_active_w = static_cast<Uint32>(target.get_texture_width());
+  m_active_h = static_cast<Uint32>(target.get_texture_height());
+  m_lightmap_pass = (m_pass != nullptr);
+  return m_lightmap_pass;
+}
+
+void
+GPUVideoSystem::begin_screen_pass()
+{
+  if (m_screen_pass_begun)
+    return;
+  if (!begin_frame())
+    return;
+  m_screen_pass_begun = true;
+  if (m_pass)
+  {
+    SDL_EndGPURenderPass(m_pass);
+    m_pass = nullptr;
+  }
+  m_lightmap_pass = false;
+
+  SDL_GPUTexture* target_tex = fsr_post_active() ? m_scene_target : m_present_target;
 
   SDL_GPUColorTargetInfo target{};
   target.texture = target_tex;
@@ -538,12 +605,14 @@ GPUVideoSystem::end_screen_pass()
     SDL_EndGPURenderPass(m_pass);
     m_pass = nullptr;
   }
+  m_lightmap_pass = false;
 }
 
 void
 GPUVideoSystem::flip()
 {
   end_screen_pass();
+  m_screen_pass_begun = false;
   if (!m_cmd)
     return;
 
@@ -595,7 +664,10 @@ GPUVideoSystem::upload_vertices(const float* data, size_t float_count)
   // A copy pass cannot run inside a render pass: close it, copy, reopen.
   const bool had_pass = (m_pass != nullptr);
   if (had_pass)
-    end_screen_pass();
+  {
+    SDL_EndGPURenderPass(m_pass);
+    m_pass = nullptr;
+  }
 
   SDL_GPUCommandBuffer* cmd = m_cmd;
   bool own_cmd = false;

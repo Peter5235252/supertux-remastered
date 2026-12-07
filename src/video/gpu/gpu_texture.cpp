@@ -38,7 +38,8 @@ mip_level_count(int w, int h)
 
 } // namespace
 
-GPUTexture::GPUTexture(GPUVideoSystem* video_system, int width, int height) :
+GPUTexture::GPUTexture(GPUVideoSystem* video_system, int width, int height, SDL_GPUTextureFormat format) :
+  Texture(Sampler()),
   m_video_system(video_system),
   m_device(video_system->get_gpu_device()),
   m_handle(nullptr),
@@ -50,7 +51,7 @@ GPUTexture::GPUTexture(GPUVideoSystem* video_system, int width, int height) :
 {
   SDL_GPUTextureCreateInfo info{};
   info.type = SDL_GPU_TEXTURETYPE_2D;
-  info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+  info.format = format;
   info.usage = static_cast<SDL_GPUTextureUsageFlags>(
     SDL_GPU_TEXTUREUSAGE_SAMPLER | SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
   info.width = static_cast<Uint32>(width);
@@ -64,6 +65,7 @@ GPUTexture::GPUTexture(GPUVideoSystem* video_system, int width, int height) :
     log_warning << "SDL_CreateGPUTexture failed: " << SDL_GetError() << std::endl;
     SDL_ClearError();
   }
+  create_sampler();
 }
 
 GPUTexture::GPUTexture(GPUVideoSystem* video_system, const SDL_Surface& image, const Sampler& sampler) :

@@ -50,7 +50,7 @@ public:
   virtual void get_pixel(const DrawingRequest& request) const override {}
 
   virtual void set_clip_rect(const Rect& rect) override;
-  virtual void clear_clip_rect() override {}
+  virtual void clear_clip_rect() override { m_clip_enabled = false; }
 
 private:
   struct Vertex { float x, y, u, v, r, g, b, a; };

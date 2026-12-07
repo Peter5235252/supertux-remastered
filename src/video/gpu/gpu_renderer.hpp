@@ -16,18 +16,28 @@
 
 #pragma once
 
+#include <memory>
+
 #include "video/renderer.hpp"
+#include "video/texture_ptr.hpp"
 
 class GPUVideoSystem;
 class GPUPainter;
 
-/** Phase 0: Renderer stub. start/end_draw are no-ops; all pixels come
-    from GPUVideoSystem::flip() clearing the swapchain. */
+/** Screen renderer (is_screen) or lightmap renderer.
+
+    The screen renderer opens the frame's scene pass. The lightmap
+    renderer owns a reduced-size render-target texture (logical screen
+    size / LIGHTMAP_DIV, like GLTextureRenderer upstream); the Compositor
+    draws the light canvas into it, then samples it with Blend::MOD in the
+    screen pass, i.e. before any FSR/HDR post pass. */
 class GPURenderer final : public Renderer
 {
 public:
-  /** @param is_screen  false for lightmap/backbuffer renderers, which stay
-      no-ops until Phase 3 gives them texture targets. */
+  /** Lightmap resolution divisor (matches upstream GLVideoSystem). */
+  static constexpr int LIGHTMAP_DIV = 5;
+
+  /** @param is_screen  false for the lightmap renderer (texture target). */
   GPURenderer(GPUVideoSystem& video_system, bool is_screen);
   ~GPURenderer() override;
 
@@ -39,12 +49,22 @@ public:
   virtual Rect get_rect() const override;
   virtual Size get_logical_size() const override;
 
-  virtual TexturePtr get_texture() const override { return {}; }
+  /** The lightmap texture (null for the screen renderer, or before the
+      first start_draw()). */
+  virtual TexturePtr get_texture() const override { return m_texture; }
+
+private:
+  /** (Re)create the lightmap texture when the viewport or swapchain
+      format changed since the last frame. */
+  void ensure_target();
 
 private:
   GPUVideoSystem& m_video_system;
   const bool m_is_screen;
   std::unique_ptr<GPUPainter> m_painter;
+  TexturePtr m_texture;
+  Size m_texture_logical_size;
+  int m_texture_format;
 
 private:
   GPURenderer(const GPURenderer&) = delete;

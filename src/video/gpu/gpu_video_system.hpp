@@ -33,12 +33,13 @@ class GPURenderer;
 class GPUTexture;
 class TextureManager;
 
-/** Phase 0 spike: SDL_GPU backend (native Vulkan on Linux/Windows).
+/** SDL_GPU backend (Vulkan on Linux/Android, Metal on macOS, Direct3D 12
+    on Windows).
 
-    Owns the SDL_GPUDevice, presents the swapchain, and exposes a stub
-    painter that only clears. Real drawing (textures, shaders, lightmap)
-    lands in later phases; the Renderer/Painter/Texture seams already
-    match what those phases need. */
+    Owns the SDL_GPUDevice, the per-frame command buffer, the scene/post
+    targets and presents the swapchain. Per frame: optional lightmap pass,
+    screen pass (lightmap composited with Blend::MOD), FSR/HDR post passes,
+    blit to the swapchain. The backbuffer renderer is not implemented yet. */
 class GPUVideoSystem final : public SDLBaseVideoSystem
 {
 public:
@@ -73,10 +74,24 @@ public:
   /** Shared sampler cache (Vulkan caps sampler allocations). */
   SDL_GPUSampler* get_shared_sampler(bool linear, unsigned int wrap_s, unsigned int wrap_t);
 
-  // Frame state (screen pass). Lightmap/backbuffer renderers are no-ops
-  // until Phase 3 gives them targets.
+  // Frame state. One command buffer per frame: begin_frame() acquires it
+  // and the swapchain; the lightmap pass (optional) runs first, then the
+  // screen pass (scene target), then the post chain and blit in flip().
+  // The backbuffer renderer is still a no-op.
+  /** Acquire the command buffer and swapchain once per frame and make
+      sure the scene/present targets exist. False when there is nothing
+      to draw into (minimized window, acquire failure). */
+  bool begin_frame();
   void begin_screen_pass();
+  /** Begin a pass that renders into the lightmap texture (cleared to
+      opaque black). Must run before the screen pass of the same frame. */
+  bool begin_lightmap_pass(GPUTexture& target);
+  /** Ends whichever pass is open (screen or lightmap). */
   void end_screen_pass();
+  /** Report a draw that could not be recorded because no pass is open.
+      Logs once; silent while the window is minimized. */
+  void report_dropped_draw();
+  SDL_GPUTextureFormat swapchain_format() const;
   void ensure_post_targets();
   void run_post_chain();
   void run_post_pass(bool easu,
@@ -97,10 +112,17 @@ public:
 
   /** Size the scene is rendered at (scaled when upscaling, else swapchain). */
   Uint32 render_target_width() const
-  { return (fsr_post_active() && m_scene_w > 0) ? m_scene_w : m_swap_w; }
+  {
+    if (m_lightmap_pass) return m_active_w;
+    return (fsr_post_active() && m_scene_w > 0) ? m_scene_w : m_swap_w;
+  }
   Uint32 render_target_height() const
-  { return (fsr_post_active() && m_scene_h > 0) ? m_scene_h : m_swap_h; }
-  /** Viewport rect mapped into render-target pixels. */
+  {
+    if (m_lightmap_pass) return m_active_h;
+    return (fsr_post_active() && m_scene_h > 0) ? m_scene_h : m_swap_h;
+  }
+  /** Viewport rect mapped into render-target pixels (the whole
+      texture while the lightmap pass is open). */
   Rect render_viewport_rect() const;
 
   /** Download the owned presentation target as an RGBA surface.
@@ -141,6 +163,9 @@ private:
   SDL_GPUTextureFormat m_present_format;
   void ensure_present_target();
   bool m_pass_cleared;
+  bool m_screen_pass_begun;
+  bool m_lightmap_pass;
+  bool m_dropped_draw_reported;
   // At most one frame in flight: waited at the start of flip(). This
   // makes target recreation (resize/mode change) and the upload ring
   // safe without per-resource tracking.

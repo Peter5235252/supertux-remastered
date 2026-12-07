@@ -63,7 +63,21 @@ GPUPainter::clear(const Color& color)
   // shares this class but has no pass, and must not clobber it with the
   // ambient color (that turned the whole screen ambient-dark).
   if (m_is_screen)
+  {
     m_video_system.clear_color() = color;
+    return;
+  }
+
+  // Lightmap: its pass is already open (cleared to black), so paint the
+  // ambient color over the whole target. Blend::NONE replaces the pixels.
+  const Size size = m_video_system.get_viewport().get_screen_size();
+  clear_clip_rect();
+  std::vector<float> verts;
+  verts.reserve(6 * 8);
+  push_quad(verts, 0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height),
+            0.0f, 0.0f, 1.0f, 1.0f, color, 1.0f);
+  draw_vertices(Blend::NONE, false, m_video_system.white_texture(), nullptr,
+                Vector(0.0f, 0.0f), 0, verts.data(), verts.size());
 }
 
 void
@@ -132,7 +146,12 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
 {
   SDL_GPURenderPass* pass = m_video_system.get_pass();
   SDL_GPUCommandBuffer* cmd = m_video_system.get_cmd();
-  if (!pass || !cmd || !diffuse || !diffuse->get_handle())
+  if (!pass || !cmd)
+  {
+    m_video_system.report_dropped_draw();
+    return;
+  }
+  if (!diffuse || !diffuse->get_handle())
     return;
 
   const Uint32 w = m_video_system.render_target_width();

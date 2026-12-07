@@ -79,7 +79,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 Split into passes, run one at a time:
 
-- **3a, lighting on SDL_GPU**: In progress. Lightmap render target, multiply composite before post-processing, no silently dropped draws. Verified with before/after screenshots of dark levels.
+- **3a, lighting on SDL_GPU**: Done on Vulkan (Metal and D3D12 untested here). `GPURenderer` for the lightmap owns a render-target `GPUTexture` (logical size / 5, swapchain format); the lightmap pass runs first in the frame's single command buffer, then the screen pass samples it with `Blend::MOD`, then the FSR/HDR post passes. Draws with no open pass now log once instead of vanishing silently. `GPUPainter::clear_clip_rect` was a no-op (stale scissor) and is fixed. Verified with before/after screenshots of dark levels.
 - 3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU: Not started.
 - 3c, SDL_GPU draw batching (no render-pass break per draw): Not started.
 - 3d, WebGL2 parity, batching and cleanup: Not started.
