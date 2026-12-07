@@ -55,6 +55,7 @@ private:
   float m_fade_start_time;
   float m_fade_time;
   bool m_looping;
+  bool m_warned_empty_loop;
 
 private:
   StreamSoundSource(const StreamSoundSource&) = delete;

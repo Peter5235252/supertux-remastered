@@ -134,6 +134,8 @@ public:
   bool touch_just_directional;
 
   bool mobile_controls;
+  /** True if mobile_controls was read from the config file, so that it must not be auto-detected. */
+  bool mobile_controls_saved;
   float m_mobile_controls_scale;
   bool touch_controls_visible;
 

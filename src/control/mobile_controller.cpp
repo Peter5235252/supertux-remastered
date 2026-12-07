@@ -43,7 +43,6 @@ MobileController::MobileController() :
   m_rect_cheats(-160.f, 16.f, -96.f, 80.f),
   m_rect_debug(-80.f, 16.f, -16.f, 80.f),
   m_rect_escape({96.f, 14.f}, Sizef{48.f, 48.f}),
-  m_rect_item({0.f, 0.f}, Sizef{128.f, 128.f}),
   m_draw_directions(16.f, -144.f, 144.f, -16.f),
   m_draw_jump(-160.f, -80.f, -96.f, -16.f),
   m_draw_action(-80.f, -80.f, -16.f, -16.f),
@@ -65,47 +64,51 @@ MobileController::MobileController() :
   m_screen_width(),
   m_screen_height(),
   m_mobile_controls_scale(),
-  m_haptic(nullptr),//, SDL_HapticClose),
-  m_haptic_timer(0)
+  m_haptic(nullptr)
 {
-// FIXME: SDL3
-#if 0
-//#ifdef __ANDROID__
-  SDL_InitSubSystem(SDL_INIT_HAPTIC | SDL_INIT_TIMER);
-  // ifdef'd just to be safe
-  m_haptic.reset(SDL_HapticOpen(0));
-  if (m_haptic)
+#ifdef __ANDROID__
+  if (!SDL_InitSubSystem(SDL_INIT_HAPTIC))
   {
-    if (!SDL_HapticRumbleSupported(m_haptic.get()))
-      m_haptic.reset();
+    log_warning << "Couldn't initialize the haptic subsystem: " << SDL_GetError() << std::endl;
+    SDL_ClearError();
+    return;
+  }
 
-    if (m_haptic && SDL_HapticRumbleInit(m_haptic.get()) != 0)
+  int num_haptics = 0;
+  SDL_HapticID* haptics = SDL_GetHaptics(&num_haptics);
+  if (haptics != nullptr && num_haptics > 0)
+  {
+    m_haptic = SDL_OpenHaptic(haptics[0]);
+    if (m_haptic != nullptr &&
+        (!SDL_HapticRumbleSupported(m_haptic) || !SDL_InitHapticRumble(m_haptic)))
     {
-      log_warning << "Haptic device at index 0 couldn't be initialized: " << SDL_GetError() << std::endl;
+      log_warning << "Haptic device couldn't be initialized for rumble: " << SDL_GetError() << std::endl;
       SDL_ClearError();
-      m_haptic.reset();
+      SDL_CloseHaptic(m_haptic);
+      m_haptic = nullptr;
     }
   }
+  SDL_free(haptics);
 #endif
+}
+
+MobileController::~MobileController()
+{
+  if (m_haptic != nullptr)
+  {
+    SDL_CloseHaptic(m_haptic);
+    m_haptic = nullptr;
+  }
 }
 
 void
 MobileController::buzz()
 {
-#if 0 // FIXME: SDL3
-  if (!m_haptic || !g_config->touch_haptic_feedback)
+  if (m_haptic == nullptr || !g_config->touch_haptic_feedback)
     return;
 
-  if (m_haptic_timer == 0)
-    SDL_HapticRumblePlay(m_haptic.get(), 0.5f, 2000);
-
-  m_haptic_timer = SDL_AddTimer(30, [](Uint32 val, void* _data) -> Uint32 {
-    MobileController* data = static_cast<MobileController*>(_data);
-    SDL_HapticRumbleStop(data->m_haptic.get());
-    data->m_haptic_timer = 0;
-    return 0;
-  }, this);
-#endif
+  // SDL stops the rumble by itself after the given length (in milliseconds).
+  SDL_PlayHapticRumble(m_haptic, 0.5f, 30);
 }
 
 void
@@ -249,7 +252,6 @@ MobileController::pos_inside_widget(const Vector& pos) const
   return m_rect_jump.contains(pos) ||
     m_rect_action.contains(pos) ||
     m_rect_escape.contains(pos) ||
-    m_rect_item.contains(pos) ||
     m_rect_directions.contains(pos) ||
     (g_config->developer_mode && m_rect_cheats.contains(pos)) ||
     (g_config->developer_mode && m_rect_debug.contains(pos));
@@ -280,6 +282,14 @@ MobileController::process_finger_motion_event(const SDL_TouchFingerEvent& event)
 }
 
 void
+MobileController::process_finger_cancel_event(const SDL_TouchFingerEvent& event)
+{
+  // The held buttons are recomputed from the remaining fingers on the next
+  // update(), so dropping the finger is enough to release them.
+  m_fingers.erase(event.fingerID);
+}
+
+void
 MobileController::activate_widget_at_pos(float x, float y)
 {
   if (!g_config->mobile_controls)
@@ -291,8 +301,6 @@ MobileController::activate_widget_at_pos(float x, float y)
     m_input.set(CONTROL_INT(JUMP), true);
   if (m_rect_action.contains(pos))
     m_input.set(CONTROL_INT(ACTION), true);
-  if (m_rect_item.contains(pos))
-    m_input.set(CONTROL_INT(ITEM), true);
 
   if (g_config->developer_mode)
   {

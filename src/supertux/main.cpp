@@ -497,9 +497,14 @@ SDLSubsystem::SDLSubsystem()
   }
 
 #ifdef __ANDROID__
-  int num_touch_devices;
-  SDL_GetTouchDevices(&num_touch_devices);
-  g_config->mobile_controls = (num_touch_devices > 0);
+  // Only choose a default on first run; never overwrite a saved preference.
+  if (!g_config->mobile_controls_saved)
+  {
+    int num_touch_devices = 0;
+    SDL_TouchID* touch_devices = SDL_GetTouchDevices(&num_touch_devices);
+    SDL_free(touch_devices);
+    g_config->mobile_controls = (num_touch_devices > 0);
+  }
 #endif
 
   if (!TTF_Init())

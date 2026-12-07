@@ -87,6 +87,7 @@ Config::Config() :
   joystick_config(),
   ignore_joystick_axis(false),
   mobile_controls(false),
+  mobile_controls_saved(false),
   m_mobile_controls_scale(1.3f),
   touch_controls_visible(true),
   addons(),
@@ -150,9 +151,8 @@ Config::Config() :
   touch_just_directional(true),
   repository_url()
 {
-  int num_touch_devices;
-  SDL_GetTouchDevices(&num_touch_devices);
-  mobile_controls = (num_touch_devices > 0);
+  // The default for mobile_controls is chosen at SDL initialization on
+  // platforms with touch screens, unless the user already has a saved value.
 }
 
 void
@@ -396,6 +396,7 @@ Config::load()
 
     config_control_mapping->get("touch_haptic_feedback", touch_haptic_feedback);
     config_control_mapping->get("touch_just_directional", touch_just_directional);
+    mobile_controls_saved = config_control_mapping->get("mobile_controls", mobile_controls);
     config_control_mapping->get("mobile_controls_scale", m_mobile_controls_scale, 2);
     config_control_mapping->get("touch_controls_visible", touch_controls_visible);
     config_control_mapping->get("precise_scrolling", precise_scrolling);
@@ -582,6 +583,7 @@ Config::save()
     writer.write("ignore_joystick_axis", ignore_joystick_axis);
     writer.write("touch_haptic_feedback", touch_haptic_feedback);
     writer.write("touch_just_directional", touch_just_directional);
+    writer.write("mobile_controls", mobile_controls);
     writer.write("mobile_controls_scale", m_mobile_controls_scale);
     writer.write("touch_controls_visible", touch_controls_visible);
     writer.write("precise_scrolling", precise_scrolling);

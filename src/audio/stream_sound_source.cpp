@@ -25,7 +25,8 @@ StreamSoundSource::StreamSoundSource() :
   m_fade_state(NoFading),
   m_fade_start_time(),
   m_fade_time(),
-  m_looping(false)
+  m_looping(false),
+  m_warned_empty_loop(false)
 {
   alGenBuffers(STREAMFRAGMENTS, m_buffers);
   try
@@ -46,6 +47,17 @@ StreamSoundSource::~StreamSoundSource()
   SoundManager::current()->remove_from_update( this );
   m_file.reset();
   stop();
+
+  // A buffer must not be queued on a source when it is deleted, so make sure
+  // that the source has released all of its buffers first.
+  ALint queued = 0;
+  alGetSourcei(m_source, AL_BUFFERS_QUEUED, &queued);
+  while (queued-- > 0)
+  {
+    ALuint buffer;
+    alSourceUnqueueBuffers(m_source, 1, &buffer);
+  }
+
   alDeleteBuffers(STREAMFRAGMENTS, m_buffers);
   try
   {
@@ -62,6 +74,7 @@ void
 StreamSoundSource::set_sound_file(std::unique_ptr<SoundFile> newfile)
 {
   m_file = std::move(newfile);
+  m_warned_empty_loop = false;
 
   ALint queued;
   alGetSourcei(m_source, AL_BUFFERS_QUEUED, &queued);
@@ -145,15 +158,31 @@ StreamSoundSource::fillBufferAndQueue(ALuint buffer)
   // fill buffer
   std::unique_ptr<char[]> bufferdata(new char[STREAMFRAGMENTSIZE]);
   size_t bytesread = 0;
+  bool reset_pending = false;
   do {
-    bytesread += m_file->read(static_cast<char *>(bufferdata.get()) + bytesread,
+    const size_t chunk = m_file->read(static_cast<char *>(bufferdata.get()) + bytesread,
       STREAMFRAGMENTSIZE - bytesread);
+    bytesread += chunk;
+    if (chunk > 0)
+      reset_pending = false;
+
     // end of sound file
     if (bytesread < STREAMFRAGMENTSIZE) {
-      if (m_looping)
+      if (m_looping) {
+        if (chunk == 0 && reset_pending) {
+          // The file yields no data even right after being rewound, so
+          // looping would never fill the buffer.
+          if (!m_warned_empty_loop) {
+            log_warning << "Looping sound file yields no data after reset; stopping stream" << std::endl;
+            m_warned_empty_loop = true;
+          }
+          break;
+        }
         m_file->reset();
-      else
+        reset_pending = true;
+      } else {
         break;
+      }
     }
   } while(bytesread < STREAMFRAGMENTSIZE);
 

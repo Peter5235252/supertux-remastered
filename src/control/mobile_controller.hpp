@@ -34,6 +34,8 @@ class MobileController final
 {
 public:
   MobileController();
+  ~MobileController();
+
   void draw(DrawingContext& context);
   void apply(Controller& controller) const;
   void update();
@@ -44,6 +46,8 @@ public:
   bool process_finger_up_event(const SDL_TouchFingerEvent& event);
   /** returns true if the finger event was inside the screen button area */
   bool process_finger_motion_event(const SDL_TouchFingerEvent& event);
+  /** Forgets the finger and releases any virtual button it was holding. */
+  void process_finger_cancel_event(const SDL_TouchFingerEvent& event);
 
   void buzz();
 
@@ -57,7 +61,7 @@ private:
   std::map<SDL_FingerID, Vector> m_fingers;
 
   Rectf m_rect_directions, m_rect_jump, m_rect_action, m_rect_cheats,
-        m_rect_debug, m_rect_escape, m_rect_item;
+        m_rect_debug, m_rect_escape;
   Rectf m_draw_directions, m_draw_jump, m_draw_action, m_draw_cheats,
         m_draw_debug, m_draw_escape;
   const SurfacePtr m_tex_dirs, m_tex_btn, m_tex_btn_press, m_tex_pause,
@@ -67,10 +71,8 @@ private:
   int m_screen_width, m_screen_height;
   float m_mobile_controls_scale;
 
-  // We need the timer to be away from the game loop to stop vibration
-  SDL_TimerID m_haptic_timer;
-  //std::unique_ptr<SDL_Haptic, decltype(&SDL_HapticClose)> m_haptic;
-  void* m_haptic;
+  /** Haptic device used for touch feedback; nullptr if unavailable. */
+  SDL_Haptic* m_haptic;
 
 private:
   MobileController(const MobileController&) = delete;
