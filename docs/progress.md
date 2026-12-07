@@ -57,7 +57,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 - **2a, unit tests and ctest** (`6def676`): Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
 - Bug found by the new tests and fixed: `Color::YELLOW` was white (`src/video/color.hpp:163`), so editor notifications, tooltip labels and the collision debug overlay that ask for yellow now actually draw yellow.
-- **2b, CI workflows** (`COMMIT2B`): Done. Needs a run on `main` to fully confirm Windows, the publish job and macOS signing.
+- **2b, CI workflows** (`d582867`): Done. Needs a run on `main` to fully confirm Windows, the publish job and macOS signing.
   - Why `binaries.yml` failed since Nov 1: the Linux render check lacked `--verbose` (empty log), and Windows didn't compile (`gameconfig.hpp` tested `ENABLE_DISCORD` without including `config.h`). Both fixed. macOS was the only platform still publishing.
   - Build jobs upload artifacts; one `publish` job updates the `test-build` release. Asset names unchanged.
   - macOS packaging masks removed; duplicate rpaths handled explicitly.
@@ -87,6 +87,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `add4a67` | Phase 1F+G: editor save errors, community links |
 | `335f39c` | Progress tracker added |
 | `6def676` | Phase 2a: unit test suite (59 tests), `Color::YELLOW` fix |
+| `d582867` | Phase 2b: CI fixes, single release publish, workflow cleanup |
 
 ## Open decisions for the owner
 
