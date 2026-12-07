@@ -22,9 +22,11 @@ android {
         // The current SDL3/vcpkg Android build depends on system iconv from Android 9.
         minSdkVersion MIN_SDK
 
-        // NOTE: Don't forget to bump the version code!
-        versionCode 7
-        versionName "0.7.0"
+        // CI passes -PversionCode=<1000 + run number> and -PversionName=<tag>-<sha>
+        // so every build can upgrade the previous one in place. Local builds
+        // fall back to these defaults.
+        versionCode((project.findProperty("versionCode") ?: "7").toString().toInteger())
+        versionName((project.findProperty("versionName") ?: "0.7.0").toString())
 
         ndkVersion "29.0.14206865"
         externalNativeBuild {

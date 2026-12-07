@@ -121,7 +121,7 @@ function errorMessage(
     return 'The USB connection was interrupted while Android was installing the APK. Reconnect the phone and retry the installation.'
   }
   if (/INSTALL_FAILED_UPDATE_INCOMPATIBLE/i.test(message)) {
-    return 'Android rejected this update because the installed app was signed with a different key. Uninstall the existing SuperTux app first, then install again.'
+    return 'Android rejected this update because the installed app was signed with a different key. This happens once when moving from the old test builds (which used a temporary key) to the current builds. Uninstall the existing SuperTux app one final time, then install again; later updates install in place and keep your saves. Back up your saves first if you can.'
   }
   if (/INSTALL_FAILED_VERSION_DOWNGRADE/i.test(message)) {
     return 'The phone has a newer app version. Uninstall it first or use a newer APK.'

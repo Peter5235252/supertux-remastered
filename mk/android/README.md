@@ -74,3 +74,12 @@ and build the game.
   OpenSL from an NDK that isn't even installed, so you can potentially fix this by
   reinstalling the port. Just make sure you have set the correct `ANDROID_NDK_HOME`
   and/or `ANDROID_NDK_ROOT` environment variables.
+
+## Release signing and versions
+
+CI signs release APKs with a persistent key from repository secrets and sets
+`versionCode` to `1000 + github.run_number`, so new builds upgrade old ones in
+place and keep save data. The one-time uninstall is only needed when moving from
+the older builds that used a throwaway key. Local builds need no secrets and
+default to `versionCode` 7 (override with `-PversionCode=` / `-PversionName=`).
+See `docs/android-signing.md`.

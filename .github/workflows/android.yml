@@ -33,29 +33,31 @@ permissions:
   contents: write
 
 jobs:
-  signing-key:
+  # Reports (without exposing anything) whether the persistent signing secrets
+  # exist. Without them (forks, missing setup) the build still runs but is
+  # signed with an ephemeral key and is never published to the release.
+  signing-config:
     runs-on: ubuntu-latest
+    outputs:
+      persistent: ${{ steps.check.outputs.persistent }}
     steps:
-      - name: Set up JDK
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'zulu'
-          java-version: 21
-      - name: Generate temporary signing key
+      - name: Check for persistent signing secrets
+        id: check
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          mkdir -p android-signing
-          PASS="$(openssl rand -hex 24)"
-          printf '%s' "$PASS" > android-signing/password
-          keytool -genkeypair -v -keystore android-signing/supertux.keystore -storetype PKCS12 -storepass "$PASS" -alias supertux -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SuperTux Remastered Temporary Test Key"
-      - name: Share signing key with ABI jobs
-        uses: actions/upload-artifact@v4
-        with:
-          name: temporary-android-test-signing-key
-          path: android-signing/
-          retention-days: 1
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "persistent=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "persistent=false" >> "$GITHUB_OUTPUT"
+            echo "::warning title=Android signing::ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD/ANDROID_KEY_ALIAS/ANDROID_KEY_PASSWORD are not all set. APKs will be signed with an ephemeral key, cannot upgrade installed builds in place, and will NOT be published to the test-build release. See docs/android-signing.md."
+          fi
 
   android:
-    needs: signing-key
+    needs: signing-config
     strategy:
       fail-fast: false
       matrix:
@@ -80,6 +82,12 @@ jobs:
           tag=$(git describe --tags --abbrev=0)
           echo "SUPERTUX_VERSION=$tag" >> "$GITHUB_ENV"
           echo "SUPERTUX_VERSION: $tag"
+
+          # versionCode must increase with every build so APKs upgrade in
+          # place. The offset keeps it above the old fixed code (7).
+          echo "ANDROID_VERSION_CODE=$((1000 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "ANDROID_VERSION_NAME=${tag#v}-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          echo "versionCode=$((1000 + GITHUB_RUN_NUMBER)) versionName=${tag#v}-${GITHUB_SHA::7}"
 
       - name: Select Android vcpkg triplet
         run: |
@@ -187,6 +195,8 @@ jobs:
           chmod +x ./gradlew
           ./gradlew assembleRelease \
             -Pcpuarch="${{ matrix.arch }}" \
+            -PversionCode="$ANDROID_VERSION_CODE" \
+            -PversionName="$ANDROID_VERSION_NAME" \
             -Pcmake_args="-DGIT_HASH=$GIT_HASH;-DGIT_BRANCH=$GIT_BRANCH" \
             --info
 
@@ -225,32 +235,56 @@ jobs:
           }
           echo "Game data archive verified: $(wc -c < "$DATA_ZIP") bytes"
 
-      - name: Download temporary signing key
-        uses: actions/download-artifact@v4
-        with:
-          name: temporary-android-test-signing-key
-          path: android-signing
-
       - name: Sign and verify APK
         working-directory: mk/android/app/build/outputs/apk/release
+        env:
+          PERSISTENT: ${{ needs.signing-config.outputs.persistent }}
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           APK="SuperTux-Android-${{ matrix.arch }}.apk"
           cp "SuperTux-Android-${{ matrix.arch }}-unsigned.apk" "$APK"
-          ANDROID_SIGNING_PW="$(cat "$GITHUB_WORKSPACE/android-signing/password")"
-          export ANDROID_SIGNING_PW
-          "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" sign --ks "$GITHUB_WORKSPACE/android-signing/supertux.keystore" --ks-key-alias supertux --ks-pass env:ANDROID_SIGNING_PW "$APK"
-          "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" verify --verbose "$APK"
+          KS="$RUNNER_TEMP/supertux.keystore"
+          trap 'rm -f "$KS"' EXIT
+          if [ "$PERSISTENT" = "true" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$KS"
+          else
+            echo "::warning title=Android signing::Using an ephemeral signing key for ${{ matrix.arch }}. This APK is for CI inspection only and will not be published."
+            KS_PASS="$(openssl rand -hex 24)"
+            KEY_PASS="$KS_PASS"
+            KEY_ALIAS=supertux
+            keytool -genkeypair -keystore "$KS" -storetype PKCS12 -storepass "$KS_PASS" \
+              -alias "$KEY_ALIAS" -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=SuperTux Remastered Temporary Test Key"
+          fi
+          export KS_PASS KEY_PASS
+          "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" sign --ks "$KS" \
+            --ks-key-alias "$KEY_ALIAS" --ks-pass env:KS_PASS --key-pass env:KEY_PASS "$APK"
+          "$ANDROID_SDK_ROOT/build-tools/${B_T_VERSION}/apksigner" verify --verbose --print-certs "$APK"
 
       - name: Upload signed APK
+        if: needs.signing-config.outputs.persistent == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: "Signed SuperTux APK ${{ matrix.arch }}"
           path: "mk/android/app/build/outputs/apk/release/SuperTux-Android-${{ matrix.arch }}.apk"
 
+      # Ephemeral-key APKs get a different artifact name that publish ignores.
+      - name: Upload ephemeral-key APK (not published)
+        if: needs.signing-config.outputs.persistent != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: "Ephemeral-key SuperTux APK ${{ matrix.arch }}"
+          path: "mk/android/app/build/outputs/apk/release/SuperTux-Android-${{ matrix.arch }}.apk"
+          retention-days: 3
+
 
   publish:
-    if: github.ref == 'refs/heads/main'
-    needs: android
+    if: github.ref == 'refs/heads/main' && needs.signing-config.outputs.persistent == 'true'
+    needs: [signing-config, android]
     runs-on: ubuntu-latest
     steps:
       - name: Download Android APKs
