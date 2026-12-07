@@ -29,6 +29,16 @@ const timeoutMs = Number(process.env.SUPERTUX_WASM_SMOKE_TIMEOUT_MS ?? 180000);
 //   SUPERTUX_WASM_MEASURE  frames to measure after the capture (GL call counts
 //                          with SUPERTUX_WASM_COUNT_GL=1, else timings only)
 //   SUPERTUX_WASM_VIEWPORT WIDTHxHEIGHT of the page (default 1280x720)
+//   SUPERTUX_WASM_RENDERER auto (default) | webgpu | webgl2: the page's ?renderer=
+//                          parameter
+//   SUPERTUX_WASM_WEBGPU   on (default): Chromium gets the WebGPU-on-SwiftShader flags
+//                          (see launch below);
+//                          off: no WebGPU flags (navigator.gpu exists, the adapter is null);
+//                          nogpu: no WebGPU flags and navigator.gpu is deleted;
+//                          fail: WebGPU works but the page injects a pipeline
+//                          validation error, exercising the in-process fallback
+//   SUPERTUX_WASM_EXPECT   webgpu | webgl2: fail unless the game ends up on it
+//                          (default: whatever the page picked, shown in the log)
 const sceneLevel = process.env.SUPERTUX_WASM_LEVEL ?? "";
 const sceneFrames = Number(process.env.SUPERTUX_WASM_FRAMES ?? 0);
 const scenePrefix = process.env.SUPERTUX_WASM_SHOT ?? "";
@@ -39,6 +49,10 @@ const keyFrames = Number(process.env.SUPERTUX_WASM_KEY_FRAMES ?? 10);
 const burstCount = Number(process.env.SUPERTUX_WASM_BURST ?? 0);
 const countGl = process.env.SUPERTUX_WASM_COUNT_GL === "1";
 const [viewWidth, viewHeight] = (process.env.SUPERTUX_WASM_VIEWPORT ?? "1280x720").split("x").map(Number);
+const rendererParam = process.env.SUPERTUX_WASM_RENDERER ?? "auto";
+const webgpuMode = process.env.SUPERTUX_WASM_WEBGPU ?? "on";
+const expectRenderer = process.env.SUPERTUX_WASM_EXPECT ?? "";
+if (!["on", "off", "nogpu", "fail"].includes(webgpuMode)) throw new Error(`bad SUPERTUX_WASM_WEBGPU=${webgpuMode}`);
 const stagedFiles = [];
 for (const pair of (process.env.SUPERTUX_WASM_STAGE ?? "").split(",").filter(Boolean)) {
   const index = pair.lastIndexOf(":");
@@ -133,6 +147,12 @@ async function captureScene(page, result) {
       await page.screenshot({ path: `${scenePrefix}-b${i}.png` });
     }
     await page.screenshot({ path: `${scenePrefix}.png` });
+    const geometry = await page.evaluate(() => {
+      const c = document.getElementById("canvas");
+      const r = c?.getBoundingClientRect();
+      return c ? `canvas ${c.width}x${c.height} css ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}; window ${innerWidth}x${innerHeight} dpr ${devicePixelRatio}` : "no canvas";
+    });
+    log(`SCENE: ${geometry}`);
     log(`SCENE: wrote ${scenePrefix}.png after ${sceneFrames} frames`);
     if (sceneF12) {
       await page.keyboard.press("F12");
@@ -174,21 +194,33 @@ async function captureScene(page, result) {
 }
 
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const url = `http://127.0.0.1:${server.address().port}/supertux2.html`;
+const url = `http://127.0.0.1:${server.address().port}/supertux2.html?renderer=${encodeURIComponent(rendererParam)}`;
 
 try {
   browser = await chromium.launch({
     headless: true,
     args: [
       "--no-sandbox",
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
       "--enable-webgl",
       "--enable-unsafe-swiftshader",
       "--ignore-gpu-blocklist",
+      // Software rendering. WebGPU needs ANGLE on SwiftShader's Vulkan and the
+      // Vulkan feature: --enable-unsafe-webgpu alone hands out an adapter, but
+      // the canvas has no swap chain ("Could not find SharedImageBackingFactory")
+      // and the device is lost at the first present. WebGL 2 works with either set.
+      ...(webgpuMode === "off" || webgpuMode === "nogpu"
+        ? ["--use-gl=angle", "--use-angle=swiftshader"]
+        : ["--enable-unsafe-webgpu", "--enable-features=Vulkan", "--use-angle=vulkan", "--use-vulkan=swiftshader"]),
     ],
   });
   const page = await browser.newPage({ viewport: { width: viewWidth, height: viewHeight } });
+  if (webgpuMode === "nogpu") {
+    await page.addInitScript(() => {
+      Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true });
+    });
+  } else if (webgpuMode === "fail") {
+    await page.addInitScript(() => { window.__supertuxTestFailWebGPU = true; });
+  }
 
   if (sceneMode || measureFrames > 0) {
     const staged = [];
@@ -297,15 +329,26 @@ try {
 
   let result = await Promise.race([verdict, timeout]);
   if (result.ok) {
-    const webgl = await page.evaluate(() => {
-      const gl = document.getElementById("canvas")?.getContext("webgl2");
-      if (!gl) return null;
-      return { version: gl.getParameter(gl.VERSION), renderer: gl.getParameter(gl.RENDERER) };
+    const active = await page.evaluate(() => {
+      const canvas = document.getElementById("canvas");
+      const renderer = window.__supertuxActiveRenderer ?? null;
+      let context = null;
+      if (renderer === "webgl2") {
+        const gl = canvas?.getContext("webgl2");
+        if (gl) context = `${gl.getParameter(gl.VERSION)}; renderer: ${gl.getParameter(gl.RENDERER)}`;
+      } else if (renderer === "webgpu") {
+        // getContext returns the context the game already created, or null if
+        // the canvas holds a different kind.
+        if (canvas?.getContext("webgpu")) context = "WebGPU canvas context";
+      }
+      return { renderer, context, requested: window.__supertuxRenderer, reason: window.__supertuxRendererReason };
     });
-    if (!webgl) {
-      result = { ok: false, reason: "The game presented a frame, but the canvas has no WebGL 2 context." };
+    if (!active.renderer || !active.context) {
+      result = { ok: false, reason: `The game presented a frame, but the canvas has no context for renderer ${active.renderer}.` };
+    } else if (expectRenderer && active.renderer !== expectRenderer) {
+      result = { ok: false, reason: `Expected the ${expectRenderer} renderer but the game uses ${active.renderer} (page selected ${active.requested}${active.reason ? ": " + active.reason : ""}).` };
     } else {
-      log(`WEBGL2: ${webgl.version}; renderer: ${webgl.renderer}`);
+      log(`RENDERER: ${active.renderer} (${active.context}); page selected ${active.requested}${active.reason ? " because: " + active.reason : ""}`);
       const artwork = await page.evaluate(async () => {
         const images = Array.from(document.querySelectorAll("#loading img"));
         return await Promise.all(images.map(async image => {

@@ -35,9 +35,10 @@
 #include "video/sdl_surface_ptr.hpp"
 #include "video/texture_manager.hpp"
 #include "video/viewport.hpp"
-// Emscripten's SDL3 port may not define SDL_GPU_SHADERFORMAT_WGSL.
-#ifndef SDL_GPU_SHADERFORMAT_WGSL
-#define SDL_GPU_SHADERFORMAT_WGSL (1u << 6)
+#ifdef __EMSCRIPTEN__
+// SDL_GPU_SHADERFORMAT_WGSL comes from XDL_wgpu, which also supplies the
+// WebGPU implementation of SDL_GPU (stock SDL3 has none).
+#include <XDL_wgpu.h>
 #endif
 
 
@@ -100,7 +101,9 @@ GPUVideoSystem::GPUVideoSystem() :
   m_scene_w(0),
   m_scene_h(0),
   m_post_format(SDL_GPU_TEXTUREFORMAT_INVALID),
-  m_hdr_active(false)
+  m_hdr_active(false),
+  m_upload_cmd(nullptr),
+  m_upload_bytes(0)
 {
   create_sdl_window(0);
   if (const char* s = getenv("SUPERTUX_GPU_STATS"))
@@ -111,8 +114,10 @@ GPUVideoSystem::GPUVideoSystem() :
   // WebGPU on Emscripten/WASM.
   // (SDL_GPU has no Direct3D 11 backend, so D3D11 is not an option.)
 #if defined(__EMSCRIPTEN__)
+  // Debug mode off: XDL_wgpu would turn every uncaptured WebGPU error into an
+  // assertion. Errors are logged, and VideoSystem::create validates startup.
   SDL_SetHint(SDL_HINT_GPU_DRIVER, "webgpu");
-  m_device.reset(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_WGSL, true, nullptr));
+  m_device.reset(SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_WGSL, false, nullptr));
 #elif defined(__ANDROID__)
   // Mobile Vulkan GPUs vary widely. The renderer does not need SDL_GPU's
   // optional Vulkan features, so disable them for broader Android support.
@@ -202,6 +207,7 @@ GPUVideoSystem::GPUVideoSystem() :
 
 GPUVideoSystem::~GPUVideoSystem()
 {
+  flush_uploads(true);
   m_texture_manager.reset();
   m_renderer.reset();
   m_lightmap.reset();
@@ -237,9 +243,60 @@ GPUVideoSystem::~GPUVideoSystem()
     SDL_ReleaseWindowFromGPUDevice(m_device.get(), m_sdl_window.get());
 }
 
+SDL_GPUCommandBuffer*
+GPUVideoSystem::upload_command_buffer()
+{
+  if (!m_upload_cmd)
+    m_upload_cmd = SDL_AcquireGPUCommandBuffer(m_device.get());
+  return m_upload_cmd;
+}
+
+void
+GPUVideoSystem::note_upload(Uint32 bytes)
+{
+  // Large enough to amortize the round trip, small enough to bound the CPU
+  // memory the pending transfer buffers hold.
+  constexpr Uint32 MAX_PENDING_UPLOAD_BYTES = 16u * 1024u * 1024u;
+  m_upload_bytes += bytes;
+  if (m_upload_bytes >= MAX_PENDING_UPLOAD_BYTES)
+    flush_uploads(true);
+}
+
+void
+GPUVideoSystem::flush_uploads(bool wait)
+{
+  if (!m_upload_cmd)
+    return;
+  SDL_GPUCommandBuffer* cmd = m_upload_cmd;
+  m_upload_cmd = nullptr;
+  m_upload_bytes = 0;
+  SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
+  if (fence)
+  {
+    if (wait)
+      SDL_WaitForGPUFences(m_device.get(), true, &fence, 1);
+    SDL_ReleaseGPUFence(m_device.get(), fence);
+  }
+}
+
+void
+GPUVideoSystem::create_all_pipelines()
+{
+  for (Blend blend : {Blend::NONE, Blend::BLEND, Blend::ADD, Blend::MOD})
+  {
+    m_pipelines->for_blend(blend, false);
+    m_pipelines->for_blend(blend, true);
+  }
+  m_pipelines->for_post(true);
+  m_pipelines->for_post(false);
+}
+
 std::string
 GPUVideoSystem::get_name() const
 {
+#ifdef __EMSCRIPTEN__
+  return "WebGPU (SDL_GPU)";
+#endif
   std::ostringstream out;
   out << "SDL_GPU";
   if (m_device)
@@ -1056,6 +1113,7 @@ GPUVideoSystem::ensure_backbuffer_copy(SDL_GPURenderPass*& pass)
 void
 GPUVideoSystem::flip()
 {
+  flush_uploads(false); // ahead of the frame: queue order makes the textures ready
   end_screen_pass();
   m_screen_pass_begun = false;
   if (!m_cmd)
@@ -1174,7 +1232,13 @@ GPUVideoSystem::get_shared_sampler(bool linear, unsigned int wrap_s, unsigned in
   info.address_mode_v = wrap(wrap_t);
   info.address_mode_w = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
   info.max_anisotropy = 1.0f;
+#ifdef __EMSCRIPTEN__
+  // XDL_wgpu builds a comparison sampler from compare_op alone and ignores
+  // enable_compare; WGSL "sampler" bindings reject such a sampler.
+  info.compare_op = SDL_GPU_COMPAREOP_INVALID;
+#else
   info.compare_op = SDL_GPU_COMPAREOP_ALWAYS;
+#endif
   info.min_lod = 0.0f;
   info.max_lod = 1000.0f;
   info.enable_anisotropy = false;
@@ -1194,7 +1258,13 @@ void
 GPUVideoSystem::on_resize(int w, int h)
 {
   // Swapchain images track the window automatically; just refresh viewport.
+#ifdef __EMSCRIPTEN__
+  // The browser canvas is the window: its size is the viewport source of
+  // truth (the WebGL 2 path does the same), not the saved desktop window size.
+  SDLBaseVideoSystem::on_resize(w, h);
+#else
   apply_config();
+#endif
 }
 
 void

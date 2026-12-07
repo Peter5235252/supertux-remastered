@@ -16,6 +16,7 @@
 
 #include "video/gpu/gpu_texture.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 #include <SDL3/SDL.h>
@@ -35,6 +36,57 @@ mip_level_count(int w, int h)
   // that minified sampling can pick up.
   return static_cast<int>(std::floor(std::log2(static_cast<float>(std::min(w, h))))) + 1;
 }
+
+#ifdef __EMSCRIPTEN__
+size_t
+mip_chain_bytes(int w, int h, Uint32 levels)
+{
+  size_t total = 0;
+  for (Uint32 i = 0; i < levels; ++i)
+  {
+    total += static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+    w = std::max(1, w / 2);
+    h = std::max(1, h / 2);
+  }
+  return total;
+}
+
+/** Fills levels 1.. after the tightly packed RGBA8 level 0 at \p data with
+    2x2 box-filtered averages (the same result a linear GPU downsample gives
+    for even sizes; odd edges are clamped). */
+void
+fill_mip_chain(Uint8* data, int w, int h, Uint32 levels)
+{
+  const Uint8* src = data;
+  Uint8* dst = data + static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
+  for (Uint32 level = 1; level < levels; ++level)
+  {
+    const int dw = std::max(1, w / 2);
+    const int dh = std::max(1, h / 2);
+    for (int y = 0; y < dh; ++y)
+    {
+      const int y0 = std::min(2 * y, h - 1);
+      const int y1 = std::min(2 * y + 1, h - 1);
+      for (int x = 0; x < dw; ++x)
+      {
+        const int x0 = std::min(2 * x, w - 1);
+        const int x1 = std::min(2 * x + 1, w - 1);
+        const Uint8* p00 = src + (static_cast<size_t>(y0) * w + x0) * 4;
+        const Uint8* p01 = src + (static_cast<size_t>(y0) * w + x1) * 4;
+        const Uint8* p10 = src + (static_cast<size_t>(y1) * w + x0) * 4;
+        const Uint8* p11 = src + (static_cast<size_t>(y1) * w + x1) * 4;
+        Uint8* out = dst + (static_cast<size_t>(y) * dw + x) * 4;
+        for (int c = 0; c < 4; ++c)
+          out[c] = static_cast<Uint8>((p00[c] + p01[c] + p10[c] + p11[c] + 2) / 4);
+      }
+    }
+    src = dst;
+    dst += static_cast<size_t>(dw) * dh * 4;
+    w = dw;
+    h = dh;
+  }
+}
+#endif
 
 } // namespace
 
@@ -168,7 +220,11 @@ GPUTexture::upload(const SDL_Surface& image)
 
   SDL_GPUTransferBufferCreateInfo tb_info{};
   tb_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+#ifdef __EMSCRIPTEN__
+  tb_info.size = static_cast<Uint32>(mip_chain_bytes(w, h, info.num_levels));
+#else
   tb_info.size = static_cast<Uint32>(w * h * 4);
+#endif
   SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(m_device, &tb_info);
   if (!transfer)
   {
@@ -203,11 +259,22 @@ GPUTexture::upload(const SDL_Surface& image)
     for (int y = 0; y < h; ++y)
       memcpy(dst_pixels + y * dst_pitch, src_pixels + y * src_pitch, dst_pitch);
   }
+#ifdef __EMSCRIPTEN__
+  // Mip levels 1.. follow level 0 in the transfer buffer.
+  fill_mip_chain(static_cast<Uint8*>(mapped), w, h, info.num_levels);
+#endif
   SDL_UnmapGPUTransferBuffer(m_device, transfer);
   if (converted)
     SDL_DestroySurface(converted);
 
+#ifdef __EMSCRIPTEN__
+  // Browser: every submit is a round trip to the GPU process and every fence
+  // wait an Asyncify yield, so uploads are recorded into a shared command
+  // buffer that the video system submits in batches (see flush_uploads()).
+  SDL_GPUCommandBuffer* cmd = m_video_system->upload_command_buffer();
+#else
   SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(m_device);
+#endif
   if (!cmd)
   {
     log_warning << "SDL_AcquireGPUCommandBuffer failed: " << SDL_GetError() << std::endl;
@@ -217,6 +284,34 @@ GPUTexture::upload(const SDL_Surface& image)
   }
 
   SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(cmd);
+#ifdef __EMSCRIPTEN__
+  // The whole chain is copied from the CPU: SDL_GenerateMipmapsForGPUTexture
+  // allocates a second full-size texture and renders one pass per level in
+  // the WebGPU backend, which is too heavy for the thousands of textures the
+  // game loads.
+  Uint32 level_offset = 0;
+  int level_w = w;
+  int level_h = h;
+  for (Uint32 level = 0; level < info.num_levels; ++level)
+  {
+    SDL_GPUTextureTransferInfo src_info{};
+    src_info.transfer_buffer = transfer;
+    src_info.offset = level_offset;
+    src_info.pixels_per_row = static_cast<Uint32>(level_w);
+    src_info.rows_per_layer = static_cast<Uint32>(level_h);
+    SDL_GPUTextureRegion dst_region{};
+    dst_region.texture = m_handle;
+    dst_region.mip_level = level;
+    dst_region.w = static_cast<Uint32>(level_w);
+    dst_region.h = static_cast<Uint32>(level_h);
+    dst_region.d = 1;
+    SDL_UploadToGPUTexture(pass, &src_info, &dst_region, false);
+    level_offset += static_cast<Uint32>(level_w * level_h * 4);
+    level_w = std::max(1, level_w / 2);
+    level_h = std::max(1, level_h / 2);
+  }
+  SDL_EndGPUCopyPass(pass);
+#else
   SDL_GPUTextureTransferInfo src_info{};
   src_info.transfer_buffer = transfer;
   src_info.offset = 0;
@@ -239,7 +334,13 @@ GPUTexture::upload(const SDL_Surface& image)
   // SDL asserts on num_levels <= 1.
   if (info.num_levels > 1)
     SDL_GenerateMipmapsForGPUTexture(cmd, m_handle);
+#endif
 
+#ifdef __EMSCRIPTEN__
+  // The backend keeps the transfer buffer alive until the submission is done.
+  SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+  m_video_system->note_upload(static_cast<Uint32>(tb_info.size));
+#else
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
   if (fence)
   {
@@ -247,6 +348,7 @@ GPUTexture::upload(const SDL_Surface& image)
     SDL_ReleaseGPUFence(m_device, fence);
   }
   SDL_ReleaseGPUTransferBuffer(m_device, transfer);
+#endif
 
   log_debug << "GPUTexture uploaded " << w << "x" << h
             << " (" << info.num_levels << " mip levels)" << std::endl;

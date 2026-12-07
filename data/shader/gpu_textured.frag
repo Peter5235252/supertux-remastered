@@ -5,9 +5,11 @@
 // displacement_animate/is_displacement/blur).
 #version 450
 
-layout(set = 2, binding = 0) uniform sampler2D diffuse_texture;
-layout(set = 2, binding = 1) uniform sampler2D displacement_texture;
-layout(set = 2, binding = 2) uniform sampler2D framebuffer_texture;
+#include "gpu_sampler.h"
+
+DECLARE_SAMPLER2D(diffuse_texture, 0)
+DECLARE_SAMPLER2D(displacement_texture, 1)
+DECLARE_SAMPLER2D(framebuffer_texture, 2)
 
 layout(set = 3, binding = 0) uniform FragBlock {
   mat3 fragcoord2uv;
@@ -28,7 +30,7 @@ void main(void)
 {
   if (backbuffer == 0.0 || is_displacement == 0 || blur != 0)
   {
-    vec4 color = var_color * texture(diffuse_texture, var_uv.st + (animate * game_time));
+    vec4 color = var_color * texture(SAMPLER2D(diffuse_texture), var_uv.st + (animate * game_time));
     if (blur != 0)
     {
       // SDL_GPU framebuffer coordinates and texture rows both start at
@@ -43,7 +45,7 @@ void main(void)
         for (float x = -float(blur); x <= float(blur); ++x)
         {
           vec2 offset = vec2(x, y) * texel;
-          sum += texture(framebuffer_texture, uv + offset);
+          sum += texture(SAMPLER2D(framebuffer_texture), uv + offset);
           num++;
         }
       }
@@ -57,15 +59,15 @@ void main(void)
   }
   else
   {
-    vec4 pixel = texture(displacement_texture, var_uv.st + (displacement_animate * game_time));
+    vec4 pixel = texture(SAMPLER2D(displacement_texture), var_uv.st + (displacement_animate * game_time));
     vec2 displacement = (pixel.rg - vec2(0.5, 0.5)) * 255.0;
     float alpha = pixel.a;
 
     vec2 uv = (fragcoord2uv * (gl_FragCoord.xyw + vec3(displacement.xy * alpha, 0.0))).xy;
     uv = vec2(uv.x, 1.0 - uv.y);
-    vec4 back_color = texture(framebuffer_texture, uv);
+    vec4 back_color = texture(SAMPLER2D(framebuffer_texture), uv);
 
-    vec4 color = var_color * texture(diffuse_texture, var_uv.st + (animate * game_time));
+    vec4 color = var_color * texture(SAMPLER2D(diffuse_texture), var_uv.st + (animate * game_time));
     fragColor = vec4(mix(color.rgb, back_color.rgb, alpha), color.a);
   }
 }

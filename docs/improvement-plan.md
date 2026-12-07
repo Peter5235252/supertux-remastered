@@ -90,7 +90,7 @@ Nothing in later phases can be verified without this.
 
 - New WebGPU backend for the Emscripten build, used when `navigator.gpu` and an adapter are available, with automatic fallback to the WebGL2 renderer.
 - Feature parity with Phase 3 (lightmap, ellipse, readback, blur, batching).
-- Reuse or rewrite the dead WGSL shaders in `data/shader/*.wgsl` and the `__EMSCRIPTEN__` branch in `gpu_video_system.cpp:90-94`.
+- Done in 4a: the former dead `__EMSCRIPTEN__` branch and WGSL files are now the live WebGPU path (SDL_GPU on `external/XDL_wgpu`, generated WGSL). See [webgpu.md](webgpu.md).
 - Browser smoke tests for both paths (WebGPU forced on, WebGPU forced off).
 
 ## Phase 5: UX, editor, accessibility, localization

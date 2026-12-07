@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#07111f" />
   <meta name="description" content="Loading SuperTux Remastered — the classic penguin platformer, rebuilt for the browser." />
-  <title>SuperTux Remastered — WebGL 2 / WASM</title>
+  <title>SuperTux Remastered — WebGPU / WebGL 2 / WASM</title>
   <style>
     :root {
       color-scheme: dark;
@@ -668,7 +668,7 @@
       </div>
       <div class="loading-build-tag">
         <span class="loading-build-tag__dot" aria-hidden="true"></span>
-        WebGL 2 · Browser edition
+        <span data-renderer-label>WebGPU / WebGL 2 · Browser edition</span>
       </div>
     </header>
 
@@ -763,7 +763,7 @@
       <p class="loading-kicker"><span class="loading-kicker__dot"></span> A snowdrift in the way</p>
       <h2 id="error-title">Game startup failed</h2>
       <p id="error-msg"></p>
-      <p class="error-card__help">Make sure your browser supports WebGL 2 (OpenGL ES 3.0), then try loading the game again.</p>
+      <p class="error-card__help">Make sure your browser supports WebGL 2 (OpenGL ES 3.0) or WebGPU, then try loading the game again.</p>
       <button class="retry-button" onclick="location.reload()">Try again</button>
     </section>
   </div>
@@ -904,6 +904,7 @@
       // first safe point to resize: video, GPU and menu systems are initialized.
       if (!firstFramePresented) {
         firstFramePresented = true;
+        gameStarted = true;
         setProgress(100, 'Adventure ready', 'The world is yours. Have fun!');
         setStage('finished');
         requestAnimationFrame(() => {
@@ -1068,6 +1069,131 @@
       errorElement.style.display = 'flex';
     }
 
+
+    // ---- Renderer selection (WebGPU with WebGL 2 fallback; docs/webgpu.md) ----
+    // The C++ side reads window.__supertuxRenderer ("webgpu" | "webgl2") when it
+    // creates the video system. URL parameter ?renderer=auto|webgpu|webgl2
+    // (default auto) forces either path for testing.
+    const WEBGPU_LOST_KEY = 'supertux_webgpu_lost';
+    const requestedRenderer = (() => {
+      const value = (new URLSearchParams(window.location.search).get('renderer') || 'auto').toLowerCase();
+      return ['auto', 'webgpu', 'webgl2'].includes(value) ? value : 'auto';
+    })();
+    window.__supertuxGpuErrors = [];
+    window.__supertuxGpuPending = [];
+    let gpuHooksActive = true;
+    let gameStarted = false;
+
+    // A canvas of this tiny pipeline proves the browser can really compile WGSL
+    // and build a render pipeline, not just hand out an adapter.
+    const PROBE_WGSL = `
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+        var p = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+        return vec4<f32>(p[i], 0.0, 1.0);
+      }
+      @fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }`;
+
+    function withTimeout(promise, ms, what) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(what + ' timed out')), ms)),
+      ]);
+    }
+
+    async function probeWebGPU() {
+      if (!navigator.gpu) return { ok: false, reason: 'navigator.gpu is not available' };
+      let device = null;
+      try {
+        const adapter = await withTimeout(navigator.gpu.requestAdapter(), 8000, 'requestAdapter');
+        if (!adapter) return { ok: false, reason: 'no WebGPU adapter' };
+        device = await withTimeout(adapter.requestDevice(), 8000, 'requestDevice');
+        device.pushErrorScope('validation');
+        const module = device.createShaderModule({ code: PROBE_WGSL });
+        device.createRenderPipeline({
+          layout: 'auto',
+          vertex: { module, entryPoint: 'vs' },
+          fragment: { module, entryPoint: 'fs', targets: [{ format: navigator.gpu.getPreferredCanvasFormat() }] },
+        });
+        const error = await device.popErrorScope();
+        if (error) return { ok: false, reason: 'probe pipeline rejected: ' + error.message };
+        return { ok: true, reason: '' };
+      } catch (error) {
+        return { ok: false, reason: String(error && error.message || error) };
+      } finally {
+        if (device) device.destroy(); // release the probe device before the game creates its own
+      }
+    }
+
+    // Records shader/pipeline validation errors while the renderer starts up
+    // (the C++ side awaits window.__supertuxGpuPending), and reacts to a lost
+    // device afterwards. Installed only once the probe has passed.
+    function installWebGPUHooks() {
+      const requestDevice = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (...args) {
+        const device = await requestDevice.apply(this, args);
+        for (const name of ['createShaderModule', 'createRenderPipeline']) {
+          const original = device[name].bind(device);
+          device[name] = (...callArgs) => {
+            if (!gpuHooksActive) return original(...callArgs);
+            device.pushErrorScope('validation');
+            const result = original(...callArgs);
+            window.__supertuxGpuPending.push(device.popErrorScope().then((error) => {
+              if (error) window.__supertuxGpuErrors.push(name + ': ' + error.message);
+              else if (window.__supertuxTestFailWebGPU && name === 'createRenderPipeline')
+                window.__supertuxGpuErrors.push(name + ': injected test failure');
+            }));
+            return result;
+          };
+        }
+        device.lost.then((info) => {
+          if (info.reason === 'destroyed') return;
+          console.error('[superTux] WebGPU device lost (' + info.reason + '): ' + info.message);
+          if (gameStarted && requestedRenderer === 'auto') {
+            // The game cannot draw any more: restart on WebGL 2.
+            try { sessionStorage.setItem(WEBGPU_LOST_KEY, '1'); } catch (e) { /* ignore */ }
+            window.supertux_saveFiles();
+            window.location.reload();
+          }
+        });
+        return device;
+      };
+    }
+
+    async function selectRenderer() {
+      let choice = 'webgl2';
+      let reason = '';
+      let lostBefore = false;
+      try { lostBefore = sessionStorage.getItem(WEBGPU_LOST_KEY) === '1'; } catch (e) { /* ignore */ }
+
+      if (requestedRenderer === 'webgl2') {
+        reason = 'forced by ?renderer=webgl2';
+      } else if (requestedRenderer === 'auto' && lostBefore) {
+        reason = 'WebGPU device was lost earlier in this session';
+      } else {
+        const probe = await probeWebGPU();
+        if (probe.ok) {
+          choice = 'webgpu';
+          installWebGPUHooks();
+        } else {
+          reason = probe.reason;
+        }
+      }
+      window.__supertuxRenderer = choice;
+      window.__supertuxRendererReason = reason;
+      console.log('[superTux][renderer] selected ' + choice + (reason ? ' (' + reason + ')' : '')
+        + '; requested ' + requestedRenderer);
+      return choice;
+    }
+
+    // Called from C++ once the video system exists (VideoSystem::create).
+    window.supertux_rendererActive = (name, reason) => {
+      gpuHooksActive = false;
+      window.__supertuxGpuPending.length = 0;
+      document.title = 'SuperTux Remastered — ' + (name === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' / WASM';
+      const label = document.querySelector('[data-renderer-label]');
+      if (label) label.textContent = (name === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' · Browser edition';
+    };
+
     // Test hook: web/run-wasm-smoke.mjs defines window.__supertuxTest before
     // this script runs to pass game arguments and stage files. Absent in
     // normal use.
@@ -1102,7 +1228,7 @@
       onRuntimeInitialized: () => {
         console.log('[superTux] Runtime initialized');
         setStage('renderer');
-        setProgress(68, 'Compiling shaders', 'Starting the WebGL 2 renderer and compiling its shaders…');
+        setProgress(68, 'Compiling shaders', 'Starting the ' + (window.__supertuxRenderer === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' renderer and compiling its shaders…');
         try {
           setResolution = Module.cwrap('set_resolution', 'void', ['number', 'number']);
           onDownloadProgress = Module.cwrap('onDownloadProgress', 'void',
@@ -1165,6 +1291,7 @@
     });
 
     async function init() {
+      await selectRenderer();
       DATA_BLOB_URL = await fetchDataBlob();
       setStage('engine');
       setProgress(37, 'Starting the engine', 'The world data is ready. Loading the WebAssembly runtime…');
@@ -1193,7 +1320,7 @@
           errEl.style.display = 'flex';
           document.getElementById('error-title').textContent = 'Game failed to start';
           document.getElementById('error-msg').textContent =
-            'The game did not initialize within 30 seconds. This may be a WebGL 2 compatibility issue. Check the browser console (F12) for details.';
+            'The game did not initialize within 30 seconds. This may be a WebGPU or WebGL 2 compatibility issue. Adding ?renderer=webgl2 to the address forces the WebGL 2 renderer. Check the browser console (F12) for details.';
         }
       }, 30000);
     }).catch((err) => {

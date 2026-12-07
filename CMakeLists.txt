@@ -202,8 +202,10 @@ if(NOT EMSCRIPTEN)
 else()
   include(SuperTux/Emscripten)
 
-  # Reuse the SDL3 and SDL3_image source trees pinned by the external
-  # graphics helper repository; the WASM game uses its own WebGL 2 renderer.
+  # XDL_wgpu supplies the WebGPU implementation of SDL_GPU (stock SDL3 has
+  # none) and pins the SDL3 and SDL3_image source trees. The browser build
+  # carries two renderers: SDL_GPU on WebGPU and the dedicated WebGL 2 one,
+  # chosen at startup (docs/webgpu.md).
   set(XDL_BUILD_TEST OFF CACHE BOOL "" FORCE)
   set(XDL_BUILD_SDL_LIBRARIES OFF CACHE BOOL "" FORCE)
   add_subdirectory(external/XDL_wgpu EXCLUDE_FROM_ALL)
@@ -254,12 +256,12 @@ endif()
 set(SUPERTUX_SOURCES_C ${CMAKE_CURRENT_SOURCE_DIR})
 
 if(EMSCRIPTEN)
-  # WASM uses its own GLES 3.0 / WebGL 2 renderer. Never compile SDL_GPU
-  # sources into the browser build.
+  # WASM builds both the WebGPU (SDL_GPU via XDL_wgpu) and the WebGL 2
+  # renderer; VideoSystem::create picks one at startup.
   file(GLOB SUPERTUX_SOURCES_CXX RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
-    src/*/*.cpp src/supertux/menu/*.cpp src/video/null/*.cpp src/video/webgl/*.cpp)
+    src/*/*.cpp src/supertux/menu/*.cpp src/video/null/*.cpp src/video/webgl/*.cpp src/video/gpu/*.cpp)
   file(GLOB SUPERTUX_SOURCES_HXX RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
-    src/*/*.hpp src/supertux/menu/*.hpp src/video/null/*.hpp src/video/webgl/*.hpp)
+    src/*/*.hpp src/supertux/menu/*.hpp src/video/null/*.hpp src/video/webgl/*.hpp src/video/gpu/*.hpp)
 else()
   # Native builds continue to use the existing SDL_GPU renderer unchanged.
   file(GLOB SUPERTUX_SOURCES_CXX RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS
@@ -371,6 +373,15 @@ endif()
 target_include_directories(supertux2_lib PUBLIC ${CMAKE_BINARY_DIR} src/)
 
 
+if(EMSCRIPTEN)
+  # Link XDL_wgpu before every other library so its SDL_GPU symbols are
+  # selected before the stock SDL3 port's empty GPU backend. (XDL_wgpu also
+  # adds --use-port=emdawnwebgpu to the link line.) Verify with
+  # -Wl,-Map: libXDL_wgpu.a(SDL_gpu.c.o) present, libSDL3.a(SDL_gpu.c.o) absent.
+  target_link_libraries(supertux2 PUBLIC XDL_wgpu)
+  target_link_options(supertux2 PUBLIC -Wl,-Map=${CMAKE_BINARY_DIR}/supertux2.map)
+endif()
+
 if(CMAKE_SYSTEM_NAME MATCHES "FreeBSD|NetBSD")
   target_link_options(supertux2 PUBLIC -lexecinfo)
 endif()
@@ -424,6 +435,8 @@ target_link_libraries(supertux2_lib PUBLIC
   PartioZip OpenAL FindLocale obstack glm fmt PhysFS)
 target_compile_definitions(supertux2_lib PUBLIC GLM_ENABLE_EXPERIMENTAL)
 if(EMSCRIPTEN)
+  # SDL_GPU_SHADERFORMAT_WGSL and the XDL_wgpu device properties.
+  target_include_directories(supertux2_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/external/XDL_wgpu/include)
   # Retain Asyncify for browser-facing asynchronous operations.
   target_link_options(supertux2_lib PUBLIC
     -sASYNCIFY

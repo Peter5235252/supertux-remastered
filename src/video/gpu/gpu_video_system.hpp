@@ -76,6 +76,21 @@ public:
   virtual SDLSurfacePtr make_screenshot() override;
 
   SDL_GPUDevice* get_gpu_device() const { return m_device.get(); }
+
+  /** Builds every pipeline up front. Used by the browser build so that
+      shader or pipeline errors show up at startup (where the WebGL 2
+      fallback is still possible) instead of at the first draw. */
+  void create_all_pipelines();
+
+  /** Browser build: texture uploads are recorded into one command buffer
+      that is submitted in batches instead of once per texture (a submit
+      plus fence wait per texture made startup take over a minute).
+      note_upload() submits and waits once enough bytes are pending, which
+      also bounds the memory held by transfer buffers; flip() submits the
+      rest ahead of the frame's own command buffer. */
+  SDL_GPUCommandBuffer* upload_command_buffer();
+  void note_upload(Uint32 bytes);
+  void flush_uploads(bool wait);
   Color& clear_color() { return m_clear_color; }
 
   /** Shared sampler cache (Vulkan caps sampler allocations). */
@@ -301,6 +316,9 @@ private:
   // change (SDR/HDR toggle) rebuilds them alongside the pipelines.
   SDL_GPUTextureFormat m_post_format;
   bool m_hdr_active;
+
+  SDL_GPUCommandBuffer* m_upload_cmd; ///< pending texture uploads (browser build)
+  Uint32 m_upload_bytes;
   /** Re-apply vsync + HDR composition to the swapchain. */
   void apply_swapchain();
   SDL_GPUPresentMode current_present_mode() const;

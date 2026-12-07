@@ -318,7 +318,11 @@ cmd_wasm() {
   fi
   # The preload-file step reads build.wasm/data, so keep it in sync like wasm.yml does.
   mkdir -p "$WASM_DIR/data"
-  rsync -a "$ROOT/data/" "$WASM_DIR/data/"
+  # The data directory is packaged into supertux2.data at link time and ninja does
+  # not track it, so force a relink when any data file changed.
+  if [ -n "$(rsync -a --out-format=%n "$ROOT/data/" "$WASM_DIR/data/" | grep -v '/$' | head -1)" ]; then
+    rm -f "$WASM_DIR/supertux2.html"
+  fi
   timed "wasm build" cmake --build "$WASM_DIR" -j"$JOBS"
 }
 

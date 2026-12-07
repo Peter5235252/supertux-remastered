@@ -4,13 +4,15 @@
 // EASU constants are derived in-shader from viewport sizes (no CPU math).
 #version 450
 
+#include "gpu_sampler.h"
+
 #define A_GPU 1
 #define A_GLSL 1
 #define FSR_EASU_F 1
 #include "ffx_a.h"
 #include "ffx_fsr1.h"
 
-layout(set = 2, binding = 0) uniform sampler2D srcTex;
+DECLARE_SAMPLER2D(srcTex, 0)
 
 layout(set = 3, binding = 0) uniform EasuUBO {
   vec2 inputViewport; // rendered region in pixels (== input texture size here)
@@ -18,9 +20,9 @@ layout(set = 3, binding = 0) uniform EasuUBO {
   vec2 outputSize;    // display size in pixels
 };
 
-AF4 FsrEasuRF(AF2 p) { return AF4(textureGather(srcTex, p, 0)); }
-AF4 FsrEasuGF(AF2 p) { return AF4(textureGather(srcTex, p, 1)); }
-AF4 FsrEasuBF(AF2 p) { return AF4(textureGather(srcTex, p, 2)); }
+AF4 FsrEasuRF(AF2 p) { return AF4(textureGather(SAMPLER2D(srcTex), p, 0)); }
+AF4 FsrEasuGF(AF2 p) { return AF4(textureGather(SAMPLER2D(srcTex), p, 1)); }
+AF4 FsrEasuBF(AF2 p) { return AF4(textureGather(SAMPLER2D(srcTex), p, 2)); }
 
 layout(location = 0) out vec4 outColor;
 

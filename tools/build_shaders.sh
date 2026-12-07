@@ -3,22 +3,30 @@
 #
 #   *.vert / *.frag  --glslc-->  .spv  --spirv-cross-->  .msl
 #                                      --spirv-cross-->  .hlsl --dxc--> .dxil
+#                    --glslc -DSUPERTUX_SEPARATE_SAMPLERS--> --naga--> .wgsl
 #
 # The .spv files are the Vulkan path on Linux (and the Windows Vulkan
 # fallback). MSL feeds SDL's native Metal backend, DXIL feeds native
 # Direct3D 12. Conventions follow SDL_CreateGPUShader docs: fragment
 # resources in HLSL spaces 2 (textures/samplers) + 3 (uniforms), MSL
 # argument tables [[texture(n)]]/[[sampler(n)]]/[[buffer(n)]], entry
-# "main0" for Metal and "main" for Direct3D. The *.wgsl files are not
-# generated here (WebGPU backend, separate work).
+# "main0" for Metal and "main" for Direct3D.
+#
+# The .wgsl files feed the browser's WebGPU path (SDL_GPU through
+# external/XDL_wgpu). WGSL has no combined image samplers, so the GLSL is
+# compiled a second time with SUPERTUX_SEPARATE_SAMPLERS (see
+# data/shader/gpu_sampler.h; texture slot N is binding 2N, its sampler 2N+1,
+# bind groups: fragment samplers set 2, fragment uniforms set 3) and naga
+# translates that SPIR-V (an intermediate, not committed) to WGSL.
 #
 # Usage: tools/build_shaders.sh [--check]
 #   --check   regenerate into a scratch directory and fail (exit 1) if any
 #             output differs from the committed files, leaving them untouched.
 #
-# Tools (override with GLSLC / SPIRV_CROSS / DXC):
+# Tools (override with GLSLC / SPIRV_CROSS / DXC / NAGA):
 #   glslc        apt: glslc            (shaderc, 2023.8 on Ubuntu 24.04)
 #   spirv-cross  apt: spirv-cross      (2021.01.15 on Ubuntu 24.04)
+#   naga         `cargo install naga-cli --version 31.0.1 --locked` (NAGA=...)
 #   dxc          Microsoft's official Linux tarball from
 #                microsoft/DirectXShaderCompiler releases (the distro
 #                directx-shader-compiler build crashes on some CPUs).
@@ -34,6 +42,7 @@ set -euo pipefail
 GLSLC="${GLSLC:-glslc}"
 SPIRV_CROSS="${SPIRV_CROSS:-spirv-cross}"
 DXC="${DXC:-dxc}"
+NAGA="${NAGA:-naga}"
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 src="$root/data/shader"
@@ -44,7 +53,7 @@ case "${1:-}" in
   *) echo "usage: $0 [--check]" >&2; exit 2 ;;
 esac
 
-for tool in "$GLSLC" "$SPIRV_CROSS" "$DXC"; do
+for tool in "$GLSLC" "$SPIRV_CROSS" "$DXC" "$NAGA"; do
   command -v "$tool" >/dev/null || { echo "error: '$tool' not found (see header of $0)" >&2; exit 1; }
 done
 
@@ -77,13 +86,20 @@ for glsl in "${shaders[@]}"; do
   "$DXC" -T "${profile}_6_0" -E main "$out/$glsl.hlsl" -Fo "$out/$glsl.dxil"
   rm -f "$out/$glsl.hlsl"
 
-  echo "== $glsl: $(wc -c < "$out/$glsl.spv") B SPIR-V, $(wc -c < "$out/$glsl.msl") B MSL, $(wc -c < "$out/$glsl.dxil") B DXIL"
+  # WebGPU: same GLSL with separate texture/sampler bindings, then SPIR-V -> WGSL.
+  # --keep-coordinate-space: SDL_GPU and WebGPU share a Y-up NDC, so gl_Position
+  # must not be flipped as for Vulkan. naga validates the module and exits non-zero when it is not valid WGSL.
+  (cd "$src" && "$GLSLC" --target-env=vulkan1.0 "$opt" -DSUPERTUX_SEPARATE_SAMPLERS=1 "$glsl" -o "$out/$glsl.wgsl.spv")
+  "$NAGA" --keep-coordinate-space "$out/$glsl.wgsl.spv" "$out/$glsl.wgsl" 2>/dev/null
+  rm -f "$out/$glsl.wgsl.spv"
+
+  echo "== $glsl: $(wc -c < "$out/$glsl.spv") B SPIR-V, $(wc -c < "$out/$glsl.msl") B MSL, $(wc -c < "$out/$glsl.dxil") B DXIL, $(wc -c < "$out/$glsl.wgsl") B WGSL"
 done
 
 if [ "$check" = 1 ]; then
   status=0
   for glsl in "${shaders[@]}"; do
-    for ext in spv msl dxil; do
+    for ext in spv msl dxil wgsl; do
       if ! cmp -s "$out/$glsl.$ext" "$src/$glsl.$ext"; then
         echo "MISMATCH: data/shader/$glsl.$ext is not what the GLSL generates" >&2
         status=1

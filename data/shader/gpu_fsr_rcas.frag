@@ -3,13 +3,15 @@
 // sharpnessStops: 0.0 = maximum, larger = less (FSR convention).
 #version 450
 
+#include "gpu_sampler.h"
+
 #define A_GPU 1
 #define A_GLSL 1
 #define FSR_RCAS_F 1
 #include "ffx_a.h"
 #include "ffx_fsr1.h"
 
-layout(set = 2, binding = 0) uniform sampler2D srcTex;
+DECLARE_SAMPLER2D(srcTex, 0)
 
 layout(set = 3, binding = 0) uniform RcasUBO {
   float sharpnessStops;
@@ -21,7 +23,7 @@ layout(set = 3, binding = 0) uniform RcasUBO {
   float _pad;
 };
 
-AF4 FsrRcasLoadF(ASU2 p) { return texelFetch(srcTex, p, 0); }
+AF4 FsrRcasLoadF(ASU2 p) { return texelFetch(SAMPLER2D(srcTex), p, 0); }
 void FsrRcasInputF(inout AF1 r, inout AF1 g, inout AF1 b) {}
 
 // ITU-R BT.2084 (PQ) opto-electrical transfer, input normalized to 10k nits.

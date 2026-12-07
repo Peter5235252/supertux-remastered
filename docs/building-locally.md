@@ -95,13 +95,15 @@ You do not need any shader tools to build or run the game. After changing GLSL, 
 
 - `glslc` (shaderc) to compile GLSL to SPIR-V,
 - `spirv-cross` to translate SPIR-V to MSL and HLSL,
+- `naga` to translate SPIR-V to WGSL for the browser's WebGPU path:
+  `cargo install naga-cli --version 31.0.1 --locked`, then `NAGA=/path/to/naga` if it is not on `PATH`.
 - `dxc` to compile that HLSL to DXIL. Use Microsoft's Linux release tarball from
   `microsoft/DirectXShaderCompiler` (CI pins v1.8.2505.1); the distro build can crash.
   Point the script at it with `DXC=/path/to/bin/dxc LD_LIBRARY_PATH=/path/to/lib`.
 
 On Ubuntu 24.04: `sudo apt install glslc spirv-cross spirv-tools`. The output depends
 on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1)
-if you want the check to pass. The `.wgsl` files are separate and not generated here.
+(and naga 31.0.1) if you want the check to pass.
 
 ## WebAssembly
 
@@ -147,7 +149,7 @@ stages the files like `wasm.yml` does (shell html, shots, 50 MB data chunks) and
 `build.wasm/node`; the helper symlinks the preinstalled copy
 (`/opt/node-tools/node_modules/playwright-core`) there and uses the preinstalled
 Chromium via `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`. Never run `playwright install`
-here. The test passes on `[superTux][phase] FIRST_FRAME_RENDERED` plus a WebGL 2 context;
+here. The test passes on `[superTux][phase] FIRST_FRAME_RENDERED` plus a WebGPU or WebGL 2 context;
 a screenshot is written to `build.wasm/browser-smoke.png` and the log to
 `build.wasm/browser-smoke.log`. Set `SUPERTUX_WASM_SMOKE_TIMEOUT_MS` to change the
 180 s timeout.
@@ -164,6 +166,12 @@ SUPERTUX_WASM_F12=1 \                                  # also press F12 and save
 SUPERTUX_WASM_MEASURE=60 SUPERTUX_WASM_COUNT_GL=1 \    # then log CPU time and WebGL calls per frame
 tools/local-build.sh wasm-smoke
 ```
+
+Renderer selection: `SUPERTUX_WASM_RENDERER=auto|webgpu|webgl2` (the page's `?renderer=`),
+`SUPERTUX_WASM_WEBGPU=on|off|nogpu|fail` (Chromium WebGPU flags on; no flags so the adapter
+is null; also delete `navigator.gpu`; inject a pipeline failure to test the in-process
+fallback) and `SUPERTUX_WASM_EXPECT=webgpu|webgl2` (fail unless the game ends up on it).
+The default is `on`/`auto`. See [webgpu.md](webgpu.md) for the Chromium flags.
 
 `SUPERTUX_WASM_STAGE=host-file:/virtual/path` copies a file into the game's file system
 first (for a scratch level: `SUPERTUX_WASM_STAGE=magic.stl:/tmp/magic.stl`, level

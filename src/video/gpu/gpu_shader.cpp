@@ -20,9 +20,8 @@
 
 #include "util/log.hpp"
 
-// Emscripten's SDL3 port may not define SDL_GPU_SHADERFORMAT_WGSL.
-#ifndef SDL_GPU_SHADERFORMAT_WGSL
-#define SDL_GPU_SHADERFORMAT_WGSL (1u << 6)
+#ifdef __EMSCRIPTEN__
+#include <XDL_wgpu.h> // SDL_GPU_SHADERFORMAT_WGSL
 #endif
 
 std::string

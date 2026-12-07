@@ -1,7 +1,7 @@
 # Verifies that the committed shader binaries (data/shader/*.spv, *.msl,
-# *.dxil) are exactly what tools/build_shaders.sh generates from the GLSL.
+# *.dxil, *.wgsl) are exactly what tools/build_shaders.sh generates from the GLSL.
 # The tool versions are pinned (Ubuntu 24.04 packages + a checksummed dxc
-# release) because the output differs between tool versions.
+# release, naga 31.0.1 from crates.io) because the output differs between tool versions.
 name: Shaders
 
 concurrency:
@@ -41,6 +41,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y glslc spirv-cross spirv-tools
+
+      - name: Install naga (SPIR-V to WGSL)
+        run: |
+          cargo install naga-cli --version 31.0.1 --locked --root "$RUNNER_TEMP/naga"
+          echo "$RUNNER_TEMP/naga/bin" >> "$GITHUB_PATH"
 
       - name: Install dxc
         run: |

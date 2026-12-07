@@ -132,7 +132,7 @@ Here are some SuperTux specific CMake options:
 ### Shaders (only when editing `data/shader/*.vert` / `*.frag`)
 
 The GPU renderer loads precompiled shaders that are committed next to their GLSL
-sources: SPIR-V (`.spv`, Vulkan), MSL (`.msl`, Metal) and DXIL (`.dxil`, Direct3D 12).
+sources: SPIR-V (`.spv`, Vulkan), MSL (`.msl`, Metal), DXIL (`.dxil`, Direct3D 12) and WGSL (`.wgsl`, WebGPU in the browser build).
 You do not need any shader tools to build or run the game. After changing GLSL, run
 `tools/build_shaders.sh` and commit the regenerated files; `tools/build_shaders.sh --check`
 (also run by the `Shaders` CI workflow) fails if the committed files are stale. Needed:
@@ -142,10 +142,12 @@ You do not need any shader tools to build or run the game. After changing GLSL, 
 - `dxc` to compile that HLSL to DXIL. Use Microsoft's Linux release tarball from
   `microsoft/DirectXShaderCompiler` (CI pins v1.8.2505.1); the distro build can crash.
   Point the script at it with `DXC=/path/to/bin/dxc LD_LIBRARY_PATH=/path/to/lib`.
+- `naga` to translate SPIR-V to WGSL: `cargo install naga-cli --version 31.0.1 --locked`
+  (point the script at it with `NAGA=...` if it is not on `PATH`).
 
 On Ubuntu 24.04: `sudo apt install glslc spirv-cross spirv-tools`. The output depends
-on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1)
-if you want the check to pass. The `.wgsl` files are separate and not generated here.
+on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1,
+naga 31.0.1) if you want the check to pass.
 
 ### Windows using CMake and Visual Studio
 
