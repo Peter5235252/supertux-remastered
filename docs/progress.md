@@ -55,7 +55,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 - **2a, unit tests and ctest**: Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
 - Bug found by the new tests and fixed: `Color::YELLOW` was white (`src/video/color.hpp:163`), so editor notifications, tooltip labels and the collision debug overlay that ask for yellow now actually draw yellow.
-- 2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures: Not started.
+- **2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures**: In progress. Also diagnosing why `binaries.yml` has failed on every `main` run since Nov 1.
 - 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
 - 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.
