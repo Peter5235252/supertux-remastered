@@ -4,9 +4,8 @@ Built from a four-part code audit (fork/infra, engine, gameplay/content, UI/edit
 
 ## Status (2026-12-07)
 
-- Plan written and committed. No fixes landed yet.
-- Phase 0 was started and paused: submodules init cleanly, and SDL3 dependency builds were underway in the container (not persisted). Restart Phase 0 from scratch next session.
-- Work runs one subagent at a time: Phase 0, then Phase 1 tracks A, B, C, D+E, F+G in order, each compiled, reviewed and committed before the next starts.
+- Phase 0 done: `tools/local-build.sh` builds native and WASM, runs ctest and both smoke tests. See `docs/building-locally.md`.
+- Phase 1 in progress, one subagent at a time: tracks A, B, C, D+E, F+G, each compiled, reviewed and committed before the next.
 
 Phases run in order. Within a phase, work is split into tracks that touch disjoint files so they can run in parallel.
 
@@ -61,6 +60,8 @@ Nothing in later phases can be verified without this.
 
 - Fix unit tests: define `SUPERTUX_SOURCE_DIR`, register all files in `tests/unit/`, re-enable `file_system_test`, delete dead `mk/cmake/SuperTux/BuildTests.cmake`. Add tests for touch hit-testing, `FileSystem::rename` and stream fill.
 - Run ctest in CI on `main`.
+- `binaries.yml` has failed on every recent `main` run, so the `test-build` release is stale. One known cause: the render smoke step greps for `log_info` lines but doesn't pass `--verbose`, so the log is empty.
+- `.gitignore` covers `build/` and `build.*/` only; local builds use `build`, `build.test`, `build.wasm`.
 - Retarget `master`-only workflows to `main` or delete them (gnulinux, windows, macos, lint, freebsd, flatpak, scripting). Delete or disarm workflows that push to upstream repos (translations, translation_templates, wiki, S3 and download.supertux.org deploy steps).
 - Android: persistent signing key from a repo secret, `versionCode` from the run number.
 - One publish job for the `test-build` release instead of three racing jobs; remove `|| true` and `2>/dev/null` masks in macOS packaging.

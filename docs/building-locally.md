@@ -1,0 +1,137 @@
+# Building and testing locally
+
+Tested on Ubuntu 24.04 (x86_64, 4 cores, root). `tools/local-build.sh` wraps every
+step below, is idempotent, and skips finished work:
+
+```
+tools/local-build.sh deps         # apt packages + SDL3/SDL3_image/SDL3_ttf into /opt/stdeps/prefix
+tools/local-build.sh native       # build/            (Ninja, Release)
+tools/local-build.sh test-build   # build.test/       (-DBUILD_TESTING=ON, then ctest)
+tools/local-build.sh smoke        # headless render smoke, screenshot in build/smoke/screenshot.png
+tools/local-build.sh wasm-deps    # emsdk 6.0.3 + wasm libraries (/opt/emsdk, /opt/wasm-deps)
+tools/local-build.sh wasm         # build.wasm/
+tools/local-build.sh wasm-smoke   # web/run-wasm-smoke.mjs in Chromium
+```
+
+Build directories must match `build/` or `build.*/` (see `.gitignore`); names like
+`build-wasm` are not ignored.
+
+## Native (Linux)
+
+Ubuntu 24.04 has no SDL3 packages, so `deps` builds SDL 3.4.22, SDL_image 3.4.10 and
+SDL_ttf 3.2.2 from shallow git clones under `/opt/stdeps/src` with vendored
+third-party code switched off (system libpng/jpeg/freetype/harfbuzz from apt), and
+installs them to `/opt/stdeps/prefix`. The executable gets an RPATH to that prefix,
+so no `LD_LIBRARY_PATH` is needed.
+
+Manual equivalent of `native`:
+
+```
+cmake -S . -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=/opt/stdeps/prefix
+ninja -C build supertux2
+```
+
+Incremental rebuild after editing `src/`: `ninja -C build supertux2` (or
+`tools/local-build.sh native`). New `.cpp` files are picked up automatically
+(`CONFIGURE_DEPENDS` globs). A clean build takes about 4 minutes on 4 cores.
+
+Submodules `tinygettext`, `sexp-cpp`, `simplesquirrel`, `SDL_ttf` and `SDL_SavePNG`'s
+sources are needed. `XDL_wgpu` (with its nested `SDL` and `SDL_image`) is needed only for
+WebAssembly. Do not `submodule update --recursive`; the nested trees are huge.
+
+Run the game from the build tree (data is found via the source tree):
+
+```
+./build/supertux2 --version
+./build/supertux2 --window --geometry 1280x720 data/levels/bonus1/ice_test.stl
+```
+
+## Unit tests
+
+```
+cmake -S . -B build.test -GNinja -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_PREFIX_PATH=/opt/stdeps/prefix -DBUILD_TESTING=ON
+ninja -C build.test && (cd build.test && ctest --output-on-failure)
+```
+
+`build.test` is a complete second build of the game (a separate 4 minute build). Only
+three tests are registered in `tests/unit/CMakeLists.txt` (MD5Test, AATriangleTest,
+CollisionTest). The other `*_test.cpp` files, which use GoogleTest (`libgtest-dev`
+is installed by `deps`), are not wired into CMake yet.
+
+## Headless render smoke (native)
+
+Mirrors the "Vulkan render smoke test" in `.github/workflows/binaries.yml`:
+
+```
+xvfb-run -a -s "-screen 0 1280x800x24" env \
+  VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/lvp_icd.json SDL_VIDEODRIVER=x11 \
+  SDL_AUDIODRIVER=dummy ALSOFT_DRIVERS=null SUPERTUX_AUTOTEST_FRAMES=3 \
+  ./build/supertux2 --window --geometry 640x480 --disable-sound --disable-music \
+  --verbose --userdir /tmp/stuser data/levels/bonus1/ice_test.stl
+```
+
+`SUPERTUX_AUTOTEST_FRAMES=N` draws N frames, writes `<userdir>/screenshots/screenshot000000.png`
+and quits. Mesa lavapipe (`mesa-vulkan-drivers`) is the Vulkan device. The copies in
+`/opt/lavapipe` and `/opt/swiftshader-llvm-fast` also work as ICDs; point
+`VK_ICD_FILENAMES` at their `*.json` to use them.
+
+Note `--verbose` is required for the log checks. `SDL_GPU driver: vulkan` and
+`[autotest] ... frames drawn` are `log_info` lines, hidden at the default warning
+level; `binaries.yml` currently greps for them without `--verbose` (see
+`src/supertux/command_line_arguments.cpp:176-183`), so that CI step looks like it
+cannot pass as written.
+
+## WebAssembly
+
+`wasm.yml` uses emsdk 6.0.3, vcpkg (`wasm32-emscripten`) and emscripten ports. In this
+container (and any network policy that blocks `github.com/*/archive/*` tarballs and
+`github.com/*/commit/*.patch`) vcpkg cannot download sources (HTTP 403, first failure
+is `fmt`), and neither can the emscripten ports `sdl3`, `sdl3_ttf`, `freetype`, `zlib`.
+Git clones and release-asset downloads work, so `wasm-deps` does this instead:
+
+* installs emsdk 6.0.3 into `/opt/emsdk`;
+* seeds emscripten's ports cache (`.../emscripten/cache/ports`) for `sdl3`, `sdl3_ttf`,
+  `freetype` and `zlib` from shallow git clones of the exact tags the pinned emsdk
+  expects (`ogg`, `vorbis`, `libpng`, `harfbuzz` download fine);
+* builds zlib, libpng, freetype, fmt, glm and physfs for wasm from git clones into
+  `/opt/wasm-deps/prefix` (the packages vcpkg supplies in CI).
+
+On an unrestricted network, the vcpkg route from `wasm.yml` also works; `local-build.sh`
+just does not depend on it.
+
+Manual equivalent of `wasm` (after `wasm-deps`):
+
+```
+source /opt/emsdk/emsdk_env.sh
+emcmake cmake -S . -B build.wasm -GNinja -DCMAKE_BUILD_TYPE=Release -DWARNINGS=ON \
+  -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=/opt/wasm-deps/prefix \
+  -DCMAKE_FIND_ROOT_PATH=/opt/wasm-deps/prefix
+mkdir -p build.wasm/data && rsync -a data/ build.wasm/data/   # preloaded into supertux2.data
+cmake --build build.wasm -j4
+```
+
+Incremental rebuild: `rsync -a data/ build.wasm/data/ && cmake --build build.wasm`, or
+`tools/local-build.sh wasm`. Clean build is about 5 minutes. The output is
+`build.wasm/supertux2.{html,js,wasm,data}`; the 311 MB `.data` is expected.
+
+### Browser smoke test
+
+```
+tools/local-build.sh wasm-smoke
+```
+
+stages the files like `wasm.yml` does (shell html, shots, 50 MB data chunks) and runs
+`node web/run-wasm-smoke.mjs build.wasm`. The script requires `playwright-core` from
+`build.wasm/node`; the helper symlinks the preinstalled copy
+(`/opt/node-tools/node_modules/playwright-core`) there and uses the preinstalled
+Chromium via `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`. Never run `playwright install`
+here. The test passes on `[superTux][phase] FIRST_FRAME_RENDERED` plus a WebGL 2 context;
+a screenshot is written to `build.wasm/browser-smoke.png` and the log to
+`build.wasm/browser-smoke.log`. Set `SUPERTUX_WASM_SMOKE_TIMEOUT_MS` to change the
+180 s timeout.
+
+## Overrides
+
+`STDEPS`, `EMSDK_DIR`, `WASM_DEPS`, `JOBS`, `BUILD_TYPE`, `SMOKE_OUT`, `SMOKE_LEVEL`,
+`VK_ICD_FILENAMES`, `SDL_TAG`, `SDL_IMAGE_TAG`, `SDL_TTF_TAG`, `EMSDK_VERSION`.
