@@ -42,6 +42,31 @@
 #endif
 
 
+namespace {
+
+/** Wait for a fence. In the browser the wait is a polled sleep (the page
+    stays alive; this is what XDL_wgpu does internally) with a timeout, so a
+    stalled or lost device ends in a log line instead of a frozen tab. */
+bool
+wait_for_fence(SDL_GPUDevice* device, SDL_GPUFence* fence, Uint64 timeout_ms)
+{
+#ifdef __EMSCRIPTEN__
+  const Uint64 start = SDL_GetTicks();
+  while (!SDL_QueryGPUFence(device, fence))
+  {
+    if (SDL_GetTicks() - start > timeout_ms)
+      return false;
+    SDL_DelayNS(500000); // yields to the browser (Asyncify)
+  }
+  return true;
+#else
+  (void) timeout_ms;
+  return SDL_WaitForGPUFences(device, true, &fence, 1);
+#endif
+}
+
+} // namespace
+
 void
 GPUVideoSystem::DeviceDeleter::operator()(SDL_GPUDevice* d) const
 {
@@ -231,6 +256,10 @@ GPUVideoSystem::~GPUVideoSystem()
     SDL_ReleaseGPUFence(m_device.get(), m_inflight);
     m_inflight = nullptr;
   }
+#ifdef __EMSCRIPTEN__
+  while (!m_inflight_frames.empty())
+    poll_inflight(true);
+#endif
   release_readback(m_readback_recorded);
   release_readback(m_readback_inflight);
   if (m_backbuffer_copy)
@@ -258,6 +287,8 @@ GPUVideoSystem::note_upload(Uint32 bytes)
   // memory the pending transfer buffers hold.
   constexpr Uint32 MAX_PENDING_UPLOAD_BYTES = 16u * 1024u * 1024u;
   m_upload_bytes += bytes;
+  m_uploaded_total_bytes += bytes;
+  ++m_uploaded_textures;
   if (m_upload_bytes >= MAX_PENDING_UPLOAD_BYTES)
     flush_uploads(true);
 }
@@ -273,8 +304,8 @@ GPUVideoSystem::flush_uploads(bool wait)
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
   if (fence)
   {
-    if (wait)
-      SDL_WaitForGPUFences(m_device.get(), true, &fence, 1);
+    if (wait && !wait_for_fence(m_device.get(), fence, 10000))
+      log_warning << "GPU texture upload did not finish within 10 s" << std::endl;
     SDL_ReleaseGPUFence(m_device.get(), fence);
   }
 }
@@ -510,6 +541,7 @@ GPUVideoSystem::run_post_pass(bool easu,
     const float dh = static_cast<float>(dst_h);
     const float ubo[6] = {fw, fh, fw, fh, dw, dh};
     SDL_PushGPUFragmentUniformData(m_cmd, 0, ubo, sizeof(ubo));
+    ++m_stats.uniform_pushes;
   }
   else
   {
@@ -522,6 +554,7 @@ GPUVideoSystem::run_post_pass(bool easu,
     const float headroom = g_config ? g_config->hdr_headroom : 2.0f;
     const float ubo[4] = {stops, hdr_on, headroom, 0.0f};
     SDL_PushGPUFragmentUniformData(m_cmd, 0, ubo, sizeof(ubo));
+    ++m_stats.uniform_pushes;
   }
 
   SDL_GPUViewport vp{0.0f, 0.0f,
@@ -886,6 +919,12 @@ GPUVideoSystem::flush_pass()
     {
       SDL_BindGPUGraphicsPipeline(pass, d.pipeline);
       bound_pipeline = d.pipeline;
+#ifdef __EMSCRIPTEN__
+      // XDL_wgpu drops all bound textures and samplers when a pipeline is
+      // bound (the other SDL_GPU backends keep them), so a draw that only
+      // changes the blend mode would get an empty sampler bind group.
+      samplers_valid = false;
+#endif
     }
     if (!vertex_bound)
     {
@@ -933,7 +972,33 @@ GPUVideoSystem::flush_pass()
       frag.animate_y = d.animate_y;
       frag.is_displacement = isdisp;
       frag.blur = blur;
-      SDL_PushGPUFragmentUniformData(m_cmd, 0, &frag, sizeof(frag));
+#ifdef __EMSCRIPTEN__
+      // XDL_wgpu gives each command buffer a 1 MiB uniform ring and every
+      // push takes 256 bytes: 4096 pushes. Past that WebGPU rejects the
+      // whole render pass. Keep drawing with the last uniforms instead (a
+      // wrong blur/animation on a few draws beats losing the frame).
+      // SUPERTUX_GPU_UNIFORM_BUDGET lowers the limit to exercise this path in tests.
+      static const unsigned MAX_UNIFORM_PUSHES = []{
+        const char* v = getenv("SUPERTUX_GPU_UNIFORM_BUDGET");
+        return v ? static_cast<unsigned>(std::max(1, atoi(v))) : 4080u; // 4080 leaves room for the post passes
+      }();
+      if (m_stats.uniform_pushes >= MAX_UNIFORM_PUSHES)
+      {
+        static bool s_reported = false;
+        if (!s_reported)
+        {
+          s_reported = true;
+          log_warning << "GPU uniform ring nearly full (" << m_stats.uniform_pushes
+                      << " pushes in one frame); further state changes this frame reuse the last uniforms"
+                      << std::endl;
+        }
+      }
+      else
+#endif
+      {
+        SDL_PushGPUFragmentUniformData(m_cmd, 0, &frag, sizeof(frag));
+        ++m_stats.uniform_pushes;
+      }
       uniforms_valid = true;
       b_ax = d.animate_x; b_ay = d.animate_y; b_isdisp = isdisp; b_blur = blur;
     }
@@ -1049,6 +1114,19 @@ GPUVideoSystem::resolve_readback(LightmapReadback& rb)
     }
     SDL_UnmapGPUTransferBuffer(m_device.get(), rb.buffer);
   }
+  else
+  {
+    // The requesters keep their previous color (MagicBlocks keep their last
+    // state), the same as when no readback was recorded.
+    static bool s_reported = false;
+    if (!s_reported)
+    {
+      s_reported = true;
+      log_warning << "Lightmap readback could not be mapped (" << SDL_GetError()
+                  << "); MagicBlocks keep their last state" << std::endl;
+    }
+    SDL_ClearError();
+  }
   release_readback(rb);
 }
 
@@ -1134,6 +1212,27 @@ GPUVideoSystem::flip()
     blit.filter = SDL_GPU_FILTER_NEAREST;
     SDL_BlitGPUTexture(m_cmd, &blit);
   }
+#ifdef __EMSCRIPTEN__
+  if (!m_swapchain)
+  {
+    // XDL_wgpu has two unfinished command buffers (or the canvas is hidden),
+    // so there is no texture to draw into. Drop this frame instead of
+    // blocking: the next animation frame tries again.
+    SDL_CancelGPUCommandBuffer(m_cmd);
+    m_cmd = nullptr;
+    // The readback copy was recorded into the canceled buffer, so it never
+    // runs: free its transfer buffer (MagicBlocks keep their last state).
+    release_readback(m_readback_recorded);
+    ++m_stats.frames_skipped;
+    m_stats_sum.frames_skipped += m_stats.frames_skipped;
+    m_stats = Stats();
+    m_arena.clear();
+    m_draws.clear();
+    m_uploaded_bytes = 0;
+    poll_inflight(false);
+    return;
+  }
+#endif
   const Uint64 presubmit_ns = SDL_GetTicksNS();
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(m_cmd);
   m_cmd = nullptr;
@@ -1149,6 +1248,8 @@ GPUVideoSystem::flip()
     m_stats_sum.vertex_bytes += m_stats.vertex_bytes;
     m_stats_sum.cpu_ns += m_stats.cpu_ns;
     m_stats_sum.submit_ns += m_stats.submit_ns;
+    m_stats_sum.uniform_pushes += m_stats.uniform_pushes;
+    m_stats_max_pushes = std::max(m_stats_max_pushes, m_stats.uniform_pushes);
     if (++m_stats_frames >= m_stats_interval)
     {
       const double n = m_stats_frames;
@@ -1161,17 +1262,39 @@ GPUVideoSystem::flip()
                << " draw_calls=" << m_stats_sum.draw_calls / n
                << " draws_recorded=" << m_stats_sum.draws_recorded / n
                << " vertex_kb=" << m_stats_sum.vertex_bytes / 1024.0 / n
+               << " uniform_pushes=" << m_stats_sum.uniform_pushes / n
+               << " max_uniform_pushes=" << m_stats_max_pushes
+               << " skipped=" << m_stats_sum.frames_skipped
+               << " textures=" << m_uploaded_textures
+               << " texture_mb=" << m_uploaded_total_bytes / (1024.0 * 1024.0)
                << " cpu_ms=" << static_cast<double>(m_stats_sum.cpu_ns) / 1e6 / n
                << " submit_ms=" << static_cast<double>(m_stats_sum.submit_ns) / 1e6 / n
                << " wait_ms=" << static_cast<double>(m_stats_sum.wait_ns) / 1e6 / n
                << " frame_ms=" << ms << " (per-frame averages)" << std::endl;
       m_stats_sum = Stats();
+      m_stats_max_pushes = 0;
       m_stats_frames = 0;
     }
   }
   m_stats = Stats();
   m_arena.clear();
   m_uploaded_bytes = 0;
+#ifdef __EMSCRIPTEN__
+  // Never block here: queue this frame, then retire whatever the GPU has
+  // finished. XDL_wgpu's own two-submission cap keeps the queue short; the
+  // limit below only guards memory if that ever changes.
+  m_swapchain = nullptr;
+  m_inflight_frames.push_back({fence, std::move(m_readback_recorded)});
+  m_readback_recorded = LightmapReadback();
+  poll_inflight(false);
+  constexpr size_t MAX_INFLIGHT_FRAMES = 4;
+  while (m_inflight_frames.size() > MAX_INFLIGHT_FRAMES)
+  {
+    const Uint64 wait_start_ns = SDL_GetTicksNS();
+    poll_inflight(true);
+    m_stats_sum.wait_ns += SDL_GetTicksNS() - wait_start_ns;
+  }
+#else
   if (m_inflight)
   {
     SDL_WaitForGPUFences(m_device.get(), true, &m_inflight, 1);
@@ -1188,7 +1311,41 @@ GPUVideoSystem::flip()
   // Screenshots read m_present_target, which is owned by this video system.
   m_swapchain = nullptr;
   m_inflight = fence;
+#endif
 }
+
+#ifdef __EMSCRIPTEN__
+void
+GPUVideoSystem::poll_inflight(bool block_until_one_retired)
+{
+  // Oldest first: fences signal in submission order, so stop at the first
+  // frame the GPU has not finished.
+  while (!m_inflight_frames.empty())
+  {
+    InflightFrame& frame = m_inflight_frames.front();
+    if (frame.fence && !SDL_QueryGPUFence(m_device.get(), frame.fence))
+    {
+      if (!block_until_one_retired)
+        break;
+      if (!wait_for_fence(m_device.get(), frame.fence, 10000))
+      {
+        // Device stalled or lost (the page reloads into WebGL 2 in that
+        // case). Drop the frame's bookkeeping instead of waiting forever.
+        log_warning << "GPU frame did not finish within 10 s; dropping its fence" << std::endl;
+        release_readback(frame.readback);
+      }
+    }
+    if (frame.fence)
+      SDL_ReleaseGPUFence(m_device.get(), frame.fence);
+    // The frame is complete, so mapping its readback buffer only waits for
+    // the browser to deliver the map callback.
+    resolve_readback(frame.readback);
+    m_inflight_frames.pop_front();
+    if (block_until_one_retired)
+      return;
+  }
+}
+#endif
 
 GPUPipeline&
 GPUVideoSystem::pipelines()
@@ -1299,6 +1456,13 @@ GPUVideoSystem::apply_swapchain()
 bool
 GPUVideoSystem::is_hdr_supported() const
 {
+#ifdef __EMSCRIPTEN__
+  // The browser canvas is SDR: WebGPU would need the "rgba16float" canvas
+  // format with extended tone mapping, which XDL_wgpu does not expose, and
+  // SDL has no HDR10 composition on the web. Report no HDR so the toggle is
+  // never offered and a saved use_hdr is forced back off by apply_config().
+  return false;
+#endif
   if (!m_sdl_window)
     return false;
   const SDL_DisplayID display = SDL_GetDisplayForWindow(m_sdl_window.get());
@@ -1367,7 +1531,11 @@ GPUVideoSystem::download_present_target()
   dl_info.size = w * h * 4;
   SDL_GPUTransferBuffer* download = SDL_CreateGPUTransferBuffer(m_device.get(), &dl_info);
   if (!download)
+  {
+    log_warning << "Screenshot buffer failed: " << SDL_GetError() << std::endl;
+    SDL_ClearError();
     return {};
+  }
 
   SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(m_device.get());
   if (!cmd)
@@ -1392,11 +1560,19 @@ GPUVideoSystem::download_present_target()
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
   if (!fence)
   {
+    log_warning << "Screenshot readback could not be submitted: " << SDL_GetError() << std::endl;
+    SDL_ClearError();
     SDL_ReleaseGPUTransferBuffer(m_device.get(), download);
     return {};
   }
-  SDL_WaitForGPUFences(m_device.get(), true, &fence, 1);
+  const bool finished = wait_for_fence(m_device.get(), fence, 10000);
   SDL_ReleaseGPUFence(m_device.get(), fence);
+  if (!finished)
+  {
+    log_warning << "Screenshot readback did not finish within 10 s; no screenshot" << std::endl;
+    SDL_ReleaseGPUTransferBuffer(m_device.get(), download);
+    return {};
+  }
 
   SDLSurfacePtr result;
   if (void* mapped = SDL_MapGPUTransferBuffer(m_device.get(), download, false))

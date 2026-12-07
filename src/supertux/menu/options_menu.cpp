@@ -540,7 +540,11 @@ OptionsMenu::add_hdr()
   }
   else
   {
+#ifdef __EMSCRIPTEN__
+    add_inactive(_("HDR Output (not available in the browser)"));
+#else
     add_inactive(_("HDR Output (requires an HDR display)"));
+#endif
   }
 }
 

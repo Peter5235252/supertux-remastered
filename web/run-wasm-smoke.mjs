@@ -22,12 +22,30 @@ const timeoutMs = Number(process.env.SUPERTUX_WASM_SMOKE_TIMEOUT_MS ?? 180000);
 //                          frames after the first drawn frame), e.g. Space to
 //                          dismiss the level intro card
 //   SUPERTUX_WASM_KEY_FRAMES frames to wait after each key (default 10)
+//   SUPERTUX_WASM_KEY_MS   wait this many milliseconds (not animation frames) after
+//                          each key and for the final settle; needed on slow
+//                          software rendering, where an animation frame is not
+//                          a drawn game frame
+//   SUPERTUX_WASM_KEY_HOLD_MS how long each key stays down (default 120); a tap shorter
+//                          than one drawn frame is lost on slow software rendering
+//   SUPERTUX_WASM_KEY_START_MS wait this long before the first key (a level can
+//                          take seconds to load after the first frame of the title)
 //   SUPERTUX_WASM_HIDE_LOADING=1 hide the loading-screen overlay (to see the
 //                          first frames of a level)
 //   SUPERTUX_WASM_BURST    after the keys, take this many extra screenshots
 //                          back to back (<prefix>-bN.png), to catch fades
 //   SUPERTUX_WASM_MEASURE  frames to measure after the capture (GL call counts
 //                          with SUPERTUX_WASM_COUNT_GL=1, else timings only)
+//   SUPERTUX_WASM_ENV      NAME=value,... set in the game's environment before it
+//                          starts (e.g. SUPERTUX_GPU_STATS=60,SUPERTUX_FRAME_STATS=100;
+//                          the game logs them at info level, so add --verbose
+//                          to SUPERTUX_WASM_LEVEL)
+//   SUPERTUX_WASM_CONFIG   host file with the game's config (sexp), put where the page
+//                          restores a saved config from (localStorage), e.g.
+//                          (supertux-config (video (fsr_mode 2) (use_hdr #t)))
+//   SUPERTUX_WASM_DEVICE_LOST=1  after the first frame, crash Chromium's GPU process (a real
+//                          WebGPU device loss) and require that the page reloads
+//                          itself and the game ends up rendering on WebGL 2
 //   SUPERTUX_WASM_VIEWPORT WIDTHxHEIGHT of the page (default 1280x720)
 //   SUPERTUX_WASM_RENDERER auto (default) | webgpu | webgl2: the page's ?renderer=
 //                          parameter
@@ -46,6 +64,9 @@ const sceneF12 = process.env.SUPERTUX_WASM_F12 === "1";
 const measureFrames = Number(process.env.SUPERTUX_WASM_MEASURE ?? 0);
 const sceneKeys = (process.env.SUPERTUX_WASM_KEYS ?? "").split(",").filter(Boolean);
 const keyFrames = Number(process.env.SUPERTUX_WASM_KEY_FRAMES ?? 10);
+const keyStartMs = Number(process.env.SUPERTUX_WASM_KEY_START_MS ?? 0);
+const keyHoldMs = Number(process.env.SUPERTUX_WASM_KEY_HOLD_MS ?? 120);
+const keyMs = Number(process.env.SUPERTUX_WASM_KEY_MS ?? 0);
 const burstCount = Number(process.env.SUPERTUX_WASM_BURST ?? 0);
 const countGl = process.env.SUPERTUX_WASM_COUNT_GL === "1";
 const [viewWidth, viewHeight] = (process.env.SUPERTUX_WASM_VIEWPORT ?? "1280x720").split("x").map(Number);
@@ -53,6 +74,10 @@ const rendererParam = process.env.SUPERTUX_WASM_RENDERER ?? "auto";
 const webgpuMode = process.env.SUPERTUX_WASM_WEBGPU ?? "on";
 const expectRenderer = process.env.SUPERTUX_WASM_EXPECT ?? "";
 if (!["on", "off", "nogpu", "fail"].includes(webgpuMode)) throw new Error(`bad SUPERTUX_WASM_WEBGPU=${webgpuMode}`);
+const gameEnv = (process.env.SUPERTUX_WASM_ENV ?? "").split(",").filter(Boolean).map(pair => {
+  const index = pair.indexOf("=");
+  return [pair.slice(0, index), pair.slice(index + 1)];
+});
 const stagedFiles = [];
 for (const pair of (process.env.SUPERTUX_WASM_STAGE ?? "").split(",").filter(Boolean)) {
   const index = pair.lastIndexOf(":");
@@ -137,12 +162,15 @@ async function captureScene(page, result) {
   try {
     if (sceneKeys.length > 0) {
       await waitForFrames(page, 30);
+      if (keyStartMs > 0) await new Promise(resolve => setTimeout(resolve, keyStartMs));
       for (const key of sceneKeys) {
-        await page.keyboard.press(key, { delay: 120 });
-        await waitForFrames(page, keyFrames);
+        await page.keyboard.press(key, { delay: keyHoldMs });
+        if (keyMs > 0) await new Promise(resolve => setTimeout(resolve, keyMs));
+        else await waitForFrames(page, keyFrames);
       }
     }
-    await waitForFrames(page, sceneFrames);
+    if (keyMs > 0) await new Promise(resolve => setTimeout(resolve, keyMs));
+    else await waitForFrames(page, sceneFrames);
     for (let i = 0; i < burstCount; ++i) {
       await page.screenshot({ path: `${scenePrefix}-b${i}.png` });
     }
@@ -154,10 +182,20 @@ async function captureScene(page, result) {
     });
     log(`SCENE: ${geometry}`);
     log(`SCENE: wrote ${scenePrefix}.png after ${sceneFrames} frames`);
+    const memory = await page.evaluate(() => ({
+      wasm: typeof HEAPU8 !== "undefined" ? HEAPU8.length : null,
+      js: performance.memory ? performance.memory.usedJSHeapSize : null,
+    }));
+    log(`MEMORY: wasm heap ${memory.wasm === null ? "n/a" : (memory.wasm / 1048576).toFixed(0) + " MiB"}` +
+        `, js heap ${memory.js === null ? "n/a" : (memory.js / 1048576).toFixed(0) + " MiB"} (limit 512 MiB wasm)`);
     if (sceneF12) {
       await page.keyboard.press("F12");
-      await waitForFrames(page, 5);
-      const shot = await readGameScreenshot(page);
+      // The readback finishes a few event-loop turns later (more on slow GPUs): poll for the file.
+      let shot = null;
+      for (const deadline = Date.now() + 15000; !shot && Date.now() < deadline;) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+        shot = await readGameScreenshot(page);
+      }
       if (!shot) {
         log("SCENE: F12 produced no screenshot file");
         return { ok: false, reason: "F12 produced no screenshot file" };
@@ -193,6 +231,31 @@ async function captureScene(page, result) {
   return result;
 }
 
+async function testDeviceLost(page, result) {
+  const before = await page.evaluate(() => window.__supertuxActiveRenderer ?? null);
+  if (before !== "webgpu") return { ok: false, reason: `device-lost test needs the webgpu renderer, the game uses ${before}` };
+  const framesBefore = output.filter(line => line.includes("[superTux][phase] FIRST_FRAME_RENDERED")).length;
+  const cdp = await browser.newBrowserCDPSession();
+  log("DEVICE-LOST: crashing the GPU process");
+  await cdp.send("Browser.crashGpuProcess").catch(error => log(`DEVICE-LOST: crash request: ${error.message}`));
+  const deadline = Date.now() + 120000;
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    const frames = output.filter(line => line.includes("[superTux][phase] FIRST_FRAME_RENDERED")).length;
+    if (frames <= framesBefore) continue;
+    try {
+      const after = await page.evaluate(() => window.__supertuxActiveRenderer ?? null);
+      const flag = await page.evaluate(() => sessionStorage.getItem("supertux_webgpu_lost"));
+      if (after === "webgl2") {
+        log(`DEVICE-LOST: reloaded into webgl2 (sessionStorage flag ${flag})`);
+        return result;
+      }
+      if (after) return { ok: false, reason: `after the device loss the game uses ${after}, expected webgl2` };
+    } catch { /* page is navigating */ }
+  }
+  return { ok: false, reason: "no reload into WebGL 2 within 120 s of the GPU process crash" };
+}
+
 await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
 const url = `http://127.0.0.1:${server.address().port}/supertux2.html?renderer=${encodeURIComponent(rendererParam)}`;
 
@@ -214,6 +277,10 @@ try {
     ],
   });
   const page = await browser.newPage({ viewport: { width: viewWidth, height: viewHeight } });
+  if (process.env.SUPERTUX_WASM_CONFIG) {
+    const configText = (await readFile(process.env.SUPERTUX_WASM_CONFIG)).toString("utf8");
+    await page.addInitScript(text => { localStorage.setItem("supertux2_config", text); }, configText);
+  }
   if (webgpuMode === "nogpu") {
     await page.addInitScript(() => {
       Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined, configurable: true });
@@ -222,15 +289,16 @@ try {
     await page.addInitScript(() => { window.__supertuxTestFailWebGPU = true; });
   }
 
-  if (sceneMode || measureFrames > 0) {
+  if (sceneMode || measureFrames > 0 || gameEnv.length > 0) {
     const staged = [];
     for (const file of stagedFiles) {
       staged.push({ path: file.virtual, data: (await readFile(file.host)).toString("base64") });
     }
-    await page.addInitScript(({ level, staged, countGl, hideLoading }) => {
+    await page.addInitScript(({ level, staged, countGl, hideLoading, gameEnv }) => {
       window.__supertuxTest = {
         arguments: level ? level.split(" ").filter(Boolean) : [],
         preRun: () => {
+          for (const [name, value] of gameEnv) ENV[name] = value;
           for (const file of staged) {
             const dir = file.path.slice(0, file.path.lastIndexOf("/"));
             if (dir) FS.mkdirTree(dir);
@@ -281,7 +349,7 @@ try {
         last = time;
       });
       window.__supertuxFrames = frames;
-    }, { level: sceneLevel, staged, countGl, hideLoading: process.env.SUPERTUX_WASM_HIDE_LOADING === "1" });
+    }, { level: sceneLevel, staged, countGl, hideLoading: process.env.SUPERTUX_WASM_HIDE_LOADING === "1", gameEnv });
   }
 
   let finish;
@@ -370,6 +438,9 @@ try {
         log(`LOADING ARTWORK: ${artwork.length} images loaded.`);
       }
     }
+  }
+  if (result.ok && process.env.SUPERTUX_WASM_DEVICE_LOST === "1") {
+    result = await testDeviceLost(page, result);
   }
   if (result.ok && sceneMode) {
     result = await captureScene(page, result);

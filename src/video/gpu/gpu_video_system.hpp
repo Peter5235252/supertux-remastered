@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <deque>
 #include <map>
 #include <memory>
 #include <tuple>
@@ -211,6 +212,8 @@ public:
     Uint64 cpu_ns = 0;     // begin_frame() to submit: recording + replay
     Uint64 submit_ns = 0;  // submit call (driver executes the work on lavapipe)
     Uint64 wait_ns = 0;  // blocked on the previous frame's fence (GPU time)
+    unsigned uniform_pushes = 0;  // fragment uniform pushes (256 B each in the browser's ring)
+    unsigned frames_skipped = 0;  // browser: frames dropped because 2 frames were still in flight
   };
   Stats& stats() { return m_stats; }
 
@@ -275,6 +278,21 @@ private:
   std::vector<PixelRequest> m_pixel_requests;
   LightmapReadback m_readback_recorded;  // recorded in the current frame
   LightmapReadback m_readback_inflight;  // submitted, resolved after its fence
+#ifdef __EMSCRIPTEN__
+  struct InflightFrame
+  {
+    SDL_GPUFence* fence = nullptr;
+    LightmapReadback readback;
+  };
+  // Browser: the frame loop never blocks on a fence. Submitted frames are
+  // kept here with the readback they recorded and are retired by polling
+  // (poll_inflight()); XDL_wgpu itself refuses to hand out a swapchain
+  // texture while two command buffers are unfinished, which is what caps
+  // the frames in flight. Each blocking wait is an Asyncify unwind plus a
+  // timer round trip, which cost more than the frame on a fast GPU.
+  std::deque<InflightFrame> m_inflight_frames;
+  void poll_inflight(bool block_until_one_retired);
+#endif
   void record_lightmap_readback();
   void resolve_readback(LightmapReadback& rb);
   void release_readback(LightmapReadback& rb);
@@ -284,6 +302,7 @@ private:
   int m_stats_interval;
   int m_stats_frames;
   Uint64 m_stats_last_ns;
+  unsigned m_stats_max_pushes = 0;
   Uint64 m_frame_start_ns = 0;
   // Per-frame vertex arena (CPU), reused across frames, plus the GPU
   // vertex buffer and transfer buffer it is uploaded through.
@@ -319,6 +338,8 @@ private:
 
   SDL_GPUCommandBuffer* m_upload_cmd; ///< pending texture uploads (browser build)
   Uint32 m_upload_bytes;
+  Uint64 m_uploaded_total_bytes = 0; ///< all texture bytes uploaded so far (SUPERTUX_GPU_STATS)
+  Uint32 m_uploaded_textures = 0;
   /** Re-apply vsync + HDR composition to the swapchain. */
   void apply_swapchain();
   SDL_GPUPresentMode current_present_mode() const;

@@ -173,6 +173,15 @@ is null; also delete `navigator.gpu`; inject a pipeline failure to test the in-p
 fallback) and `SUPERTUX_WASM_EXPECT=webgpu|webgl2` (fail unless the game ends up on it).
 The default is `on`/`auto`. See [webgpu.md](webgpu.md) for the Chromium flags.
 
+Timing and state for slow software rendering: `SUPERTUX_WASM_KEY_MS` (wait this many ms after
+each key and for the final settle instead of counting animation frames), `_KEY_START_MS` (delay
+before the first key, a level takes seconds to load), `_KEY_HOLD_MS` (a tap shorter than one drawn
+frame is lost; 300 works). `SUPERTUX_WASM_ENV=NAME=value,...` sets game environment variables
+(`SUPERTUX_GPU_STATS=10,SUPERTUX_FRAME_STATS=10`; add `--verbose` to the level arguments to see
+them). `SUPERTUX_WASM_CONFIG=file` restores a config like a saved one (the file needs
+`(video (video "gpu") ...)`). `SUPERTUX_WASM_DEVICE_LOST=1` crashes the GPU process after the first frame
+and requires the page to reload into WebGL 2. Scene runs log `MEMORY:` (wasm and JS heap).
+
 `SUPERTUX_WASM_STAGE=host-file:/virtual/path` copies a file into the game's file system
 first (for a scratch level: `SUPERTUX_WASM_STAGE=magic.stl:/tmp/magic.stl`, level
 `/tmp/magic.stl`). `SUPERTUX_WASM_BURST`, `_KEY_FRAMES` and `_HIDE_LOADING=1` take

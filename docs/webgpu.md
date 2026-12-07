@@ -1,8 +1,8 @@
 # WebGPU renderer (WebAssembly)
 
-Status: Phase 4a (foundation). The WASM build has two renderers: WebGPU (new) and
-WebGL 2 (existing, unchanged). The browser picks one at startup and falls back
-automatically. Native builds are not affected.
+Status: Phase 4b (parity checks done in headless Chromium on SwiftShader). The WASM
+build has two renderers: WebGPU (new) and WebGL 2 (existing, unchanged). The browser
+picks one at startup and falls back automatically. Native builds are not affected.
 
 ## Decision: SDL_GPU on WebGPU through XDL_wgpu
 
@@ -83,12 +83,36 @@ The committed `.spv`/`.msl`/`.dxil` are unchanged by this work.
 ## Browser-specific behavior
 
 - Textures are uploaded with CPU-built mip chains and queued into one shared
-  command buffer, submitted at the start of `flip()`. Per-texture submit-and-wait
-  made startup take minutes under Asyncify.
-- XDL has a 1 MiB uniform ring per command buffer (256 B per push). The renderer
-  pushes uniforms only on state change, so a frame stays well below that.
-- XDL limits frames in flight to 2; swapchain acquire may return NULL, which the
-  existing frame path already treats as "skip this frame".
+  command buffer, submitted at the start of `flip()` (per-texture submit-and-wait
+  made startup take minutes under Asyncify). A pending batch is flushed (and waited
+  for, with a 10 s timeout) at 16 MB, so the CPU copy stays bounded.
+- The frame loop never blocks on a fence (4b). `flip()` queues the frame's fence with
+  the lightmap readback it recorded and polls (`SDL_QueryGPUFence`) to retire finished
+  frames; `GPUVideoSystem::poll_inflight()`. XDL limits frames in flight to 2: while two
+  command buffers are unfinished it returns a NULL swapchain texture from the non-waiting
+  acquire, and `flip()` cancels that frame's command buffer. The game keeps running and
+  the next animation frame draws. The count is in the `skipped=` field of
+  `SUPERTUX_GPU_STATS`. Before 4b every frame blocked on the previous frame's fence;
+  under Asyncify each such wait is a stack unwind plus a timer round trip, even when
+  the GPU is already done, because the browser only delivers the completion callback
+  when the page returns to its event loop. Native builds keep the one-frame fence wait.
+- Blocking waits that remain (all with a 10 s timeout and a logged warning, so a lost
+  or stalled device cannot freeze the tab): the texture upload flush at 16 MB, the
+  F12 screenshot, and mapping a readback buffer (XDL waits for the map callback without
+  a timeout; it is only done after the frame's fence signalled).
+- XDL has a 1 MiB uniform ring (4096 pushes of 256 B) per command buffer, shared
+  by every pass of the frame. The renderer pushes uniforms only on state change.
+  `SUPERTUX_GPU_STATS` reports `uniform_pushes` and `max_uniform_pushes`. If a frame ever
+  reaches 4080 pushes the renderer logs a warning once and reuses the last uniforms
+  for further state changes (WebGPU would otherwise reject the whole render pass). The limit
+  can be lowered for tests with `SUPERTUX_GPU_UNIFORM_BUDGET=N`.
+- XDL drops all bound textures and samplers when a pipeline is bound (other SDL_GPU
+  backends keep them). The replay loop therefore rebinds samplers after every pipeline
+  change. Without it a draw that only changed the blend mode got an empty bind group
+  and WebGPU rejected the frame (found with the editor's blurred panels).
+- HDR is never offered in the browser: `is_hdr_supported()` is false, the options
+  menu shows "HDR Output (not available in the browser)", and a saved `use_hdr` is
+  forced back off at startup. The canvas is SDR.
 
 ## Testing in headless Chromium
 
@@ -106,35 +130,93 @@ the "WebGPU unavailable" test). The page must be served from localhost.
 
 Harness modes: `SUPERTUX_WASM_RENDERER=auto|webgpu|webgl2`,
 `SUPERTUX_WASM_WEBGPU=on|off|nogpu|fail`, `SUPERTUX_WASM_EXPECT=webgpu|webgl2`.
+4b additions (see the header of `web/run-wasm-smoke.mjs`): `SUPERTUX_WASM_ENV` (game
+environment, e.g. `SUPERTUX_GPU_STATS=10,SUPERTUX_FRAME_STATS=10`; add `--verbose` to the
+level arguments to see the info-level lines), `SUPERTUX_WASM_CONFIG` (a config file
+restored like a saved one, for FSR/HDR), `SUPERTUX_WASM_KEY_MS`, `_KEY_START_MS` and
+`_KEY_HOLD_MS` (key timing by milliseconds: on software rendering an animation frame is
+not a drawn game frame and a key tap shorter than one drawn frame is lost), and
+`SUPERTUX_WASM_DEVICE_LOST=1` (crashes the GPU process after the first frame and requires
+a reload into WebGL 2).
 
 ## Verified in 4a
 
 Headless Chromium + SwiftShader only (no real GPU, Safari, Firefox or mobile):
 title screen, a normal level (`world1/above_arctic_skies`) and a dark level with
-lighting (`world2/cave_patrol`) render on WebGPU and match WebGL 2; the three
+lighting (`world2/cave_patrol`) render on WebGPU (the cave matches native SDL_GPU; WebGL 2 draws a brighter
+ambient haze at the edges, a pre-existing WebGL 2 difference, see 4b); the three
 fallback runs (no adapter, no `navigator.gpu`, injected pipeline failure) end on
 WebGL 2; native build, 68 unit tests and the native smoke test pass.
 
-## Not verified or stubbed (4b)
+## Verified in 4b
 
-Nothing is deliberately stubbed in the draw path (the SDL_GPU renderer is
-shared), but these are untested on WebGPU and may degrade:
+Same limits: headless Chromium + SwiftShader only. Screenshots in a side-by-side set of
+WebGPU and WebGL 2 renders (title, options menu, normal level, dark lit level,
+MagicBlock level, shrink-fade, level editor) match apart from moving objects.
 
-- Readback (MagicBlock map, F12/screenshots) with Asyncify and fence waits.
-- Blur / backdrop copy, displacement textures, and the FSR/HDR post chain
-  (WebGPU canvas is SDR; HDR toggle is not wired to the browser).
-- Frame time: fence waits and the 2-frames-in-flight cap are not tuned; measure
-  against WebGL 2 on a real GPU.
-- Long frames with very many draw calls versus the 1 MiB uniform ring.
-- Texture memory at startup (all mips on the CPU first).
-- Device-lost recovery is reload-based, not in-place.
+- MagicBlock lightmap readback works: with a candle next to two of four blocks, the lit
+  pair is solid and the dark pair is not, on both renderers. F12 writes a valid
+  screenshot (same as WebGL 2).
+- Blur backdrop (used by the level editor's toolbar and panels, not by the menus) works
+  after the sampler rebind fix above. Before it, every editor frame was rejected.
+- Displacement textures: the shared SDL_GPU fragment shader only takes the refraction
+  branch when its `backbuffer` uniform is non-zero, and `flush_pass()` always sends 0.
+  So refraction is off on native SDL_GPU and on WebGPU, and was never implemented in
+  WebGL 2; water and bonus blocks render identically on all three. The shader branch
+  compiles on WebGPU. Turning it on would be a renderer change for all backends.
+- FSR 1.0 (Quality and Sharpen Only) renders correctly through the WGSL post shaders
+  (the 16-bit float intermediate target works on WebGPU). A saved `use_hdr = true` is
+  forced to SDR with a log line.
+- Device loss: a real GPU process crash (`Browser.crashGpuProcess`) is reported by
+  `device.lost`, the page reloads and the game restarts on WebGL 2.
+- Uniform ring: the busiest levels tried (crystal_mine, penguins_cant_fly,
+  flooded_chambers, noloks_party_pit, the editor) peak at 6 pushes per frame of 4096. The
+  over-budget fallback was exercised with `SUPERTUX_GPU_UNIFORM_BUDGET=2`: no WebGPU
+  validation errors, but widgets draw with the wrong uniforms. That is a safety net, not a
+  quality path.
+- Startup texture memory: about 7,400 to 7,900 textures, 90 to 195 MB of texture data
+  (with mips) after the title or a level; the WASM heap stays at its 128 MiB initial
+  size, so the CPU-side mip chains are not a problem. GPU memory use was not measured.
 
-## Plan for 4b / 4c
+## Frame time (SwiftShader, 1280x720, not representative of real GPUs)
 
-4b: run every scene in the WebGL 2 comparison set on both renderers and diff
-the screenshots; check readback and blur; replace blocking fence waits with
-non-blocking polling in the frame loop; profile on a real GPU; decide whether to
-make WebGPU the default (currently it is, when available). 4c: CI jobs that run
-the smoke test in both modes (`wasm.yml` needs the Chromium flags above, which
-the harness already passes) and a link-order check (`supertux2.map`) that
-XDL_wgpu precedes libSDL3.a.
+Mean interval between drawn frames over the last 12 reports of `SUPERTUX_FRAME_STATS=10`
+(1280x720, 25 s per scene). "Before" is one run with the 4a code; "after" is the mean of
+three runs (range in brackets). Run-to-run noise is about 8%.
+
+| Scene | WebGPU before (ms) | WebGPU after (ms) | WebGL 2 (ms) |
+|---|---|---|---|
+| Title | 183 | 179 (172-189) | 111 |
+| Level (above_arctic_skies) | 187 | 176 (165-178) | 93 |
+| Dark level (cave_patrol) | 129 | 118 (113-126) | 69 |
+| MagicBlock level | 143 | 83 (79-86) | 26 |
+
+Time blocked on fences (`wait_ms` in `SUPERTUX_GPU_STATS`) went from 71-136 ms per frame
+to 0 (MagicBlock scene: 1.8 to 0). On this software GPU the frame is rasterization-bound,
+so removing the wait mostly moves where the time is spent; the clear gain is the readback
+scene. On a real GPU the saving should be the Asyncify round trip per frame (about a
+timer tick), but that was not measured. WebGPU on SwiftShader is slower than WebGL 2 on
+SwiftShader, which says nothing about real GPUs.
+
+## Still untested or limited
+
+- Real GPUs, Safari, Firefox, mobile browsers (headless Chromium + SwiftShader only).
+- HDR in the browser: disabled, not implemented (needs a float canvas format and an
+  XDL change).
+- Mapping a readback buffer still blocks briefly (an Asyncify yield or two) on frames
+  with MagicBlocks, because XDL's map wait has no non-blocking form. It happens only
+  after the frame finished.
+- Texture upload flushes at 16 MB wait with a timeout; level loads with lots of new
+  textures can still stall for a few frames.
+- Frames in flight are capped by XDL at 2; `SDL_SetGPUAllowedFramesInFlight(device, 3)`
+  was not tried.
+- Dropped frames when the GPU is slower than the game (about 10% on SwiftShader):
+  expected, but the effect on a real GPU with vsync is unknown.
+- Device-lost recovery is reload-based, not in-place; tested at the title screen only.
+
+## Plan for 4c
+
+CI jobs that run the smoke test in both modes (`wasm.yml` needs the Chromium flags
+above, which the harness already passes) and a link-order check (`supertux2.map`) that
+XDL_wgpu precedes libSDL3.a. Decide whether WebGPU stays the default when available
+(it is today) once a real-GPU comparison exists.
