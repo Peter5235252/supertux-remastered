@@ -2,7 +2,11 @@
 
 Built from a four-part code audit (fork/infra, engine, gameplay/content, UI/editor/scripting) in December 2026. Every item below was found by reading the code. Items marked *(verify)* need a build or playtest to confirm before fixing.
 
-## Status (2026-12-07)
+## Status
+
+Live progress is tracked in [progress.md](progress.md).
+
+### Snapshot (2026-12-07)
 
 - Phase 0 done: `tools/local-build.sh` builds native and WASM, runs ctest and both smoke tests. See `docs/building-locally.md`.
 - Phase 1 done (tracks A to G). Overtime coin drain changed from 5 to 1 coin per second per the FIXME; revert if the fast drain is preferred.

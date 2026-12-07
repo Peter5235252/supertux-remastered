@@ -1,0 +1,71 @@
+# Improvement Progress
+
+Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated every time something lands, changes or gets paused. Branch: `claude/pensive-wozniak-sr7y7u`.
+
+Status key: **Done**, **In progress**, **Paused**, **Not started**.
+
+## Overview
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Local build and test harness | Done |
+| 1 | Quick wins: bugs, safety, user harm | Done |
+| 2 | CI, tests, release pipeline | Paused (2a partly done, uncommitted) |
+| 3 | Renderer parity and frame pacing | Not started |
+| 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
+| 5 | UX, editor, accessibility, localization | Not started |
+| 6 | Gameplay polish and content | Not started |
+| 7 | Docs truth pass | Not started |
+
+## Phase 0: Local build and test harness (Done)
+
+- `cc58ffb` Added `tools/local-build.sh` and `docs/building-locally.md`. Builds SDL3 from source, the native game, the test build and the WASM build, and runs the headless Vulkan and Chromium smoke tests.
+
+## Phase 1: Quick wins (Done)
+
+- **Track A, security and file safety** (`e73b8b4`)
+  - TLS verification re-enabled for add-on and catalog downloads. Android loads a bundled Mozilla CA list (`data/certs/cacert.pem`, via certifi).
+  - `FileSystem::rename`: no leak, length errors handled, same-name rename no longer destroys the file.
+  - `open_path` and the editor launcher spawn without a shell and reap their child processes. The WASM path no longer splices the path into JavaScript.
+  - Null checks for `PHYSFS_enumerateFiles` and savegame-dependent script calls.
+  - Skipped: `World::from_directory` null check (it never returns null).
+- **Track B, options menu** (`0676697`)
+  - Volume sliders no longer toggle sound or music on and off.
+  - "Desktop" fullscreen entry appears once in every language.
+  - Refresh-rate denominator is now cleared.
+  - Window Resizable and native cursor toggles have their own handlers.
+  - Android on-screen controls scale option is wired up and persisted.
+- **Track C, gameplay and scripts** (`5ba89e4`)
+  - Jump buffer survives walking off a ledge; same for the roll jump.
+  - Background fallback map points at the renamed `.deprecated` files.
+  - Added `exit_screen()` (Revenge in Redmond outro) and `Level.edit()` (console `edit()`/`play()`).
+  - Overtime coin drain is 1 coin per second instead of 5. Revert if the fast drain is preferred.
+  - Removed Plant's debug direction flip.
+- **Track D+E, touch input and audio** (`556fc9c`)
+  - Removed the invisible ITEM touch zone that overlapped pause and blocked menu taps.
+  - `SDL_EVENT_FINGER_CANCELED` handled.
+  - `mobile_controls` persisted; Android auto-detects only on first run. Touch device list freed.
+  - Touch haptics ported to SDL3.
+  - Explicit buffer unqueue on stream teardown (the audited bug wasn't real); zero-byte looping stream no longer spins forever.
+- **Track F+G, editor saves and repo links** (`add4a67`)
+  - Failed editor saves show an error dialog and roll back file-name state; test play restores global state on failure.
+  - Deleted `FUNDING.yml`; issue templates point at this repo.
+
+## Phase 2: CI, tests, release pipeline (Paused)
+
+- **2a, unit tests and ctest**: Paused. The agent was stopped partway. Uncommitted, unverified changes are in the working tree: `CMakeLists.txt`, `tests/unit/CMakeLists.txt`, several test files, a new `tests/unit/audio/`, and `mk/cmake/SuperTux/BuildTests.cmake` deleted. Needs a build and review before committing, or a restart.
+- 2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures: Not started.
+- 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
+- 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
+- 2e, reproducible shaders, installer integrity and release asset, lint/clang-tidy/ccache: Not started.
+
+## Phase 3 to 7
+
+Not started. See [improvement-plan.md](improvement-plan.md).
+
+## Open decisions for the owner
+
+- Android signing key: generate one and add it as a repo secret (Phase 2c).
+- Translations: machine-translate the 15 locales stuck at 56%, or only show completion and hide near-empty ones (Phase 5).
+- World 3 and World 4: AI-built levels will need playtesting (Phase 6).
+- Coin drain speed change in Phase 1 Track C.
