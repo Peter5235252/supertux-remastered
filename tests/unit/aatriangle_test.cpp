@@ -14,16 +14,15 @@
 //  You should have received a copy of the GNU General Public License
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-#include "st_assert.hpp"
+#include <gtest/gtest.h>
+
 #include "math/aatriangle.hpp"
 
-int main(void)
+TEST(AATriangle, vertical_flip)
 {
-  ST_ASSERT("verticle_flip of 30", 33 == AATriangle::vertical_flip(30));
-  ST_ASSERT("verticle_flip of 40", 19 == AATriangle::vertical_flip(40));
-  ST_ASSERT("verticle_flip of 50", 49 == AATriangle::vertical_flip(50));
-  
-  return 0;
+  EXPECT_EQ(33, AATriangle::vertical_flip(30));
+  EXPECT_EQ(19, AATriangle::vertical_flip(40));
+  EXPECT_EQ(49, AATriangle::vertical_flip(50));
 }
 
 /* EOF */

@@ -54,10 +54,13 @@ cmake -S . -B build.test -GNinja -DCMAKE_BUILD_TYPE=Release \
 ninja -C build.test && (cd build.test && ctest --output-on-failure)
 ```
 
-`build.test` is a complete second build of the game (a separate 4 minute build). Only
-three tests are registered in `tests/unit/CMakeLists.txt` (MD5Test, AATriangleTest,
-CollisionTest). The other `*_test.cpp` files, which use GoogleTest (`libgtest-dev`
-is installed by `deps`), are not wired into CMake yet.
+The game sources are an object library (`supertux2_lib`) shared by `supertux2` and the
+single test binary `supertux2_unit_tests`, so a test build compiles the game once.
+`tests/unit/CMakeLists.txt` globs every `*_test.cpp` under `tests/unit/` (a new file is
+picked up on the next configure) and registers each case with `gtest_discover_tests`.
+GoogleTest comes from `find_package(GTest)` (`libgtest-dev`, installed by `deps`), with a
+FetchContent fallback pinned to v1.14.0. `tests/unit/test_main.cpp` selects the dummy
+audio/video drivers, so tests need no display or sound device.
 
 ## Headless render smoke (native)
 

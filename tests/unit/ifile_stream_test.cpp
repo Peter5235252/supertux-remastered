@@ -14,39 +14,43 @@
 //  You should have received a copy of the GNU General Public License
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-#include "st_assert.hpp"
+#include <gtest/gtest.h>
+
 #include <array>
 #include <fstream>
-#include <iostream>
 
 #include <physfs.h>
 
 #include "physfs/ifile_stream.hpp"
 
-int main(void)
+TEST(IFileStream, read_and_tell)
 {
-  PHYSFS_init("ifile_stream_test");
-  PHYSFS_mount("../tests/data", nullptr, 1);
+  ASSERT_NE(PHYSFS_init("ifile_stream_test"), 0);
+  ASSERT_NE(PHYSFS_mount(SUPERTUX_TEST_DATA_DIR, nullptr, 1), 0) << PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode());
 
-  IFileStream in("test.dat");
+  {
+    IFileStream in("test.dat");
 
-  size_t total_bytes = 0;
-  std::array<char, 1024> buffer;
-  while (in.read(buffer.data(), buffer.size())) {
+    size_t total_bytes = 0;
+    std::array<char, 1024> buffer;
+    while (in.read(buffer.data(), buffer.size())) {
+      total_bytes += in.gcount();
+      ASSERT_EQ(total_bytes, static_cast<size_t>(in.tellg()));
+    }
     total_bytes += in.gcount();
-    ASSERT_EQ(total_bytes, in.tellg());
-  };
-  total_bytes += in.gcount();
 
-  // tellg() will return -1 instead of the actual value as long as
-  // eofbit is set
-  in.clear();
+    // tellg() will return -1 instead of the actual value as long as
+    // eofbit is set
+    in.clear();
 
-  ASSERT_EQ(total_bytes, in.tellg());
+    ASSERT_EQ(total_bytes, static_cast<size_t>(in.tellg()));
 
-  std::ifstream fin("../tests/data/test.dat");
-  fin.seekg(0, std::ios::end);
-  ASSERT_EQ(fin.tellg(), in.tellg());
+    std::ifstream fin(std::string(SUPERTUX_TEST_DATA_DIR) + "/test.dat", std::ios::binary);
+    fin.seekg(0, std::ios::end);
+    ASSERT_EQ(static_cast<size_t>(fin.tellg()), static_cast<size_t>(in.tellg()));
+  }
+
+  PHYSFS_deinit();
 }
 
 /* EOF */

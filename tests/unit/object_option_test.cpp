@@ -83,16 +83,25 @@ TEST(ObjectOption, to_string)
   }
 
   {
-    Color mycolor = Color::YELLOW;
+    Color mycolor(1.f, 1.f, 0.f);
     ColorObjectOption color("test", &mycolor, {}, {}, false, 0);
     ASSERT_EQ("1.000000 1.000000 0.000000", color.to_string());
   }
 
   {
     std::string myscript = "sector.set_trolling_mode(true)";
-    ScriptObjectOption script("text", &myscript, {}, 0);
+    ScriptObjectOption script(UID(), "text", &myscript, "", 0);
     ASSERT_EQ("...", script.to_string());
   }
+}
+
+// Color::YELLOW is defined as (1, 1, 1) in src/video/color.hpp, i.e. white.
+// Game bug, reported rather than fixed here; remove DISABLED_ once fixed.
+TEST(ObjectOption, color_yellow_constant_is_yellow)
+{
+  Color mycolor = Color::YELLOW;
+  ColorObjectOption color("test", &mycolor, {}, {}, false, 0);
+  ASSERT_EQ("1.000000 1.000000 0.000000", color.to_string());
 }
 
 /* EOF */

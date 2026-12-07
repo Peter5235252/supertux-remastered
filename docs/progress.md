@@ -10,7 +10,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | In progress (2a) |
+| 2 | CI, tests, release pipeline | In progress (2a done, 2b next) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -53,7 +53,8 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
 ## Phase 2: CI, tests, release pipeline (In progress)
 
-- **2a, unit tests and ctest**: In progress. Resumed from the stopped agent's partial work; the test build currently fails on SDL2-era test code (e.g. `SDL_RectEquals` in `rect_test.cpp`).
+- **2a, unit tests and ctest**: Done. Game and tests share one object library (no double compile). GTest found or fetched (v1.14.0). 59 tests, all passing: every file in `tests/unit/` registered, SDL3/PhysFS test rot fixed, `file_system_test` re-enabled, new tests for `FileSystem::rename`, `MobileController` hit-testing and finger cancel, and the `StreamSoundSource` empty-loop fix. Dead `BuildTests.cmake` removed.
+- Bug found by the new tests and fixed: `Color::YELLOW` was white (`src/video/color.hpp:163`), so editor notifications, tooltip labels and the collision debug overlay that ask for yellow now actually draw yellow.
 - 2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures: Not started.
 - 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.

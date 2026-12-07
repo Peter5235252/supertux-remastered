@@ -1,39 +1,44 @@
-# Will eventually handle game tests here too
+# Unit tests: one GoogleTest binary built from every tests/unit/**/*.cpp file.
+# It links the game's object library (supertux2_lib, defined in the top-level
+# CMakeLists.txt), so no game source is compiled twice.
+
 include(CTest)
+include(GoogleTest)
 
-function(make_unit_test test_name)
-  cmake_parse_arguments(PARSE_ARGV 1 mtargs
-    "NO_PREPEND_SRC" "" "SOURCE;EXTERNAL;LIBRARIES;DEFINITIONS;INCLUDES")
-  # EXTERNAL is just more readable for external source files we use
-  if (NOT mtargs_NO_PREPEND_SRC)
-    list(TRANSFORM mtargs_EXTERNAL PREPEND ${SUPERTUX_SOURCE_DIR}/src/)
-  endif()
-  add_executable(${test_name} ${mtargs_SOURCE} ${mtargs_EXTERNAL})
-  target_compile_features(${test_name} PRIVATE cxx_std_17)
-  target_include_directories(${test_name} PUBLIC ${SUPERTUX_SOURCE_DIR}/src ${mtargs_INCLUDES})
-  if (mtargs_DEFINITIONS)
-    target_compile_definitions(${test_name} PUBLIC ${mtargs_DEFINITIONS})
-  endif()
-  if (mtargs_LIBRARIES)
-    target_link_libraries(${test_name} PUBLIC ${mtargs_LIBRARIES})
-  endif()
-  set(all_test_targets "${all_test_targets};${test_name}" CACHE INTERNAL "")
-  add_test(NAME ${test_name}
-    COMMAND ${test_name})
-endfunction(make_unit_test)
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+  message(STATUS "System GoogleTest not found, fetching v1.14.0")
+  include(FetchContent)
+  set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+  set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+  FetchContent_Declare(googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.14.0
+    GIT_SHALLOW TRUE)
+  FetchContent_MakeAvailable(googletest)
+endif()
 
-make_unit_test(MD5Test SOURCE md5_test.cpp
-  EXTERNAL addon/md5.cpp)
+file(GLOB_RECURSE SUPERTUX_UNIT_TEST_SOURCES CONFIGURE_DEPENDS
+  ${CMAKE_CURRENT_SOURCE_DIR}/*_test.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/util/*.cpp)
+list(SORT SUPERTUX_UNIT_TEST_SOURCES)
+list(APPEND SUPERTUX_UNIT_TEST_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/test_main.cpp)
 
-make_unit_test(AATriangleTest SOURCE aatriangle_test.cpp
-  EXTERNAL math/aatriangle.cpp
-  LIBRARIES SDL3 glm DEFINITIONS GLM_ENABLE_EXPERIMENTAL)
+add_executable(supertux2_unit_tests ${SUPERTUX_UNIT_TEST_SOURCES})
+target_compile_features(supertux2_unit_tests PRIVATE cxx_std_17)
+target_include_directories(supertux2_unit_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_definitions(supertux2_unit_tests PRIVATE
+  SUPERTUX_TEST_DATA_DIR="${PROJECT_SOURCE_DIR}/tests/data"
+  SUPERTUX_GAME_DATA_DIR="${PROJECT_SOURCE_DIR}/data")
+target_link_libraries(supertux2_unit_tests PRIVATE
+  supertux2_lib ${SUPERTUX_OBJECT_DEPS} GTest::gtest)
 
-make_unit_test(CollisionTest SOURCE collision_test.cpp
-  EXTERNAL math/rectf.cpp
-  LIBRARIES SDL3 glm DEFINITIONS GLM_ENABLE_EXPERIMENTAL)
+# Audio/video drivers for headless runs are set in test_main.cpp.
+gtest_discover_tests(supertux2_unit_tests
+  PROPERTIES TIMEOUT 60
+  DISCOVERY_TIMEOUT 60)
 
-message("ALL TESTS: ${all_test_targets}")
-
-add_custom_target(tests DEPENDS ${all_test_targets})
-add_custom_command(TARGET tests POST_BUILD COMMAND ctest -C $<CONFIGURATION> --output-on-failure)
+# Convenience target: build and run everything.
+add_custom_target(tests
+  COMMAND ${CMAKE_CTEST_COMMAND} -C $<CONFIG> --output-on-failure
+  DEPENDS supertux2_unit_tests)

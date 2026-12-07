@@ -302,11 +302,24 @@ list(SORT SUPERTUX_RESOURCES)
 
 include(SuperTux/CompileAmalgation)
 
+## Game sources live in an OBJECT library so that the game binary and the
+## unit tests (tests/unit) share the same compiled objects. Only src/main.cpp
+## is specific to the final binary.
+add_library(supertux2_lib OBJECT ${CMAKE_BINARY_DIR}/version.h ${SUPERTUX_SOURCES_C} ${SUPERTUX_SOURCES_CXX} ${SUPERTUX_SOURCES_HXX})
+
 ## Add target for supertux binary
 if(ANDROID)
-  add_library(supertux2 SHARED ${CMAKE_BINARY_DIR}/version.h ${SUPERTUX_SOURCES_C} ${SUPERTUX_SOURCES_CXX} ${SUPERTUX_SOURCES_HXX} src/main.cpp)
+  add_library(supertux2 SHARED src/main.cpp)
 else()
-  add_executable(supertux2 ${SUPERTUX_WIN32_OPTION} ${CMAKE_BINARY_DIR}/version.h ${SUPERTUX_SOURCES_C} ${SUPERTUX_SOURCES_CXX} ${SUPERTUX_SOURCES_HXX} ${SUPERTUX_RESOURCES} src/main.cpp)
+  add_executable(supertux2 ${SUPERTUX_WIN32_OPTION} ${SUPERTUX_RESOURCES} src/main.cpp)
+endif()
+## The helper OBJECT libraries below only contribute their objects when linked
+## directly into the final target, so list them once and link them to every
+## binary built from supertux2_lib (the game, and the unit tests).
+set(SUPERTUX_OBJECT_DEPS SDL_SavePNG PartioZip FindLocale obstack)
+target_link_libraries(supertux2 PUBLIC supertux2_lib ${SUPERTUX_OBJECT_DEPS})
+if(ANDROID)
+  set_target_properties(supertux2_lib PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()
 
 option(SUPERTUX_PCH "Pre-compile headers (faster compilation)" ${IS_SUPERTUX_RELEASE})
@@ -356,7 +369,7 @@ if(SUPERTUX_PCH)
   )
   list(TRANSFORM proj_headers PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 
-  target_precompile_headers(supertux2 PRIVATE
+  target_precompile_headers(supertux2_lib PRIVATE
     # Standard library headers
     <string>
     <vector>
@@ -381,7 +394,7 @@ if(SUPERTUX_PCH)
   )
 endif()
 
-target_include_directories(supertux2 PUBLIC ${CMAKE_BINARY_DIR} src/)
+target_include_directories(supertux2_lib PUBLIC ${CMAKE_BINARY_DIR} src/)
 
 
 if(CMAKE_SYSTEM_NAME MATCHES "FreeBSD|NetBSD")
@@ -400,7 +413,7 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 endif()
 
 set_target_properties(supertux2 PROPERTIES OUTPUT_NAME "supertux2")
-set_target_properties(supertux2 PROPERTIES COMPILE_FLAGS "${SUPERTUX2_EXTRA_WARNING_FLAGS}")
+set_target_properties(supertux2_lib PROPERTIES COMPILE_FLAGS "${SUPERTUX2_EXTRA_WARNING_FLAGS}")
 
 # FIXME: As of writing, Emscripten fails with "wasm-ld: error: /path/to/emsdk/upstream/emscripten/cache/sysroot/lib/wasm32-emscripten/thinlto/libc.a(fileno.o): attempt to add bitcode file after LTO (fileno)"
 # Seems to be a known issue: https://github.com/emscripten-core/emscripten/issues/20275
@@ -412,53 +425,53 @@ if(SUPERTUX_LTO)
   include(CheckIPOSupported)
   check_ipo_supported(RESULT result)
   if(result)
-    set_property(TARGET supertux2 PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
+    set_property(TARGET supertux2 supertux2_lib PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
     set_property(TARGET squirrel PROPERTY INTERPROCEDURAL_OPTIMIZATION ON)
   endif()
 else()
-  set_property(TARGET supertux2 PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
+  set_property(TARGET supertux2 supertux2_lib PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
   set_property(TARGET squirrel PROPERTY INTERPROCEDURAL_OPTIMIZATION OFF)
 endif()
 
 # Include altivec wrapper on ppc
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "^ppc.*")
-  target_include_directories(supertux2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/ppc)
+  target_include_directories(supertux2_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/ppc)
 endif()
 
 ## Link supertux binary with squirrel and other libraries
 if(USE_STATIC_SIMPLESQUIRREL)
-  target_link_libraries(supertux2 PUBLIC simplesquirrel_static)
+  target_link_libraries(supertux2_lib PUBLIC simplesquirrel_static)
 else()
-  target_link_libraries(supertux2 PUBLIC simplesquirrel)
+  target_link_libraries(supertux2_lib PUBLIC simplesquirrel)
 endif()
 
-target_link_libraries(supertux2 PUBLIC
+target_link_libraries(supertux2_lib PUBLIC
   tinygettext sexp SDL_SavePNG SDL3_image SDL3_ttf
   PartioZip OpenAL FindLocale obstack glm fmt PhysFS)
-target_compile_definitions(supertux2 PUBLIC GLM_ENABLE_EXPERIMENTAL)
+target_compile_definitions(supertux2_lib PUBLIC GLM_ENABLE_EXPERIMENTAL)
 if(EMSCRIPTEN)
   # Retain Asyncify for browser-facing asynchronous operations.
-  target_link_options(supertux2 PUBLIC
+  target_link_options(supertux2_lib PUBLIC
     -sASYNCIFY
     -sASYNCIFY_STACK_SIZE=1048576
     -sSTACK_SIZE=1048576
   )
 endif()
 if(NOT EMSCRIPTEN)
-  target_link_libraries(supertux2 PUBLIC
+  target_link_libraries(supertux2_lib PUBLIC
     # SDL3 main (windows?)
     $<TARGET_NAME_IF_EXISTS:SDL3::SDL3main>
     # SDL3
     SDL3
   )
-  target_link_libraries(supertux2 PUBLIC
+  target_link_libraries(supertux2_lib PUBLIC
     Ogg
     Vorbis
     VorbisFile
   )
 
   if(ADDPKG_CURL_FOUND AND ENABLE_NETWORKING)
-    target_link_libraries(supertux2 PUBLIC libcurl)
+    target_link_libraries(supertux2_lib PUBLIC libcurl)
     set(HAVE_CURL YES)
   endif()
 
@@ -466,13 +479,13 @@ if(NOT EMSCRIPTEN)
   # which travel with the SDL3 package.
 
   if(ENABLE_DISCORD)
-    target_link_libraries(supertux2 PUBLIC discord-rpc)
+    target_link_libraries(supertux2_lib PUBLIC discord-rpc)
   endif()
 endif()
 
 if(ANDROID)
-  target_link_libraries(supertux2 PUBLIC log)
-  target_compile_definitions(supertux2 PUBLIC -D__ANDROID__ -DANDROID)
+  target_link_libraries(supertux2_lib PUBLIC log)
+  target_compile_definitions(supertux2_lib PUBLIC -D__ANDROID__ -DANDROID)
 endif()
 
 if(APPLE AND NOT DISABLE_CPACK_BUNDLING)
