@@ -1,41 +1,73 @@
 {
   "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "supertux-remastered",
+  "builtin-baseline": "dc08455850e5c2ad9f78206872d4d6ddd668c4a6",
   "dependencies": [
     "fmt",
-    "libogg",
-    "libvorbis",
     "freetype",
+    "glm",
+    {
+      "name": "libogg",
+      "platform": "!emscripten"
+    },
+    "libpng",
+    {
+      "name": "libvorbis",
+      "platform": "!emscripten"
+    },
     "physfs",
-    "sdl3",
+    {
+      "name": "sdl3",
+      "features": [
+        "vulkan"
+      ],
+      "platform": "android"
+    },
+    {
+      "name": "sdl3",
+      "platform": "!android & !emscripten"
+    },
     {
       "name": "sdl3-image",
-      "features": ["jpeg", "png"]
+      "features": [
+        "jpeg",
+        "png"
+      ],
+      "platform": "!emscripten"
     },
     {
       "name": "sdl3-ttf",
-      "features": []
+      "features": [
+        "harfbuzz"
+      ],
+      "platform": "!emscripten"
     },
-    "glm",
-    "libpng",
+    {
+      "name": "vulkan",
+      "platform": "android"
+    },
     "zlib"
   ],
+  "default-features": [
+    "bidi",
+    "nonwasm"
+  ],
   "features": {
-    "nonwasm": {
-      "description": "Add dependencies that aren't needed for WebAssembly",
-      "dependencies": [
-        "curl",
-        "openal-soft",
-        "libraqm"
-      ],
-      "supports": "!emscripten"
-    },
     "bidi": {
       "description": "Add proper support for bidirectional text (kind of a hack)",
+      "supports": "!emscripten",
       "dependencies": [
         "libraqm"
-      ],
-      "supports": "!emscripten"
+      ]
+    },
+    "nonwasm": {
+      "description": "Add dependencies that aren't needed for WebAssembly",
+      "supports": "!emscripten",
+      "dependencies": [
+        "curl",
+        "libraqm",
+        "openal-soft"
+      ]
     }
-  },
-  "default-features": ["nonwasm", "bidi"]
+  }
 }

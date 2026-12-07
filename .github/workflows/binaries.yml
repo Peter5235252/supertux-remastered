@@ -9,7 +9,16 @@
 #
 #  The build jobs only build, verify and upload artifacts. One `publish`
 #  job at the end updates the release, so the jobs cannot race on it.
-#  (android.yml and wasm.yml add their own assets to the same release.)
+#  (android.yml and wasm.yml add their own assets to the same release, via
+#  .github/actions/upload-test-build-assets, which never touches the release
+#  name, body or prerelease flag. Those are defined only in `publish` below.)
+#
+#  Dependencies: Windows and macOS build in vcpkg manifest mode from
+#  /vcpkg.json (pinned by its builtin-baseline; see
+#  .github/actions/setup-vcpkg). Linux uses the runner's apt packages instead,
+#  so its SDL3 stack is whatever Ubuntu ships, which can differ from the SDL3
+#  3.4.x / SDL3_image 3.4.x / SDL3_ttf 3.2.x that the vcpkg baseline pins on
+#  Windows and macOS. See docs/building-locally.md.
 
 
 name: Game Binaries
@@ -160,47 +169,12 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Use cached dependencies
-        id: cache-dependencies
-        uses: actions/cache@v4
+      # Dependencies come from vcpkg.json (manifest mode): the configure step
+      # below installs them into build/vcpkg_installed.
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
         with:
-          path: C:/vcpkg/installed
-          # Stable key: vcpkg cache must survive workflow edits. Bump v1->v2
-          # manually when the dependency set changes.
-          key: hd-vcpkg-win-x64-v1
-          restore-keys: |
-            hd-vcpkg-win-x64-
-
-      - name: Install dependencies
-        if: steps.cache-dependencies.outputs.cache-hit != 'true'
-        shell: pwsh
-        run: |
-          # Fail fast: without this, a failed vcpkg install is silently
-          # ignored and the build breaks later with missing headers.
-          $ErrorActionPreference = 'Stop'
-          cd C:/
-          vcpkg integrate install
-          $pkgs = @(
-            'curl:x64-windows', 'libogg:x64-windows', 'libvorbis:x64-windows',
-            'openal-soft:x64-windows', 'sdl3:x64-windows',
-            'sdl3-image[jpeg,png]:x64-windows', 'sdl3-ttf[harfbuzz]:x64-windows',
-            'glm:x64-windows', 'zlib:x64-windows', 'fmt:x64-windows',
-            'physfs:x64-windows', 'libraqm:x64-windows', 'freetype:x64-windows'
-          )
-          foreach ($p in $pkgs) {
-            $done = $false
-            for ($i = 1; $i -le 3 -and -not $done; $i++) {
-              try {
-                if ($p -eq 'freetype:x64-windows') { vcpkg install --recurse $p }
-                else { vcpkg install $p }
-                $done = $true
-              } catch {
-                Write-Output "attempt $i failed for $p, retrying in 20s"
-                Start-Sleep 20
-                if ($i -eq 3) { throw }
-              }
-            }
-          }
+          cache-name: win-x64
 
       - name: Configure and build (Release, x64)
         shell: pwsh
@@ -210,8 +184,8 @@ jobs:
           cd build
           cmake .. -G "Visual Studio 18 2026" -A x64 `
                    -DCMAKE_BUILD_TYPE=Release `
-                   -DENABLE_DISCORD=ON -DVCPKG_MANIFEST_MODE=OFF `
-                   -DCMAKE_TOOLCHAIN_FILE="C:/vcpkg/scripts/buildsystems/vcpkg.cmake" `
+                   -DENABLE_DISCORD=ON `
+                   -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
                    -DVCPKG_TARGET_TRIPLET="x64-windows" `
                    -DPACKAGE_VCREDIST=true `
                    -DCMAKE_POLICY_VERSION_MINIMUM="3.5"
@@ -250,52 +224,25 @@ jobs:
   macos:
     if: ${{ inputs.os == '' || inputs.os == 'all' || inputs.os == 'macos' }}
     runs-on: macos-15
-    env:
-      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
-      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/vcpkg-binary-cache,readwrite
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Restore vcpkg binaries
-        id: vcpkg-cache
-        uses: actions/cache/restore@v4
+      # Dependencies come from vcpkg.json (manifest mode): each configure
+      # below installs its own triplet into build-<arch>/vcpkg_installed.
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
         with:
-          path: ${{ github.workspace }}/vcpkg-binary-cache
-          # Stable key covering both triplets; bump manually on dep changes.
-          key: hd-vcpkg-mac-v3-native
-          restore-keys: |
-            hd-vcpkg-mac-
+          cache-name: mac
+          root: ${{ github.workspace }}/vcpkg
 
-      - name: Install dependencies (both architectures)
-        env:
-          VCPKG_TRIPLET: arm64-osx
+      - name: Install build tools
         run: |
           # The runner image normally ships Ninja; install it only if absent
           # and let a real brew failure fail the step.
           command -v ninja >/dev/null || brew install ninja
-          mkdir -p "$GITHUB_WORKSPACE/vcpkg-binary-cache"
-          if [ ! -d "$VCPKG_ROOT" ]; then
-            git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
-          fi
-          cd "$VCPKG_ROOT"
-          ./bootstrap-vcpkg.sh
-          for TRIPLET in arm64-osx x64-osx; do
-            # Native Metal GPU backend is in SDL3 core (no feature flag or
-            # Vulkan SDK needed); upstream OpenGL support is already gone.
-            ./vcpkg install --classic --triplet=$TRIPLET \
-              fmt libogg libvorbis libraqm freetype physfs glm libpng zlib \
-              sdl3 "sdl3-image[jpeg,png]" sdl3-ttf curl openal-soft
-          done
-
-      - name: Save vcpkg binaries
-        if: ${{ always() && steps.vcpkg-cache.outputs.cache-primary-key != '' }}
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ github.workspace }}/vcpkg-binary-cache
-          key: ${{ steps.vcpkg-cache.outputs.cache-primary-key }}
 
       - name: Build arm64 and x86_64
         run: |
@@ -305,7 +252,6 @@ jobs:
             cmake .. -GNinja -DCMAKE_BUILD_TYPE=Release \
               -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
               -DVCPKG_TARGET_TRIPLET="$TRIPLET" \
-              -DVCPKG_MANIFEST_MODE=OFF \
               -DCMAKE_OSX_ARCHITECTURES="$ARCH"
             ninja supertux2
             ls -lh supertux2
@@ -395,7 +341,7 @@ jobs:
   # still fails the workflow run, it just does not block the others).
   publish:
     needs: [linux, windows, macos]
-    if: ${{ !cancelled() && contains(needs.*.result, 'success') }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && contains(needs.*.result, 'success') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

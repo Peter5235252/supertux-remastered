@@ -1,0 +1,37 @@
+name: Upload assets to the test-build release
+description: >
+  Adds files to the rolling `test-build` release WITHOUT touching its metadata.
+  The release name, body and prerelease flag are defined in exactly one place:
+  the `publish` job of .github/workflows/binaries.yml. If this runs before that
+  job has ever created the release, a placeholder prerelease is created (with
+  the same prerelease flag) and binaries.yml fills in the rest later.
+
+inputs:
+  files:
+    description: Glob pattern of the files to upload (one pattern, relative to the workspace).
+    required: true
+  github-token:
+    description: Token with contents:write.
+    required: false
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        PATTERN: ${{ inputs.files }}
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        # shellcheck disable=SC2206  # intentional glob expansion
+        files=( $PATTERN )
+        [ "${#files[@]}" -gt 0 ] || { echo "error: no files match '$PATTERN'"; exit 1; }
+        if ! gh release view test-build --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          gh release create test-build --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "test-build" \
+            --notes "Placeholder; binaries.yml publish sets the real title and notes." \
+            || gh release view test-build --repo "$GITHUB_REPOSITORY" >/dev/null
+        fi
+        gh release upload test-build "${files[@]}" --repo "$GITHUB_REPOSITORY" --clobber

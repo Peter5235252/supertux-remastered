@@ -68,7 +68,6 @@ jobs:
       B_T_VERSION: 35.0.0
       NDK_VERSION: 29.0.14206865
       SDK_VERSION: 35
-      VCPKG_ROOT: ${{ github.workspace }}/vcpkg
 
     steps:
       - uses: actions/checkout@v4
@@ -101,41 +100,21 @@ jobs:
           echo "VCPKG_TRIPLET=$VCPKG_TRIPLET" >> "$GITHUB_ENV"
           echo "Android ABI ${{ matrix.arch }} uses $VCPKG_TRIPLET"
 
-      - name: Use cached dependencies
-        id: cache-dependencies
-        uses: actions/cache@v4
+      # vcpkg.json is the only dependency list. The install happens here (not
+      # inside Gradle's CMake run) because the next step needs the installed
+      # SDL headers, and Gradle configures with VCPKG_MANIFEST_MODE=OFF so it
+      # just reads $VCPKG_ROOT/installed/<triplet>.
+      - name: Set up vcpkg
+        uses: ./.github/actions/setup-vcpkg
         with:
-          path: ${{ github.workspace }}/vcpkg
-          key: android-${{ matrix.arch }}-vcpkg-${{ hashFiles('.github/workflows/android.yml') }}
+          cache-name: android-${{ matrix.arch }}
+          root: ${{ github.workspace }}/vcpkg
 
-      - name: Bootstrap custom vcpkg
-        if: steps.cache-dependencies.outputs.cache-hit != 'true'
+      - name: Install dependencies from vcpkg.json
         run: |
-          echo "VCPKG_ROOT=$VCPKG_ROOT" >> "$GITHUB_ENV"
-
-          git clone https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
-          cd vcpkg
-          ./bootstrap-vcpkg.sh
-
-          ./vcpkg install --classic --triplet="$VCPKG_TRIPLET" \
-            fmt     \
-            libogg   \
-            libvorbis \
-            libraqm    \
-            freetype    \
-            physfs      \
-            glm         \
-            libpng      \
-            zlib        \
-            vulkan      \
-            "sdl3[vulkan]"   \
-            "sdl3-image[jpeg,png]"  \
-            sdl3-ttf    \
-            curl        \
-            openal-soft \
-            libogg      \
-            libvorbis
-
+          "$VCPKG_ROOT/vcpkg" install --triplet="$VCPKG_TRIPLET" \
+            --x-manifest-root="$GITHUB_WORKSPACE" \
+            --x-install-root="$VCPKG_ROOT/installed"
           find "$VCPKG_ROOT/installed" -name '*.pc' -exec sed -i -E 's/-lc\+\+//g' {} \;
 
       - name: Match SDL Android project to the native vcpkg SDL
@@ -287,6 +266,10 @@ jobs:
     needs: [signing-config, android]
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/actions
+
       - name: Download Android APKs
         uses: actions/download-artifact@v4
         with:
@@ -301,12 +284,12 @@ jobs:
           test "$count" -eq 4
           ls -lh android-apks/
 
+      # Asset upload only: the release name, body and prerelease flag are
+      # owned by the publish job in binaries.yml.
       - name: Publish Android APKs to the rolling test release
-        uses: softprops/action-gh-release@v2
+        uses: ./.github/actions/upload-test-build-assets
         with:
-          tag_name: test-build
           files: android-apks/*.apk
-          fail_on_unmatched_files: true
 
       # APKs are ~300 MB each and exceed GitHub Pages' 100 MB per-file limit.
       # They are already published as GitHub Release assets above; the website

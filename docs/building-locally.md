@@ -134,6 +134,43 @@ a screenshot is written to `build.wasm/browser-smoke.png` and the log to
 `build.wasm/browser-smoke.log`. Set `SUPERTUX_WASM_SMOKE_TIMEOUT_MS` to change the
 180 s timeout.
 
+## Dependencies in CI (vcpkg) versus locally
+
+`vcpkg.json` is the single dependency list for every vcpkg-based CI job (Windows,
+macOS, Android, WebAssembly). It pins the vcpkg registry with `builtin-baseline`, picks
+per-platform packages with `platform` expressions (for example `sdl3[vulkan]` only on
+Android, no SDL/Ogg/Vorbis on `emscripten`, where emsdk ports provide them), and keeps
+desktop-only packages (`curl`, `openal-soft`, `libraqm`) behind the default `nonwasm`
+and `bidi` features. Workflows do not list packages by hand:
+
+* Windows, macOS and WebAssembly configure CMake with the vcpkg toolchain in manifest
+  mode, so the install happens during configure into `<build>/vcpkg_installed`. WebAssembly
+  passes `-DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON`.
+* Android installs from the manifest first
+  (`vcpkg install --x-manifest-root=. --x-install-root=$VCPKG_ROOT/installed`) because the
+  SDL Java classes must be matched to the installed SDL version before Gradle runs.
+* `.github/actions/setup-vcpkg` checks vcpkg out at the baseline commit, bootstraps it and
+  caches vcpkg's binary archives under a key derived from `hashFiles('vcpkg.json')` (the
+  baseline is inside that file, so changing a dependency or the baseline changes the key).
+* To move the pin: `vcpkg x-update-baseline` in the repo root, then commit `vcpkg.json`.
+
+Linux CI and the local harness do not use vcpkg: CI installs Ubuntu's `libsdl3-*-dev`
+packages with apt, and `tools/local-build.sh deps` builds SDL 3.4.22 / SDL_image 3.4.10 /
+SDL_ttf 3.2.2 from source on Ubuntu 24.04. The vcpkg baseline currently resolves to the
+same versions (`sdl3` 3.4.22, `sdl3-image` 3.4.10, `sdl3-ttf` 3.2.2); apt's SDL3 on the CI
+image can differ, so a Linux-only SDL3 behaviour difference is possible.
+
+Checking the manifest locally (needs `/opt/vcpkg`, no downloads):
+`vcpkg install --dry-run --x-manifest-root=. --x-install-root=/tmp/vi --triplet=x64-linux`
+(add `--x-no-default-features` with the emsdk environment sourced and
+`--triplet=wasm32-emscripten` for the WebAssembly set).
+
+## Packaging metadata
+
+Flatpak, `flake.nix`, `guix.scm` and `makedist.sh` were removed because they described
+the upstream SDL2-era build; `mk/cmake/SuperTux/BuildCPack.cmake` is the only packaging
+definition (`cpack -G DEB|RPM|TGZ`, with `.deb` dependencies computed by `dpkg-shlibdeps`).
+
 ## Overrides
 
 `STDEPS`, `EMSDK_DIR`, `WASM_DEPS`, `JOBS`, `BUILD_TYPE`, `SMOKE_OUT`, `SMOKE_LEVEL`,
