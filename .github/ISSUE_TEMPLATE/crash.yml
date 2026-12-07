@@ -62,11 +62,11 @@ body:
       label: Guidelines For Reporting Issues
       description: "Before submitting this issue, make sure you have done the following:"
       options:
-        - label: I have read <https://github.com/SuperTux/supertux/blob/master/CONTRIBUTING.md#bug-reports>.
+        - label: I have read <https://github.com/Peter5235252/supertux-remastered/blob/main/CONTRIBUTING.md#bug-reports>.
           required: true
         - label: I have verified this isn't an issue that's already been reported.
           required: true
-        - label: I have verified this isn't a [discussion](https://github.com/SuperTux/supertux/discussions), or an issue about unintended behavior or a feature request, but rather an actual crash ─ that is, the game closed unexpectedly.
+        - label: I have verified this isn't a question or support request, or an issue about unintended behavior or a feature request, but rather an actual crash ─ that is, the game closed unexpectedly.
           required: true
         - label: I have verified this issue is **not** about wrong translations (use Transifex for those), or anything unsupported (e.g. third-party add-ons).
           required: true

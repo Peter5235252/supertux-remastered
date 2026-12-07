@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Create a Discussion
-    url: https://github.com/SuperTux/supertux/discussions/new/choose
-    about: If you're looking for something else, such as help on playing the game, create a Discussion, assuming this hasn't been reported there before.
+  - name: Ask a question
+    url: https://github.com/Peter5235252/supertux-remastered/issues/new
+    about: If you're looking for something else, such as help on playing the game, open a blank issue and describe what you need, assuming this hasn't been asked before.
+  - name: Bug also present in upstream SuperTux?
+    url: https://github.com/SuperTux/supertux
+    about: This is a fork of SuperTux (https://github.com/SuperTux/supertux). If a bug also exists in the upstream game, you can additionally report it there.

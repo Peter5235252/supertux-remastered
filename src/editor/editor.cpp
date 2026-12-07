@@ -555,6 +555,10 @@ Editor::save_level(const std::string& filename, bool switch_file, const std::fun
     return false;
   }
 
+  const bool old_save_temp_level = m_save_temp_level;
+  const bool old_temp_level = m_temp_level;
+  const std::string old_levelfile = m_levelfile;
+
   if (m_save_temp_level)
   {
     m_save_temp_level = false;
@@ -568,11 +572,26 @@ Editor::save_level(const std::string& filename, bool switch_file, const std::fun
   if (switch_file)
     m_levelfile = filename;
 
-  for (const auto& sector : m_level->m_sectors)
+  try
   {
-    sector->on_editor_save();
+    for (const auto& sector : m_level->m_sectors)
+    {
+      sector->on_editor_save();
+    }
+    m_level->save(m_world ? FileSystem::join(m_world->get_basedir(), file) : file);
   }
-  m_level->save(m_world ? FileSystem::join(m_world->get_basedir(), file) : file);
+  catch (const std::exception& err)
+  {
+    // Roll back the state changed above, so that the level is not treated as saved.
+    m_save_temp_level = old_save_temp_level;
+    m_temp_level = old_temp_level;
+    m_levelfile = old_levelfile;
+
+    log_warning << "Failed to save level: " << err.what() << std::endl;
+    Dialog::show_message(fmt::format(fmt::runtime(_("Failed to save the level:\n\n{}")), err.what()));
+    return false;
+  }
+
   m_time_since_last_save = 0.f;
   remove_autosave_file();
   auto notif = std::make_unique<Notification>("save_level_notif", 3.f);
@@ -613,45 +632,82 @@ Editor::test_level(const std::optional<std::pair<std::string, Vector>>& test_pos
 
   check_save_prerequisites([this, test_pos]()
   {
-    Tile::draw_editor_images = false;
-    Compositor::s_render_lighting = true;
-
-    std::unique_ptr<World> owned_world;
-    World* current_world = m_world.get();
-
-    if (!g_config->max_viewport && g_config->editor_max_viewport)
-      VideoSystem::current()->get_viewport().force_full_viewport(false);
-
-    m_leveltested = true;
-    if ((m_level && !current_world) || m_levelfile == "")
+    // Restores the global editor state if anything below throws before the test starts.
+    struct StateGuard
     {
-      GameManager::current()->start_level(m_level.get(), test_pos, true);
-      return;
-    }
+      bool draw_editor_images = Tile::draw_editor_images;
+      bool render_lighting = Compositor::s_render_lighting;
+      bool& leveltested;
+      bool old_leveltested;
+      bool active = true;
 
-    std::string backup_filename = get_autosave_from_levelname(m_levelfile);
-    std::string directory = get_level_directory();
+      explicit StateGuard(bool& leveltested_) :
+        leveltested(leveltested_),
+        old_leveltested(leveltested_)
+      {}
 
-    // This is jank to get an owned World pointer, GameManager/World
-    // could probably need a refactor to handle this better.
-    if (!current_world) {
-      owned_world = World::from_directory(directory);
-      current_world = owned_world.get();
-    }
+      ~StateGuard()
+      {
+        if (!active)
+          return;
+        Tile::draw_editor_images = draw_editor_images;
+        Compositor::s_render_lighting = render_lighting;
+        leveltested = old_leveltested;
+      }
+    } guard(m_leveltested);
 
-    m_autosave_levelfile = FileSystem::join(directory, backup_filename);
-    m_level->save(m_autosave_levelfile);
-    m_time_since_last_save = 0.f;
-
-    if (!m_level->is_worldmap())
+    try
     {
-      // TODO: After LevelSetScreen is removed, this should return a boolean indicating whether load was successful.
-      //       If not, call reactivate().
-      GameManager::current()->start_level(*current_world, backup_filename, test_pos, true);
+      Tile::draw_editor_images = false;
+      Compositor::s_render_lighting = true;
+
+      std::unique_ptr<World> owned_world;
+      World* current_world = m_world.get();
+
+      if (!g_config->max_viewport && g_config->editor_max_viewport)
+        VideoSystem::current()->get_viewport().force_full_viewport(false);
+
+      m_leveltested = true;
+      if ((m_level && !current_world) || m_levelfile == "")
+      {
+        guard.active = false;
+        GameManager::current()->start_level(m_level.get(), test_pos, true);
+        return;
+      }
+
+      std::string backup_filename = get_autosave_from_levelname(m_levelfile);
+      std::string directory = get_level_directory();
+
+      // This is jank to get an owned World pointer, GameManager/World
+      // could probably need a refactor to handle this better.
+      if (!current_world) {
+        owned_world = World::from_directory(directory);
+        current_world = owned_world.get();
+      }
+
+      m_autosave_levelfile = FileSystem::join(directory, backup_filename);
+      m_level->save(m_autosave_levelfile);
+      m_time_since_last_save = 0.f;
+
+      // The autosave was written, so the test can start.
+      guard.active = false;
+
+      if (!m_level->is_worldmap())
+      {
+        // TODO: After LevelSetScreen is removed, this should return a boolean indicating whether load was successful.
+        //       If not, call reactivate().
+        GameManager::current()->start_level(*current_world, backup_filename, test_pos, true);
+      }
+      else if (!GameManager::current()->start_worldmap(*current_world, m_autosave_levelfile, test_pos))
+      {
+        reactivate();
+      }
     }
-    else if (!GameManager::current()->start_worldmap(*current_world, m_autosave_levelfile, test_pos))
+    catch (const std::exception& err)
     {
-      reactivate();
+      // `guard` restores the editor state; the test play is not started.
+      log_warning << "Failed to start level test: " << err.what() << std::endl;
+      Dialog::show_message(fmt::format(fmt::runtime(_("Failed to save the level for testing:\n\n{}")), err.what()));
     }
   });
 }

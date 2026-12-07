@@ -40,11 +40,11 @@ body:
       label: Guidelines For Reporting Issues
       description: "Before submitting this issue, make sure you have done the following:"
       options:
-        - label: I have read <https://github.com/SuperTux/supertux/blob/master/CONTRIBUTING.md#bug-reports>.
+        - label: I have read <https://github.com/Peter5235252/supertux-remastered/blob/main/CONTRIBUTING.md#bug-reports>.
           required: true
         - label: I have verified this isn't a request that's already been submitted as an issue.
           required: true
-        - label: I have verified this isn't a [discussion](https://github.com/SuperTux/supertux/discussions), or an issue with the game, but rather an actual feature request - a currently non-existent, but desired feature.
+        - label: I have verified this isn't a question or support request, or an issue with the game, but rather an actual feature request - a currently non-existent, but desired feature.
           required: true
         - label: In this request, I have only included details about **one** (1) desired feature.
           required: true

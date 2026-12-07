@@ -5,7 +5,8 @@ Built from a four-part code audit (fork/infra, engine, gameplay/content, UI/edit
 ## Status (2026-12-07)
 
 - Phase 0 done: `tools/local-build.sh` builds native and WASM, runs ctest and both smoke tests. See `docs/building-locally.md`.
-- Phase 1 in progress, one subagent at a time: tracks A, B, C, D+E, F+G, each compiled, reviewed and committed before the next.
+- Phase 1 done (tracks A to G). Overtime coin drain changed from 5 to 1 coin per second per the FIXME; revert if the fast drain is preferred.
+- Phase 2 in progress, one subagent at a time.
 
 Phases run in order. Within a phase, work is split into tracks that touch disjoint files so they can run in parallel.
 
