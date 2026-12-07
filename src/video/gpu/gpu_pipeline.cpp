@@ -182,7 +182,7 @@ GPUPipeline::build(Blend blend, bool lines)
   info.fragment_shader = m_frag.get();
   info.vertex_input_state = vertex_input_state();
   info.primitive_type = lines ?
-    SDL_GPU_PRIMITIVETYPE_LINESTRIP : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    SDL_GPU_PRIMITIVETYPE_LINELIST : SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
   info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
   info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
 #if defined(__ANDROID__)

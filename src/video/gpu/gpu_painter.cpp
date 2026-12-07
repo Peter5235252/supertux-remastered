@@ -28,26 +28,6 @@
 #include "video/gpu/gpu_video_system.hpp"
 #include "video/gradient.hpp"
 
-namespace {
-
-// std140 fragment block: mat3 (48B) + backbuffer/game_time/animate(16B)
-// + displacement_animate/is_displacement/blur (16B) = 80 bytes.
-struct FragUniforms
-{
-  float f2uv[12];
-  float backbuffer;
-  float game_time;
-  float animate_x;
-  float animate_y;
-  float disp_x;
-  float disp_y;
-  int32_t is_displacement;
-  int32_t blur;
-};
-static_assert(sizeof(FragUniforms) == 80, "FragUniforms must be 80 bytes");
-
-} // namespace
-
 GPUPainter::GPUPainter(GPUVideoSystem& video_system, bool is_screen) :
   m_video_system(video_system),
   m_is_screen(is_screen),
@@ -72,7 +52,8 @@ GPUPainter::clear(const Color& color)
   // ambient color over the whole target. Blend::NONE replaces the pixels.
   const Size size = m_video_system.get_viewport().get_screen_size();
   clear_clip_rect();
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve(6 * 8);
   push_quad(verts, 0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height),
             0.0f, 0.0f, 1.0f, 1.0f, color, 1.0f);
@@ -87,8 +68,8 @@ GPUPainter::set_clip_rect(const Rect& rect)
   m_clip_enabled = true;
 }
 
-void
-GPUPainter::apply_scissor(SDL_GPURenderPass* pass) const
+SDL_Rect
+GPUPainter::compute_scissor() const
 {
   // Mirror GLPainter: clip rects arrive in logical pixels; map through
   // the viewport rect. Vulkan origin is top (GL flips it explicitly).
@@ -111,13 +92,9 @@ GPUPainter::apply_scissor(SDL_GPURenderPass* pass) const
                      clamp(y, 0, static_cast<int>(sh)),
                      clamp(w, 0, static_cast<int>(sw)),
                      clamp(h, 0, static_cast<int>(sh))};
-    SDL_SetGPUScissor(pass, &r);
+    return r;
   }
-  else
-  {
-    SDL_Rect full{0, 0, static_cast<int>(sw), static_cast<int>(sh)};
-    SDL_SetGPUScissor(pass, &full);
-  }
+  return SDL_Rect{0, 0, static_cast<int>(sw), static_cast<int>(sh)};
 }
 
 void
@@ -144,9 +121,7 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
                           const Vector& animate, int blur,
                           const float* data, size_t float_count)
 {
-  SDL_GPURenderPass* pass = m_video_system.get_pass();
-  SDL_GPUCommandBuffer* cmd = m_video_system.get_cmd();
-  if (!pass || !cmd)
+  if (!m_video_system.is_recording())
   {
     m_video_system.report_dropped_draw();
     return;
@@ -171,85 +146,42 @@ GPUPainter::draw_vertices(Blend blend, bool lines,
   const float sy = static_cast<float>(vprect.get_height()) / static_cast<float>(vpsize.height);
   const float fw = static_cast<float>(w);
   const float fh = static_cast<float>(h);
-  std::vector<float> ndc(data, data + float_count);
+
+  // Transform straight into the frame vertex arena (no temporary copy).
+  const Uint32 vertex_count = static_cast<Uint32>(float_count / 8);
+  GPUVideoSystem::DrawCmd cmd;
+  float* out = m_video_system.alloc_vertices(vertex_count, cmd.first_vertex);
   for (size_t i = 0; i < float_count; i += 8)
   {
-    const float phys_x = static_cast<float>(vprect.left) + ndc[i] * sx;
-    const float phys_y = static_cast<float>(vprect.top) + ndc[i + 1] * sy;
-    ndc[i] = 2.0f * phys_x / fw - 1.0f;
-    ndc[i + 1] = 1.0f - 2.0f * phys_y / fh;
+    const float phys_x = static_cast<float>(vprect.left) + data[i] * sx;
+    const float phys_y = static_cast<float>(vprect.top) + data[i + 1] * sy;
+    out[i] = 2.0f * phys_x / fw - 1.0f;
+    out[i + 1] = 1.0f - 2.0f * phys_y / fh;
+    for (size_t k = 2; k < 8; ++k)
+      out[i + k] = data[i + k];
   }
+  cmd.vertex_count = vertex_count;
 
-  // Blurred fills sample a copy of what the scene pass drew so far.
-  // Taken before the upload, since both close and reopen the pass.
-  SDL_GPUTexture* backdrop = nullptr;
-  if (blur != 0)
+  cmd.pipeline = m_video_system.pipelines().for_blend(blend, lines);
+  GPUTexture* diff = const_cast<GPUTexture*>(diffuse);
+  cmd.diffuse = diff->get_handle();
+  cmd.diffuse_sampler = diff->get_sampler_handle();
+  if (displacement && displacement->get_handle())
   {
-    backdrop = m_video_system.ensure_backbuffer_copy();
-    if (!backdrop)
-      blur = 0;
+    GPUTexture* disp = const_cast<GPUTexture*>(displacement);
+    cmd.displacement = disp->get_handle();
+    cmd.displacement_sampler = disp->get_sampler_handle();
+    cmd.is_displacement = true;
   }
+  cmd.animate_x = animate.x;
+  cmd.animate_y = animate.y;
+  // Blurred fills sample a copy of what the scene pass drew so far; the
+  // copy is made at replay time, right before the first such draw.
+  cmd.backdrop = (blur != 0) && m_video_system.can_use_backdrop();
+  cmd.blur = cmd.backdrop ? blur : 0;
+  cmd.scissor = compute_scissor();
 
-  // Uploading closes and reopens the pass; fetch it afterwards.
-  const Uint32 offset = m_video_system.upload_vertices(ndc.data(), float_count);
-  pass = m_video_system.get_pass();
-  if (!pass)
-    return;
-
-  SDL_BindGPUGraphicsPipeline(pass, m_video_system.pipelines().for_blend(blend, lines));
-
-  SDL_GPUBufferBinding vb{};
-  vb.buffer = m_video_system.vertex_buffer();
-  vb.offset = offset;
-  SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
-
-  const GPUTexture* disp_tex = displacement && displacement->get_handle() ?
-    displacement : m_video_system.clear_texture();
-  const GPUTexture* fb_tex = m_video_system.clear_texture();
-  SDL_GPUTextureSamplerBinding samplers[3] = {
-    {const_cast<GPUTexture*>(diffuse)->get_handle(), const_cast<GPUTexture*>(diffuse)->get_sampler_handle()},
-    {const_cast<GPUTexture*>(disp_tex)->get_handle(), const_cast<GPUTexture*>(disp_tex)->get_sampler_handle()},
-    {const_cast<GPUTexture*>(fb_tex)->get_handle(), const_cast<GPUTexture*>(fb_tex)->get_sampler_handle()},
-  };
-  if (backdrop)
-  {
-    samplers[2].texture = backdrop;
-    samplers[2].sampler = m_video_system.get_shared_sampler(true, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
-  }
-  SDL_BindGPUFragmentSamplers(pass, 0, samplers, 3);
-
-  FragUniforms frag{};
-  const float inv_w = 1.0f / static_cast<float>(w);
-  const float inv_h = 1.0f / static_cast<float>(h);
-  const float f2uv[12] = {
-    inv_w, 0.0f, 0.0f, 0.0f,
-    0.0f, inv_h, 0.0f, 0.0f,
-    0.0f, 0.0f, 1.0f, 0.0f,
-  };
-  memcpy(frag.f2uv, f2uv, sizeof(f2uv));
-  frag.backbuffer = 0.0f;
-  frag.game_time = g_game_time;
-  frag.animate_x = animate.x;
-  frag.animate_y = animate.y;
-  frag.disp_x = 0.0f;
-  frag.disp_y = 0.0f;
-  frag.is_displacement = (displacement && displacement->get_handle()) ? 1 : 0;
-  frag.blur = backdrop ? blur : 0;
-  SDL_PushGPUFragmentUniformData(cmd, 0, &frag, sizeof(frag));
-
-  apply_scissor(pass);
-
-  SDL_GPUViewport viewport{};
-  viewport.x = 0.0f;
-  viewport.y = 0.0f;
-  viewport.w = static_cast<float>(w);
-  viewport.h = static_cast<float>(h);
-  viewport.min_depth = 0.0f;
-  viewport.max_depth = 1.0f;
-  SDL_SetGPUViewport(pass, &viewport);
-
-  const Uint32 vertex_count = static_cast<Uint32>(float_count / 8);
-  SDL_DrawGPUPrimitives(pass, vertex_count, 1, 0, 0);
+  m_video_system.record_draw(cmd);
 }
 
 void
@@ -266,7 +198,8 @@ GPUPainter::draw_texture(const DrawingRequest& draw_req)
   if (!texture || !texture->get_handle())
     return;
 
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve(request.srcrects.size() * 6 * 8);
 
   for (size_t i = 0; i < request.srcrects.size(); ++i)
@@ -352,7 +285,8 @@ GPUPainter::draw_gradient(const DrawingRequest& draw_req)
   const float uv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
   const float pos[4][2] = {{l, t}, {r, t}, {r, b}, {l, b}};
 
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve(6 * 8);
   const int idx[6] = {0, 1, 2, 0, 2, 3};
   for (int k = 0; k < 6; ++k)
@@ -377,7 +311,8 @@ GPUPainter::draw_filled_rect(const DrawingRequest& draw_req)
 
   if (request.radius == 0.0f)
   {
-    std::vector<float> verts;
+    std::vector<float>& verts = m_scratch;
+    verts.clear();
     verts.reserve(6 * 8);
     push_quad(verts, rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom(),
               0.0f, 0.0f, 1.0f, 1.0f, request.color, 1.0f);
@@ -414,7 +349,8 @@ GPUPainter::draw_filled_rect(const DrawingRequest& draw_req)
     strip.emplace_back(ir + x, ib + y);
   }
 
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve((strip.size() - 2) * 3 * 8);
   for (size_t i = 0; i + 2 < strip.size(); ++i)
   {
@@ -444,7 +380,8 @@ GPUPainter::push_triangle(std::vector<float>& out, const Vector& a, const Vector
 void
 GPUPainter::push_quad_wrapper(const DrawingRequest& draw_req, const Rectf& rect, const Color& color)
 {
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve(6 * 8);
   push_quad(verts, rect.get_left(), rect.get_top(), rect.get_right(), rect.get_bottom(),
             0.0f, 0.0f, 1.0f, 1.0f, color, draw_req.alpha);
@@ -470,7 +407,8 @@ GPUPainter::draw_inverse_ellipse(const DrawingRequest& draw_req)
   const float sh = static_cast<float>(screen.height);
 
   constexpr int slices = 16;
-  std::vector<float> verts;
+  std::vector<float>& verts = m_scratch;
+  verts.clear();
   verts.reserve((4 + 4 * slices) * 3 * 8);
   auto tri = [&](Vector a, Vector b, Vector c) {
     push_triangle(verts, a, b, c, request.color, 1.0f);

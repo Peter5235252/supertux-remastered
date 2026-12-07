@@ -38,7 +38,11 @@ class TextureManager;
     on Windows).
 
     Owns the SDL_GPUDevice, the per-frame command buffer, the scene/post
-    targets and presents the swapchain. Per frame: optional lightmap pass,
+    targets and presents the swapchain. Painters do not draw directly:
+    they record GPUDrawCmds and append vertices to a per-frame arena. When
+    a pass ends (end_screen_pass()) the new arena range is uploaded in one
+    copy pass, then the render pass opens once and replays the draws,
+    merging neighbours with identical state. Per frame: optional lightmap pass,
     screen pass (lightmap composited with Blend::MOD), FSR/HDR post passes,
     blit to the swapchain. There is no separate backbuffer renderer: the
     backdrop for blurred fills is a copy of the scene target taken on
@@ -77,9 +81,33 @@ public:
   /** Shared sampler cache (Vulkan caps sampler allocations). */
   SDL_GPUSampler* get_shared_sampler(bool linear, unsigned int wrap_s, unsigned int wrap_t);
 
+  /** One recorded draw: everything needed to replay it inside a pass.
+      Vertices live in the frame arena (8 floats each: x y u v r g b a,
+      already in NDC). */
+  struct DrawCmd
+  {
+    SDL_GPUGraphicsPipeline* pipeline = nullptr;
+    SDL_GPUTexture* diffuse = nullptr;
+    SDL_GPUSampler* diffuse_sampler = nullptr;
+    SDL_GPUTexture* displacement = nullptr;
+    SDL_GPUSampler* displacement_sampler = nullptr;
+    bool is_displacement = false;
+    bool backdrop = false;  // sample the backbuffer copy (blurred fill)
+    int blur = 0;
+    float animate_x = 0.0f;
+    float animate_y = 0.0f;
+    SDL_Rect scissor{0, 0, 0, 0};
+    Uint32 first_vertex = 0;
+    Uint32 vertex_count = 0;
+
+    bool same_state(const DrawCmd& o) const;
+  };
+
   // Frame state. One command buffer per frame: begin_frame() acquires it
   // and the swapchain; the lightmap pass (optional) runs first, then the
   // screen pass (scene target), then the post chain and blit in flip().
+  // begin_*_pass() only start recording; the SDL render pass is opened by
+  // end_screen_pass().
   /** Acquire the command buffer and swapchain once per frame and make
       sure the scene/present targets exist. False when there is nothing
       to draw into (minimized window, acquire failure). */
@@ -88,7 +116,8 @@ public:
   /** Begin a pass that renders into the lightmap texture (cleared to
       opaque black). Must run before the screen pass of the same frame. */
   bool begin_lightmap_pass(GPUTexture& target);
-  /** Ends whichever pass is open (screen or lightmap). */
+  /** Uploads the recorded vertices, runs the render pass (replaying the
+      recorded draws) and ends it. Handles the screen and lightmap pass. */
   void end_screen_pass();
   /** Report a draw that could not be recorded because no pass is open.
       Logs once; silent while the window is minimized. */
@@ -100,10 +129,21 @@ public:
                      SDL_GPUTexture* src, Uint32 src_w, Uint32 src_h,
                      SDL_GPUTexture* dst, Uint32 dst_w, Uint32 dst_h,
                      float stops = 0.0f);
-  SDL_GPURenderPass* get_pass() const { return m_pass; }
-  SDL_GPUCommandBuffer* get_cmd() const { return m_cmd; }
+  /** True between begin_screen_pass()/begin_lightmap_pass() and
+      end_screen_pass(): draws can be recorded. */
+  bool is_recording() const { return m_recording; }
   GPUPipeline& pipelines();
-  SDL_GPUBuffer* vertex_buffer() const { return m_vertex_buf; }
+
+  /** Reserve room for vertex_count vertices in the frame arena; the
+      caller fills 8 floats per vertex. The pointer is valid until the
+      next alloc_vertices(). first_vertex receives the arena index. */
+  float* alloc_vertices(Uint32 vertex_count, Uint32& first_vertex);
+  /** Append a draw (merged into the previous one when state and vertex
+      range allow it). */
+  void record_draw(const DrawCmd& cmd);
+  /** True when a blurred fill can sample a backbuffer copy (screen pass
+      only). */
+  bool can_use_backdrop() const;
 
   /** FSR 1.0: render scale from config (1.0 when off/sharpen-only). */
   float fsr_render_scale() const;
@@ -135,28 +175,36 @@ public:
   Uint32 swapchain_width() const { return m_swap_w; }
   Uint32 swapchain_height() const { return m_swap_h; }
 
-  /** Copy what the screen pass has drawn so far into a sampleable
-      texture (once per frame) and return it, for blurred fills. Ends and
-      re-begins the render pass. Null outside the screen pass. */
-  SDL_GPUTexture* ensure_backbuffer_copy();
 
   /** Queue a read of one lightmap texel (physical pixel x, y in the
       lightmap texture, origin top-left). Only valid while the lightmap
       pass is open. The color is written one or two frames later, once
       the GPU has finished the frame (no stall). */
   void request_lightmap_pixel(int x, int y, const std::shared_ptr<Color>& out);
-  bool lightmap_pass_open() const { return m_lightmap_pass && m_pass; }
+  bool lightmap_pass_open() const { return m_lightmap_pass && m_recording; }
   Uint32 active_target_width() const { return m_active_w; }
   Uint32 active_target_height() const { return m_active_h; }
 
-  /** Upload CPU vertex data to the shared vertex buffer; returns offset.
-      Ends/re-begins the render pass around a copy pass as needed. */
-  Uint32 upload_vertices(const float* data, size_t float_count);
+  /** Debug counters, logged every N frames when SUPERTUX_GPU_STATS=N. */
+  struct Stats
+  {
+    unsigned render_passes = 0;
+    unsigned copy_passes = 0;
+    unsigned draw_calls = 0;
+    unsigned draws_recorded = 0;
+    size_t vertex_bytes = 0;
+    Uint64 cpu_ns = 0;     // begin_frame() to submit: recording + replay
+    Uint64 submit_ns = 0;  // submit call (driver executes the work on lavapipe)
+    Uint64 wait_ns = 0;  // blocked on the previous frame's fence (GPU time)
+  };
+  Stats& stats() { return m_stats; }
 
 private:
   struct DeviceDeleter { void operator()(SDL_GPUDevice* d) const; };
 
-  static constexpr size_t STAGING_SIZE = 4 * 1024 * 1024;
+  // Initial vertex arena capacity; the GPU buffer and the transfer buffer
+  // grow (power of two) when a frame needs more.
+  static constexpr size_t INITIAL_VERTEX_BYTES = 1024 * 1024;
 
   std::unique_ptr<SDL_GPUDevice, DeviceDeleter> m_device;
   Viewport m_viewport;
@@ -167,7 +215,7 @@ private:
   int m_vsync_mode;
 
   SDL_GPUCommandBuffer* m_cmd;
-  SDL_GPURenderPass* m_pass;
+  bool m_recording;
   SDL_GPUTexture* m_swapchain;
   Uint32 m_swap_w;
   Uint32 m_swap_h;
@@ -178,7 +226,6 @@ private:
   Uint32 m_present_h;
   SDL_GPUTextureFormat m_present_format;
   void ensure_present_target();
-  bool m_pass_cleared;
   bool m_screen_pass_begun;
   bool m_lightmap_pass;
   bool m_dropped_draw_reported;
@@ -187,7 +234,7 @@ private:
   // safe without per-resource tracking.
   SDL_GPUFence* m_inflight;
   // Target the current pass renders into (scene target when FSR upscales,
-  // else the presentation target). Uploads re-begin the pass on this target.
+  // else the presentation target) while recording and replaying.
   SDL_GPUTexture* m_active_target;
   Uint32 m_active_w;
   Uint32 m_active_h;
@@ -217,9 +264,28 @@ private:
   void resolve_readback(LightmapReadback& rb);
   void release_readback(LightmapReadback& rb);
 
+  Stats m_stats;
+  Stats m_stats_sum;
+  int m_stats_interval;
+  int m_stats_frames;
+  Uint64 m_stats_last_ns;
+  Uint64 m_frame_start_ns = 0;
+  // Per-frame vertex arena (CPU), reused across frames, plus the GPU
+  // vertex buffer and transfer buffer it is uploaded through.
+  std::vector<float> m_arena;
+  size_t m_uploaded_bytes;
+  std::vector<DrawCmd> m_draws;
   SDL_GPUTransferBuffer* m_staging;
   SDL_GPUBuffer* m_vertex_buf;
-  size_t m_vertex_cursor;
+  size_t m_vertex_capacity;
+  void ensure_vertex_capacity(size_t bytes);
+  void upload_arena();
+  void flush_pass();
+  /** Copy what the pass has drawn so far into a sampleable texture
+      (once per screen pass). Ends the render pass, copies and re-begins
+      it with LOAD; returns null when the copy is impossible. */
+  SDL_GPUTexture* ensure_backbuffer_copy(SDL_GPURenderPass*& pass);
+  SDL_GPURenderPass* begin_replay_pass(bool clear);
 
   std::unique_ptr<GPUPipeline> m_pipelines;
   TexturePtr m_white_texture;

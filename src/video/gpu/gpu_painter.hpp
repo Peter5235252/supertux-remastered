@@ -30,8 +30,8 @@ class GPUTexture;
 class GPUVideoSystem;
 
 /** Phase 2: real painter. Quad math mirrors GLPainter (dst corners,
-    flip UV swaps, center rotation); vertices stream through the shared
-    upload ring and draw with the cached textured-quad pipeline. */
+    flip UV swaps, center rotation). Draws are recorded into the video
+    system's frame arena and replayed (and batched) when the pass ends. */
 class GPUPainter final : public Painter
 {
 public:
@@ -66,13 +66,14 @@ private:
                      const GPUTexture* diffuse, const GPUTexture* displacement,
                      const Vector& animate, int blur,
                      const float* data, size_t float_count);
-  void apply_scissor(SDL_GPURenderPass* pass) const;
+  SDL_Rect compute_scissor() const;
 
 private:
   GPUVideoSystem& m_video_system;
   const bool m_is_screen;
   SDL_Rect m_clip_rect;
   bool m_clip_enabled;
+  std::vector<float> m_scratch;  // reused vertex staging, no per-draw allocation
 
 private:
   GPUPainter(const GPUPainter&) = delete;

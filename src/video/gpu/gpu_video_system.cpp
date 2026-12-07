@@ -57,7 +57,7 @@ GPUVideoSystem::GPUVideoSystem() :
   m_clear_color(0.1f, 0.2f, 0.4f),
   m_vsync_mode(1),
   m_cmd(nullptr),
-  m_pass(nullptr),
+  m_recording(false),
   m_swapchain(nullptr),
   m_swap_w(0),
   m_swap_h(0),
@@ -65,7 +65,6 @@ GPUVideoSystem::GPUVideoSystem() :
   m_present_w(0),
   m_present_h(0),
   m_present_format(SDL_GPU_TEXTUREFORMAT_INVALID),
-  m_pass_cleared(false),
   m_screen_pass_begun(false),
   m_lightmap_pass(false),
   m_dropped_draw_reported(false),
@@ -81,9 +80,17 @@ GPUVideoSystem::GPUVideoSystem() :
   m_pixel_requests(),
   m_readback_recorded(),
   m_readback_inflight(),
+  m_stats(),
+  m_stats_sum(),
+  m_stats_interval(0),
+  m_stats_frames(0),
+  m_stats_last_ns(0),
+  m_arena(),
+  m_uploaded_bytes(0),
+  m_draws(),
   m_staging(nullptr),
   m_vertex_buf(nullptr),
-  m_vertex_cursor(0),
+  m_vertex_capacity(0),
   m_pipelines(),
   m_white_texture(),
   m_clear_texture(),
@@ -96,6 +103,8 @@ GPUVideoSystem::GPUVideoSystem() :
   m_hdr_active(false)
 {
   create_sdl_window(0);
+  if (const char* s = getenv("SUPERTUX_GPU_STATS"))
+    m_stats_interval = std::max(0, atoi(s));
 
   // Native backend per OS: Metal on macOS, Direct3D 12 on Windows with a
   // Vulkan fallback for machines without D3D12, Vulkan on Linux,
@@ -172,19 +181,8 @@ GPUVideoSystem::GPUVideoSystem() :
   m_renderer.reset(new GPURenderer(*this, true));
   m_lightmap.reset(new GPURenderer(*this, false));
 
-  SDL_GPUBufferCreateInfo vbuf_info{};
-  vbuf_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
-  vbuf_info.size = static_cast<Uint32>(STAGING_SIZE);
-  m_vertex_buf = SDL_CreateGPUBuffer(m_device.get(), &vbuf_info);
-  if (!m_vertex_buf)
-    throw std::runtime_error("Couldn't create GPU vertex buffer");
-
-  SDL_GPUTransferBufferCreateInfo stage_info{};
-  stage_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-  stage_info.size = static_cast<Uint32>(STAGING_SIZE);
-  m_staging = SDL_CreateGPUTransferBuffer(m_device.get(), &stage_info);
-  if (!m_staging)
-    throw std::runtime_error("Couldn't create GPU staging buffer");
+  ensure_vertex_capacity(INITIAL_VERTEX_BYTES);
+  m_arena.reserve(INITIAL_VERTEX_BYTES / sizeof(float));
 
   const SDL_GPUTextureFormat target_format =
     SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get());
@@ -437,6 +435,7 @@ GPUVideoSystem::run_post_pass(bool easu,
   target.texture = dst;
   target.load_op = SDL_GPU_LOADOP_DONT_CARE;
   target.store_op = SDL_GPU_STOREOP_STORE;
+  ++m_stats.render_passes;
   SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
 
   SDL_BindGPUGraphicsPipeline(pass, m_pipelines->for_post(easu));
@@ -504,6 +503,7 @@ GPUVideoSystem::begin_frame()
     return false;
   }
 
+  m_frame_start_ns = SDL_GetTicksNS(); // after the (vsync-blocking) acquire
   if (!m_swapchain)
     return false; // Minimized; flip() submits the empty command buffer.
 
@@ -556,20 +556,16 @@ GPUVideoSystem::begin_lightmap_pass(GPUTexture& target)
     log_warning << "Lightmap pass requested after the screen pass; skipping" << std::endl;
     return false;
   }
-  if (m_pass)
-    SDL_EndGPURenderPass(m_pass);
+  if (m_recording)
+    flush_pass();
 
-  SDL_GPUColorTargetInfo info{};
-  info.texture = target.get_handle();
-  info.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
-  info.load_op = SDL_GPU_LOADOP_CLEAR;
-  info.store_op = SDL_GPU_STOREOP_STORE;
-  m_pass = SDL_BeginGPURenderPass(m_cmd, &info, 1, nullptr);
+  // Recording only: the render pass opens in end_screen_pass().
   m_active_target = target.get_handle();
   m_active_w = static_cast<Uint32>(target.get_texture_width());
   m_active_h = static_cast<Uint32>(target.get_texture_height());
-  m_lightmap_pass = (m_pass != nullptr);
-  return m_lightmap_pass;
+  m_lightmap_pass = true;
+  m_recording = true;
+  return true;
 }
 
 void
@@ -581,23 +577,11 @@ GPUVideoSystem::begin_screen_pass()
     return;
   m_screen_pass_begun = true;
   m_backbuffer_copied = false;
-  if (m_pass)
-  {
-    SDL_EndGPURenderPass(m_pass);
-    m_pass = nullptr;
-  }
+  if (m_recording)
+    flush_pass();
   m_lightmap_pass = false;
 
   SDL_GPUTexture* target_tex = fsr_post_active() ? m_scene_target : m_present_target;
-
-  SDL_GPUColorTargetInfo target{};
-  target.texture = target_tex;
-  target.clear_color = SDL_FColor{
-    m_clear_color.red, m_clear_color.green, m_clear_color.blue, m_clear_color.alpha};
-  target.load_op = SDL_GPU_LOADOP_CLEAR;
-  target.store_op = SDL_GPU_STOREOP_STORE;
-  m_pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
-  m_pass_cleared = true;
   m_active_target = target_tex;
   if (target_tex == m_present_target)
   {
@@ -609,16 +593,316 @@ GPUVideoSystem::begin_screen_pass()
     m_active_w = m_scene_w;
     m_active_h = m_scene_h;
   }
+  m_recording = (target_tex != nullptr);
+}
+
+SDL_GPURenderPass*
+GPUVideoSystem::begin_replay_pass(bool first)
+{
+  SDL_GPUColorTargetInfo target{};
+  target.texture = m_active_target;
+  target.store_op = SDL_GPU_STOREOP_STORE;
+  if (!first)
+  {
+    target.load_op = SDL_GPU_LOADOP_LOAD;
+  }
+  else if (m_lightmap_pass)
+  {
+    target.clear_color = SDL_FColor{0.0f, 0.0f, 0.0f, 1.0f};
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+  }
+  else
+  {
+    target.clear_color = SDL_FColor{
+      m_clear_color.red, m_clear_color.green, m_clear_color.blue, m_clear_color.alpha};
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+  }
+  ++m_stats.render_passes;
+  SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
+  if (pass)
+  {
+    SDL_GPUViewport viewport{};
+    viewport.w = static_cast<float>(m_active_w);
+    viewport.h = static_cast<float>(m_active_h);
+    viewport.min_depth = 0.0f;
+    viewport.max_depth = 1.0f;
+    SDL_SetGPUViewport(pass, &viewport);
+  }
+  return pass;
+}
+
+bool
+GPUVideoSystem::can_use_backdrop() const
+{
+  return m_recording && !m_lightmap_pass && m_active_target && m_active_w != 0 && m_active_h != 0;
+}
+
+float*
+GPUVideoSystem::alloc_vertices(Uint32 vertex_count, Uint32& first_vertex)
+{
+  const size_t old_floats = m_arena.size();
+  first_vertex = static_cast<Uint32>(old_floats / 8);
+  m_arena.resize(old_floats + static_cast<size_t>(vertex_count) * 8);
+  return m_arena.data() + old_floats;
+}
+
+bool
+GPUVideoSystem::DrawCmd::same_state(const DrawCmd& o) const
+{
+  return pipeline == o.pipeline &&
+         diffuse == o.diffuse && diffuse_sampler == o.diffuse_sampler &&
+         displacement == o.displacement && displacement_sampler == o.displacement_sampler &&
+         is_displacement == o.is_displacement && backdrop == o.backdrop && blur == o.blur &&
+         animate_x == o.animate_x && animate_y == o.animate_y &&
+         scissor.x == o.scissor.x && scissor.y == o.scissor.y &&
+         scissor.w == o.scissor.w && scissor.h == o.scissor.h;
+}
+
+void
+GPUVideoSystem::record_draw(const DrawCmd& cmd)
+{
+  ++m_stats.draws_recorded;
+  if (!m_draws.empty())
+  {
+    DrawCmd& last = m_draws.back();
+    if (last.first_vertex + last.vertex_count == cmd.first_vertex && last.same_state(cmd))
+    {
+      last.vertex_count += cmd.vertex_count;
+      return;
+    }
+  }
+  m_draws.push_back(cmd);
+}
+
+void
+GPUVideoSystem::ensure_vertex_capacity(size_t bytes)
+{
+  if (m_vertex_buf && bytes <= m_vertex_capacity)
+    return;
+  size_t cap = std::max<size_t>(m_vertex_capacity * 2, INITIAL_VERTEX_BYTES);
+  while (cap < bytes)
+    cap *= 2;
+  cap = std::min<size_t>(cap, 0xFFFFFFF0u);
+  if (cap < bytes)
+    throw std::runtime_error("Frame vertex data exceeds the maximum buffer size");
+
+  // Draws already recorded into this command buffer keep the old buffers
+  // alive (SDL defers the release until the commands finished). Only the
+  // range not uploaded yet is re-uploaded into the new ones.
+  if (m_vertex_buf)
+    SDL_ReleaseGPUBuffer(m_device.get(), m_vertex_buf);
+  if (m_staging)
+    SDL_ReleaseGPUTransferBuffer(m_device.get(), m_staging);
+
+  SDL_GPUBufferCreateInfo vbuf_info{};
+  vbuf_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
+  vbuf_info.size = static_cast<Uint32>(cap);
+  m_vertex_buf = SDL_CreateGPUBuffer(m_device.get(), &vbuf_info);
+  if (!m_vertex_buf)
+    throw std::runtime_error("Couldn't create GPU vertex buffer");
+
+  SDL_GPUTransferBufferCreateInfo stage_info{};
+  stage_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+  stage_info.size = static_cast<Uint32>(cap);
+  m_staging = SDL_CreateGPUTransferBuffer(m_device.get(), &stage_info);
+  if (!m_staging)
+    throw std::runtime_error("Couldn't create GPU staging buffer");
+  m_vertex_capacity = cap;
+}
+
+void
+GPUVideoSystem::upload_arena()
+{
+  const size_t total = m_arena.size() * sizeof(float);
+  if (total <= m_uploaded_bytes)
+    return;
+  ensure_vertex_capacity(total);
+
+  // Only the range recorded since the last upload: earlier passes of this
+  // frame already consumed theirs (same command buffer, disjoint ranges).
+  const size_t from = m_uploaded_bytes;
+  void* mapped = SDL_MapGPUTransferBuffer(m_device.get(), m_staging, true);
+  if (!mapped)
+    throw std::runtime_error("SDL_MapGPUTransferBuffer failed");
+  memcpy(static_cast<Uint8*>(mapped) + from,
+         reinterpret_cast<const Uint8*>(m_arena.data()) + from, total - from);
+  SDL_UnmapGPUTransferBuffer(m_device.get(), m_staging);
+
+  ++m_stats.copy_passes;
+  SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(m_cmd);
+  SDL_GPUTransferBufferLocation src{};
+  src.transfer_buffer = m_staging;
+  src.offset = static_cast<Uint32>(from);
+  SDL_GPUBufferRegion dst{};
+  dst.buffer = m_vertex_buf;
+  dst.offset = static_cast<Uint32>(from);
+  dst.size = static_cast<Uint32>(total - from);
+  SDL_UploadToGPUBuffer(copy, &src, &dst, from == 0);
+  SDL_EndGPUCopyPass(copy);
+
+  m_stats.vertex_bytes += total - from;
+  m_uploaded_bytes = total;
+}
+
+namespace {
+
+// std140 fragment block: mat3 (48B) + backbuffer/game_time/animate(16B)
+// + displacement_animate/is_displacement/blur (16B) = 80 bytes.
+struct FragUniforms
+{
+  float f2uv[12];
+  float backbuffer;
+  float game_time;
+  float animate_x;
+  float animate_y;
+  float disp_x;
+  float disp_y;
+  int32_t is_displacement;
+  int32_t blur;
+};
+static_assert(sizeof(FragUniforms) == 80, "FragUniforms must be 80 bytes");
+
+} // namespace
+
+void
+GPUVideoSystem::flush_pass()
+{
+  m_recording = false;
+  if (!m_cmd || !m_active_target)
+  {
+    m_draws.clear();
+    return;
+  }
+
+  // One copy pass for everything recorded since the last flush, before
+  // the render pass opens.
+  upload_arena();
+
+  SDL_GPURenderPass* pass = begin_replay_pass(true);
+  if (!pass)
+  {
+    m_draws.clear();
+    return;
+  }
+
+  // Replay state, invalid after every (re)begin of the pass.
+  SDL_GPUGraphicsPipeline* bound_pipeline = nullptr;
+  bool vertex_bound = false;
+  bool samplers_valid = false;
+  SDL_GPUTexture* b_diffuse = nullptr; SDL_GPUSampler* b_diffuse_s = nullptr;
+  SDL_GPUTexture* b_disp = nullptr; SDL_GPUSampler* b_disp_s = nullptr;
+  SDL_GPUTexture* b_third = nullptr;
+  bool uniforms_valid = false;
+  float b_ax = 0.0f, b_ay = 0.0f;
+  int b_isdisp = 0, b_blur = 0;
+  bool scissor_valid = false;
+  SDL_Rect b_scissor{0, 0, 0, 0};
+  auto reset_bound = [&]() {
+    bound_pipeline = nullptr; vertex_bound = false; samplers_valid = false;
+    uniforms_valid = false; scissor_valid = false;
+  };
+
+  const GPUTexture* clear_tex = clear_texture();
+  SDL_GPUSampler* backdrop_sampler = get_shared_sampler(true, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_EDGE);
+  const float inv_w = 1.0f / static_cast<float>(m_active_w);
+  const float inv_h = 1.0f / static_cast<float>(m_active_h);
+
+  for (const DrawCmd& d : m_draws)
+  {
+    SDL_GPUTexture* backdrop = nullptr;
+    int blur = 0;
+    if (d.backdrop)
+    {
+      const bool had_copy = m_backbuffer_copied;
+      backdrop = ensure_backbuffer_copy(pass);
+      if (!pass)
+        break;
+      if (backdrop)
+      {
+        if (!had_copy)
+          reset_bound();  // the pass was re-begun
+        blur = d.blur;
+      }
+    }
+
+    if (bound_pipeline != d.pipeline)
+    {
+      SDL_BindGPUGraphicsPipeline(pass, d.pipeline);
+      bound_pipeline = d.pipeline;
+    }
+    if (!vertex_bound)
+    {
+      SDL_GPUBufferBinding vb{};
+      vb.buffer = m_vertex_buf;
+      vb.offset = 0;
+      SDL_BindGPUVertexBuffers(pass, 0, &vb, 1);
+      vertex_bound = true;
+    }
+
+    SDL_GPUTexture* disp_h = d.displacement ? d.displacement
+                                            : const_cast<GPUTexture*>(clear_tex)->get_handle();
+    SDL_GPUSampler* disp_s = d.displacement ? d.displacement_sampler
+                                            : const_cast<GPUTexture*>(clear_tex)->get_sampler_handle();
+    SDL_GPUTexture* third = backdrop ? backdrop : const_cast<GPUTexture*>(clear_tex)->get_handle();
+    if (!samplers_valid || b_diffuse != d.diffuse || b_diffuse_s != d.diffuse_sampler ||
+        b_disp != disp_h || b_disp_s != disp_s || b_third != third)
+    {
+      SDL_GPUTextureSamplerBinding samplers[3] = {
+        {d.diffuse, d.diffuse_sampler},
+        {disp_h, disp_s},
+        {third, backdrop ? backdrop_sampler
+                         : const_cast<GPUTexture*>(clear_tex)->get_sampler_handle()},
+      };
+      SDL_BindGPUFragmentSamplers(pass, 0, samplers, 3);
+      samplers_valid = true;
+      b_diffuse = d.diffuse; b_diffuse_s = d.diffuse_sampler;
+      b_disp = disp_h; b_disp_s = disp_s; b_third = third;
+    }
+
+    const int isdisp = d.is_displacement ? 1 : 0;
+    if (!uniforms_valid || b_ax != d.animate_x || b_ay != d.animate_y ||
+        b_isdisp != isdisp || b_blur != blur)
+    {
+      FragUniforms frag{};
+      const float f2uv[12] = {
+        inv_w, 0.0f, 0.0f, 0.0f,
+        0.0f, inv_h, 0.0f, 0.0f,
+        0.0f, 0.0f, 1.0f, 0.0f,
+      };
+      memcpy(frag.f2uv, f2uv, sizeof(f2uv));
+      frag.backbuffer = 0.0f;
+      frag.game_time = g_game_time;
+      frag.animate_x = d.animate_x;
+      frag.animate_y = d.animate_y;
+      frag.is_displacement = isdisp;
+      frag.blur = blur;
+      SDL_PushGPUFragmentUniformData(m_cmd, 0, &frag, sizeof(frag));
+      uniforms_valid = true;
+      b_ax = d.animate_x; b_ay = d.animate_y; b_isdisp = isdisp; b_blur = blur;
+    }
+
+    if (!scissor_valid || b_scissor.x != d.scissor.x || b_scissor.y != d.scissor.y ||
+        b_scissor.w != d.scissor.w || b_scissor.h != d.scissor.h)
+    {
+      SDL_SetGPUScissor(pass, &d.scissor);
+      scissor_valid = true;
+      b_scissor = d.scissor;
+    }
+
+    SDL_DrawGPUPrimitives(pass, d.vertex_count, 1, d.first_vertex, 0);
+    ++m_stats.draw_calls;
+  }
+
+  if (pass)
+    SDL_EndGPURenderPass(pass);
+  m_draws.clear();
 }
 
 void
 GPUVideoSystem::end_screen_pass()
 {
-  if (m_pass)
-  {
-    SDL_EndGPURenderPass(m_pass);
-    m_pass = nullptr;
-  }
+  if (m_recording)
+    flush_pass();
   if (m_lightmap_pass)
   {
     if (!m_pixel_requests.empty())
@@ -720,10 +1004,8 @@ GPUVideoSystem::release_readback(LightmapReadback& rb)
 }
 
 SDL_GPUTexture*
-GPUVideoSystem::ensure_backbuffer_copy()
+GPUVideoSystem::ensure_backbuffer_copy(SDL_GPURenderPass*& pass)
 {
-  if (!m_pass || m_lightmap_pass || !m_active_target || m_active_w == 0 || m_active_h == 0)
-    return nullptr;
   if (m_backbuffer_copied && m_backbuffer_copy)
     return m_backbuffer_copy;
 
@@ -755,7 +1037,9 @@ GPUVideoSystem::ensure_backbuffer_copy()
   }
 
   // Copy passes cannot run inside a render pass: close it, copy, reopen.
-  SDL_EndGPURenderPass(m_pass);
+  // This is the one legitimate pass break per frame (editor/menu blur).
+  SDL_EndGPURenderPass(pass);
+  ++m_stats.copy_passes;
   SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(m_cmd);
   SDL_GPUTextureLocation src{};
   src.texture = m_active_target;
@@ -764,11 +1048,7 @@ GPUVideoSystem::ensure_backbuffer_copy()
   SDL_CopyGPUTextureToTexture(copy, &src, &dst, m_active_w, m_active_h, 1, false);
   SDL_EndGPUCopyPass(copy);
 
-  SDL_GPUColorTargetInfo target{};
-  target.texture = m_active_target;
-  target.load_op = SDL_GPU_LOADOP_LOAD;
-  target.store_op = SDL_GPU_STOREOP_STORE;
-  m_pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
+  pass = begin_replay_pass(false);
   m_backbuffer_copied = true;
   return m_backbuffer_copy;
 }
@@ -796,14 +1076,51 @@ GPUVideoSystem::flip()
     blit.filter = SDL_GPU_FILTER_NEAREST;
     SDL_BlitGPUTexture(m_cmd, &blit);
   }
+  const Uint64 presubmit_ns = SDL_GetTicksNS();
   SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(m_cmd);
   m_cmd = nullptr;
+  const Uint64 submitted_ns = SDL_GetTicksNS();
+  m_stats.cpu_ns = presubmit_ns - m_frame_start_ns;
+  m_stats.submit_ns = submitted_ns - presubmit_ns;
+  if (m_stats_interval > 0)
+  {
+    m_stats_sum.render_passes += m_stats.render_passes;
+    m_stats_sum.copy_passes += m_stats.copy_passes;
+    m_stats_sum.draw_calls += m_stats.draw_calls;
+    m_stats_sum.draws_recorded += m_stats.draws_recorded;
+    m_stats_sum.vertex_bytes += m_stats.vertex_bytes;
+    m_stats_sum.cpu_ns += m_stats.cpu_ns;
+    m_stats_sum.submit_ns += m_stats.submit_ns;
+    if (++m_stats_frames >= m_stats_interval)
+    {
+      const double n = m_stats_frames;
+      const Uint64 now = SDL_GetTicksNS();
+      const double ms = m_stats_last_ns ? static_cast<double>(now - m_stats_last_ns) / 1e6 / n : 0.0;
+      m_stats_last_ns = now;
+      log_info << "GPUSTATS frames=" << m_stats_frames
+               << " render_passes=" << m_stats_sum.render_passes / n
+               << " copy_passes=" << m_stats_sum.copy_passes / n
+               << " draw_calls=" << m_stats_sum.draw_calls / n
+               << " draws_recorded=" << m_stats_sum.draws_recorded / n
+               << " vertex_kb=" << m_stats_sum.vertex_bytes / 1024.0 / n
+               << " cpu_ms=" << static_cast<double>(m_stats_sum.cpu_ns) / 1e6 / n
+               << " submit_ms=" << static_cast<double>(m_stats_sum.submit_ns) / 1e6 / n
+               << " wait_ms=" << static_cast<double>(m_stats_sum.wait_ns) / 1e6 / n
+               << " frame_ms=" << ms << " (per-frame averages)" << std::endl;
+      m_stats_sum = Stats();
+      m_stats_frames = 0;
+    }
+  }
+  m_stats = Stats();
+  m_arena.clear();
+  m_uploaded_bytes = 0;
   if (m_inflight)
   {
     SDL_WaitForGPUFences(m_device.get(), true, &m_inflight, 1);
     SDL_ReleaseGPUFence(m_device.get(), m_inflight);
     m_inflight = nullptr;
   }
+  m_stats_sum.wait_ns += SDL_GetTicksNS() - submitted_ns;
   // The previous frame is complete: hand its lightmap texels to the
   // requesters; this frame's readback resolves on the next flip().
   resolve_readback(m_readback_inflight);
@@ -813,73 +1130,6 @@ GPUVideoSystem::flip()
   // Screenshots read m_present_target, which is owned by this video system.
   m_swapchain = nullptr;
   m_inflight = fence;
-}
-
-Uint32
-GPUVideoSystem::upload_vertices(const float* data, size_t float_count)
-{
-  const size_t byte_count = float_count * sizeof(float);
-  if (byte_count > STAGING_SIZE)
-    throw std::runtime_error("Vertex upload exceeds staging buffer");
-
-  if (m_vertex_cursor + byte_count > STAGING_SIZE)
-    m_vertex_cursor = 0;
-
-  void* mapped = SDL_MapGPUTransferBuffer(m_device.get(), m_staging, true);
-  if (!mapped)
-    throw std::runtime_error("SDL_MapGPUTransferBuffer failed");
-  memcpy(static_cast<Uint8*>(mapped) + m_vertex_cursor, data, byte_count);
-  SDL_UnmapGPUTransferBuffer(m_device.get(), m_staging);
-
-  // A copy pass cannot run inside a render pass: close it, copy, reopen.
-  const bool had_pass = (m_pass != nullptr);
-  if (had_pass)
-  {
-    SDL_EndGPURenderPass(m_pass);
-    m_pass = nullptr;
-  }
-
-  SDL_GPUCommandBuffer* cmd = m_cmd;
-  bool own_cmd = false;
-  if (!cmd)
-  {
-    cmd = SDL_AcquireGPUCommandBuffer(m_device.get());
-    own_cmd = true;
-  }
-
-  SDL_GPUCopyPass* pass = SDL_BeginGPUCopyPass(cmd);
-  SDL_GPUTransferBufferLocation src{};
-  src.transfer_buffer = m_staging;
-  src.offset = static_cast<Uint32>(m_vertex_cursor);
-  SDL_GPUBufferRegion dst{};
-  dst.buffer = m_vertex_buf;
-  dst.offset = static_cast<Uint32>(m_vertex_cursor);
-  dst.size = static_cast<Uint32>(byte_count);
-  SDL_UploadToGPUBuffer(pass, &src, &dst, false);
-  SDL_EndGPUCopyPass(pass);
-
-  if (own_cmd)
-  {
-    SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-    if (fence)
-    {
-      SDL_WaitForGPUFences(m_device.get(), true, &fence, 1);
-      SDL_ReleaseGPUFence(m_device.get(), fence);
-    }
-  }
-  else if (had_pass && m_active_target)
-  {
-    SDL_GPUColorTargetInfo target{};
-    target.texture = m_active_target;
-    target.load_op = SDL_GPU_LOADOP_LOAD;
-    target.store_op = SDL_GPU_STOREOP_STORE;
-    m_pass = SDL_BeginGPURenderPass(m_cmd, &target, 1, nullptr);
-    m_pass_cleared = true; // Already cleared this frame; keep pixels.
-  }
-
-  const Uint32 offset = static_cast<Uint32>(m_vertex_cursor);
-  m_vertex_cursor += byte_count;
-  return offset;
 }
 
 GPUPipeline&

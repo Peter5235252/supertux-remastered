@@ -75,7 +75,7 @@ xvfb-run -a -s "-screen 0 1280x800x24" env \
 ```
 
 `SUPERTUX_AUTOTEST_FRAMES=N` draws N frames, writes `<userdir>/screenshots/screenshot000000.png`
-and quits. Mesa lavapipe (`mesa-vulkan-drivers`) is the Vulkan device. The copies in
+and quits. `SUPERTUX_GPU_STATS=N` additionally logs (`GPUSTATS`) per-frame render passes, copy passes, draw calls and CPU/submit time every N frames. Mesa lavapipe (`mesa-vulkan-drivers`) is the Vulkan device. The copies in
 `/opt/lavapipe` and `/opt/swiftshader-llvm-fast` also work as ICDs; point
 `VK_ICD_FILENAMES` at their `*.json` to use them.
 
