@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 3e (frame pacing, gamepad input).
+**Last updated:** 2026-12-07. **Working on now:** Phase 4a (WebGPU renderer foundation).
 
 ## Overview
 
@@ -13,8 +13,8 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
-| 3 | Renderer parity and frame pacing | In progress (3a to 3d done; 3e running) |
-| 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
+| 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
+| 4 | WebGPU renderer for WASM, WebGL2 fallback | In progress (4a) |
 | 5 | UX, editor, accessibility, localization | Not started |
 | 6 | Gameplay polish and content | Not started |
 | 7 | Docs truth pass | Not started |
@@ -75,7 +75,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
   - Lint: new clang-tidy job in `lint.yml` (changed `.cpp` files on push and PR, everything on manual run) with a curated check list in `.clang-tidy`, clean on the current tree. Real bugs found and fixed: `GhostTree` called the one-argument `vector::erase` after `remove_if` (undefined behavior when the will-o-wisp is not in the list) and `ButtonWidget::set_sprite` dereferenced the moved-from argument. The old `.clang-tidy` could not be parsed by current clang-tidy (`AnalyzeTemporaryDtors` was removed).
   - ccache: enabled for the Linux jobs of `ci.yml` and `binaries.yml` via `-DSUPERTUX_CCACHE=ON` and `actions/cache`.
 
-## Phase 3: Renderer parity and frame pacing (In progress)
+## Phase 3: Renderer parity and frame pacing (Done)
 
 Split into passes, run one at a time:
 
@@ -83,9 +83,15 @@ Split into passes, run one at a time:
 - **3b, shrink-fade, readback, rounded corners, blur** (`5e9539d`): Done on Vulkan; Metal and D3D12 untested. Shrink-fade circle draws again; MagicBlock reads the lightmap (about 2 frames of latency, no stall); rounded menus and dialogs; editor toolbar blur. Fixed rects, ellipses, lines and triangles fading twice.
 - **3c, SDL_GPU draw batching** (`d4eb32e`): Done on Vulkan; Metal, D3D12 and Android untested. Render passes per frame went from 23-173 to 2; frame time on lavapipe roughly halved (e.g. `let_us_snow` 16.7 to 7.5 ms, editor 110.9 to 69.9 ms). Screenshots match. `SUPERTUX_GPU_STATS=N` logs counters.
 - **3d, WebGL2 parity, batching and cleanup** (`6768082`): Done in headless Chromium (SwiftShader); real GPUs, Safari and mobile untested. Lighting, shrink-fade, MagicBlock readback, rounded corners, blur and batching (GL calls per frame down 4-9x). Fixed the context leak, null `glGetString`, overwritten HDR/FSR settings, and white F12 screenshots. Not done: displacement textures and WebGL context-loss handling.
-- **3e, frame pacing and gamepad axis ownership**: Done (uncommitted). Idle sleep uses `SDL_DelayPrecise` with a rounded-up duration (loop wake-ups per frame 2.9 to 1.07). Frame prediction turns on automatically when vsync is on and the display refresh is at least 1.4x the 66.7 Hz logic rate (`frame_prediction_auto`, default true); not on Emscripten. `SUPERTUX_FRAME_STATS=N` logs frame-interval stats. Gamepad axis, D-pad and hat no longer release each other (`InputSourceTracker`); controller dead zone now follows the joystick `dead-zone` config value. Real high-refresh displays untested.
+- **3e, frame pacing and gamepad input** (`68865df`): Done. Precise idle sleep (loop wake-ups per frame 2.9 to 1.1); frame prediction auto-enables with vsync on displays of 93 Hz or more; stick and D-pad no longer release each other's held directions (9 new tests, 68 total). Not measurable here: real high-refresh judder, physical controllers.
 
-## Phase 4 to 7
+## Phase 4: WebGPU renderer for WASM (In progress)
+
+- **4a, foundation**: In progress. WebGPU device setup through Emscripten, runtime detection with automatic WebGL2 fallback, textured sprites and basic primitives rendering in headless Chromium.
+- 4b, parity with WebGL2/SDL_GPU (lighting, effects, batching): Not started.
+- 4c, browser tests for both paths, docs: Not started.
+
+## Phase 5 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
 
@@ -110,6 +116,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `5e9539d` | Phase 3b: shrink-fade, MagicBlock readback, rounded corners, blur |
 | `d4eb32e` | Phase 3c: SDL_GPU draw batching, about 2x faster frames on lavapipe |
 | `6768082` | Phase 3d: WebGL2 lighting, effects, batching, screenshot fix |
+| `68865df` | Phase 3e: frame pacing, gamepad/D-pad ownership |
 
 ## Open decisions for the owner
 
