@@ -10,7 +10,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 |---|---|---|
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
-| 2 | CI, tests, release pipeline | Paused (2a partly done, uncommitted) |
+| 2 | CI, tests, release pipeline | In progress (2a) |
 | 3 | Renderer parity and frame pacing | Not started |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
@@ -51,9 +51,9 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
   - Failed editor saves show an error dialog and roll back file-name state; test play restores global state on failure.
   - Deleted `FUNDING.yml`; issue templates point at this repo.
 
-## Phase 2: CI, tests, release pipeline (Paused)
+## Phase 2: CI, tests, release pipeline (In progress)
 
-- **2a, unit tests and ctest**: Paused. The agent was stopped partway. Uncommitted, unverified changes are in the working tree: `CMakeLists.txt`, `tests/unit/CMakeLists.txt`, several test files, a new `tests/unit/audio/`, and `mk/cmake/SuperTux/BuildTests.cmake` deleted. Needs a build and review before committing, or a restart.
+- **2a, unit tests and ctest**: In progress. Resumed from the stopped agent's partial work; the test build currently fails on SDL2-era test code (e.g. `SDL_RectEquals` in `rect_test.cpp`).
 - 2b, workflow triggers, upstream-pushing workflows, smoke `--verbose` fix, release race, masked failures: Not started.
 - 2c, Android persistent signing key and `versionCode`: Not started. Needs the owner to add a signing-key repo secret.
 - 2d, dependencies, cache keys, Flatpak, packaging metadata: Not started.
