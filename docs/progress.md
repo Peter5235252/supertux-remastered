@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 3b (shrink-fade, readback, rounded corners, blur on SDL_GPU).
+**Last updated:** 2026-12-07. **Working on now:** Phase 3c (SDL_GPU draw batching).
 
 ## Overview
 
@@ -13,7 +13,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 0 | Local build and test harness | Done |
 | 1 | Quick wins: bugs, safety, user harm | Done |
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
-| 3 | Renderer parity and frame pacing | In progress (3a done, 3b running) |
+| 3 | Renderer parity and frame pacing | In progress (3a, 3b done; 3c running) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Not started |
 | 5 | UX, editor, accessibility, localization | Not started |
 | 6 | Gameplay polish and content | Not started |
@@ -80,8 +80,8 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 Split into passes, run one at a time:
 
 - **3a, lighting on SDL_GPU** (`2b428f1`): Done on Vulkan; Metal and D3D12 untested. Lightmap renders into a 1/5-scale target and is multiplied into the screen before FSR/HDR. Dark levels (`noloks_party_pit`, `cave_patrol`, `through_dark`) now go dark with light around torches; daylight levels unchanged. Also fixed `clear_clip_rect()`, which never cleared the scissor.
-- **3b, shrink-fade ellipse, `get_pixel` readback (MagicBlock), rounded corners, backbuffer blur on SDL_GPU** (uncommitted): Done on Vulkan (lavapipe); Metal and D3D12 untested. `draw_inverse_ellipse` and rounded rects are tessellated like `GLPainter`. `get_pixel` queues lightmap texels, downloads the small lightmap once per frame and resolves after the frame's fence (about two frames of latency, no stall). Blur (editor panels only, `fancy_gfx`) copies the scene target once per frame at the first blurred fill. `gpu_textured.frag` lost its y flip in the blur path; SPIR-V/MSL/DXIL regenerated. Fill rects/ellipses no longer apply the context alpha twice. WebGL2 is Phase 3d.
-- 3c, SDL_GPU draw batching (no render-pass break per draw): Not started.
+- **3b, shrink-fade, readback, rounded corners, blur** (`5e9539d`): Done on Vulkan; Metal and D3D12 untested. Shrink-fade circle draws again; MagicBlock reads the lightmap (about 2 frames of latency, no stall); rounded menus and dialogs; editor toolbar blur. Fixed rects, ellipses, lines and triangles fading twice.
+- **3c, SDL_GPU draw batching (no render-pass break per draw)**: In progress.
 - 3d, WebGL2 parity, batching and cleanup: Not started.
 - 3e, frame pacing and gamepad axis ownership: Not started.
 
@@ -107,6 +107,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `c778691` | Phase 2d: vcpkg manifest as single dependency source, packaging cleanup |
 | `08edc3d` | Phase 2e: reproducible shaders, fail-closed installer, clang-tidy (2 bugs fixed), ccache |
 | `2b428f1` | Phase 3a: lighting works on SDL_GPU |
+| `5e9539d` | Phase 3b: shrink-fade, MagicBlock readback, rounded corners, blur |
 
 ## Open decisions for the owner
 
