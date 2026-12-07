@@ -380,6 +380,11 @@ if(EMSCRIPTEN)
   # -Wl,-Map: libXDL_wgpu.a(SDL_gpu.c.o) present, libSDL3.a(SDL_gpu.c.o) absent.
   target_link_libraries(supertux2 PUBLIC XDL_wgpu)
   target_link_options(supertux2 PUBLIC -Wl,-Map=${CMAKE_BINARY_DIR}/supertux2.map)
+  # Fail the build if the stock SDL3 GPU code won the link anyway.
+  add_custom_command(TARGET supertux2 POST_BUILD
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tools/check-wasm-link-order.sh ${CMAKE_BINARY_DIR}/supertux2.map
+    COMMENT "Checking that XDL_wgpu provides SDL_GPU"
+    VERBATIM)
 endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "FreeBSD|NetBSD")
