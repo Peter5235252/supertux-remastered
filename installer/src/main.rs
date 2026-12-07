@@ -28,11 +28,13 @@ Advanced / terminal:
   --no-shortcut       Skip the application-menu shortcut
   --uninstall         Remove a previous installation
   --yes               Do not ask for confirmation when uninstalling
+  --allow-unverified  Install even if GitHub publishes no SHA-256 digest for the
+                      download (unsafe; by default setup refuses in that case)
   --help              Show this help
   --version           Print the installer version
 
 The CLI downloads the same rolling test build, verifies its SHA-256 digest and
-installs it in one pass. Save files in ~/.local/share/supertux2 are preserved.
+installs it in one pass. Without a published digest it refuses to install. Save files in ~/.local/share/supertux2 are preserved.
 "
     );
 }
@@ -42,6 +44,7 @@ fn main() -> ExitCode {
     let mut cli = false;
     let mut uninstall = false;
     let mut yes = false;
+    let mut allow_unverified = false;
     let mut create_shortcut = true;
     let mut prefix: Option<String> = None;
     let mut index = 0;
@@ -60,6 +63,7 @@ fn main() -> ExitCode {
             "--uninstall" => uninstall = true,
             "--yes" | "-y" => yes = true,
             "--no-shortcut" => create_shortcut = false,
+            "--allow-unverified" => allow_unverified = true,
             "--prefix" => {
                 index += 1;
                 if index >= args.len() {
@@ -91,6 +95,7 @@ fn main() -> ExitCode {
     let options = InstallOptions {
         prefix,
         create_shortcut,
+        allow_unverified,
     };
 
     if cli {

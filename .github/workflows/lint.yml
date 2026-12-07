@@ -29,11 +29,13 @@ on:
     paths:
       - 'src/**'
       - 'mk/cppcheck/**'
+      - '.clang-tidy'
       - '.github/workflows/lint.yml'
   pull_request:
     paths:
       - 'src/**'
       - 'mk/cppcheck/**'
+      - '.clang-tidy'
       - '.github/workflows/lint.yml'
 
 permissions:
@@ -74,3 +76,59 @@ jobs:
             --quiet --inline-suppr --language=c++ --error-exitcode=10 \
             -j"$(nproc)" --std=c++17 --enable=warning,style \
             --suppress=useStlAlgorithm -U__EMSCRIPTEN__ -UDOXYGEN_SCRIPTING src/
+
+  # clang-tidy with the curated check list in /.clang-tidy. A full run over
+  # src/ takes around 15 minutes on 4 cores, so pushes and pull requests only
+  # analyse the .cpp files they changed; run the workflow manually
+  # (workflow_dispatch) to analyse everything.
+  lint_clang_tidy:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build build-essential clang-tidy \
+            libogg-dev libvorbis-dev libopenal-dev \
+            libsdl3-dev libsdl3-image-dev libsdl3-ttf-dev \
+            libfreetype6-dev libraqm-dev \
+            libcurl4-openssl-dev libglm-dev libfmt-dev libphysfs-dev \
+            zlib1g-dev
+
+      - name: Configure (compile_commands.json)
+        run: cmake -S . -B build -GNinja -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+
+      - name: Select files
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          case "$EVENT" in
+            pull_request) range="$BASE_SHA...HEAD" ;;
+            push)
+              if [ -n "$BEFORE_SHA" ] && ! [ "$BEFORE_SHA" = "0000000000000000000000000000000000000000" ]; then
+                range="$BEFORE_SHA...HEAD"
+              else
+                range="HEAD~1...HEAD"
+              fi ;;
+            *) range="" ;;
+          esac
+          if [ -n "$range" ]; then
+            git diff --name-only --diff-filter=d "$range" -- 'src/*.cpp' > tidy-files.txt
+          else
+            git ls-files 'src/*.cpp' > tidy-files.txt
+          fi
+          echo "clang-tidy will analyse $(wc -l < tidy-files.txt) file(s)"
+
+      - name: Run clang-tidy
+        run: |
+          clang-tidy --version
+          if [ ! -s tidy-files.txt ]; then echo "no C++ files changed"; exit 0; fi
+          xargs -a tidy-files.txt -r -P"$(nproc)" -n1 clang-tidy -p build --quiet

@@ -12,9 +12,10 @@ npm install
 npm run dev
 ```
 
-Vite serves the site at <http://localhost:5173>. The installer download points at
-`public/downloads/supertux-remastered-setup-linux-x86_64`; if you rebuild the
-installer, copy the new binary there and refresh `public/downloads/SHA256SUMS`.
+Vite serves the site at <http://localhost:5173>. The installer download links to the
+`supertux-remastered-setup-linux-x86_64` asset (and its `SHA256SUMS`) on the
+`test-build` GitHub release. `.github/workflows/installer.yml` builds and uploads
+it; nothing is committed under `public/downloads/`.
 
 ## Build
 

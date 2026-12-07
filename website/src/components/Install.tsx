@@ -141,7 +141,7 @@ export function Install() {
                     <>
                       <a
                         className="button button--primary button--wide"
-                        href={asset(DOWNLOADS.linuxInstaller)}
+                        href={RELEASE.linuxInstaller}
                         download={DOWNLOADS.linuxInstallerName}
                       >
                         <Download size={18} />
@@ -191,7 +191,7 @@ export function Install() {
                       <span className="install-alt__icon"><ShieldCheck size={16} /></span>
                       <div>
                         <strong>Checksum published</strong>
-                        <a href={asset('/downloads/SHA256SUMS')} download="SHA256SUMS">
+                        <a href={RELEASE.linuxInstallerSums} target="_blank" rel="noreferrer">
                           Verify the installer <ArrowUpRight size={12} />
                         </a>
                       </div>

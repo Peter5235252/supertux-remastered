@@ -48,11 +48,31 @@ jobs:
             libcurl4-openssl-dev libglm-dev libfmt-dev libphysfs-dev \
             zlib1g-dev libgtest-dev
 
+      - name: Set up ccache
+        run: |
+          sudo apt-get install -y ccache
+          {
+            echo "CCACHE_DIR=$HOME/.ccache"
+            echo "CCACHE_MAXSIZE=400M"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+            echo "CCACHE_COMPILERCHECK=content"
+          } >> "$GITHUB_ENV"
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-ci-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-ci-${{ runner.os }}-
+
       - name: Configure (Release, tests on)
-        run: cmake -S . -B build.test -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+        run: cmake -S . -B build.test -GNinja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DSUPERTUX_CCACHE=ON
 
       - name: Build unit tests
-        run: cmake --build build.test --target supertux2_unit_tests
+        run: |
+          cmake --build build.test --target supertux2_unit_tests
+          ccache --show-stats
 
       - name: Run unit tests
         run: ctest --test-dir build.test --output-on-failure --timeout 60

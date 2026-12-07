@@ -24,6 +24,9 @@ const SDL3_TTF: &[u8] = include_bytes!("../assets/SDL3_ttf.so");
 pub struct InstallOptions {
     pub prefix: PathBuf,
     pub create_shortcut: bool,
+    /// Install even when GitHub publishes no SHA-256 digest for the download
+    /// (`--allow-unverified`). Off by default: no digest means no install.
+    pub allow_unverified: bool,
 }
 
 impl Default for InstallOptions {
@@ -31,7 +34,32 @@ impl Default for InstallOptions {
         Self {
             prefix: default_prefix(),
             create_shortcut: true,
+            allow_unverified: false,
         }
+    }
+}
+
+/// What to do with a finished download, given the digest GitHub published.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verification {
+    /// The digest matched.
+    Verified,
+    /// No digest was available and the user explicitly allowed that.
+    Unverified,
+}
+
+pub const NO_DIGEST_ERROR: &str = "GitHub did not publish a SHA-256 digest for this download, so it cannot be verified (the GitHub API may be rate limited or unreachable). Nothing was installed.\n\nTry again in a few minutes. Advanced users can bypass this check with --allow-unverified.";
+
+/// Fail closed: a missing digest is an error unless `allow_unverified` is set;
+/// a present digest must match.
+pub fn check_digest(expected: Option<&str>, computed: &str, allow_unverified: bool) -> Result<Verification, String> {
+    match expected {
+        Some(expected) if computed.eq_ignore_ascii_case(expected) => Ok(Verification::Verified),
+        Some(expected) => Err(format!(
+            "The download failed its SHA-256 check.\nExpected {expected}\nGot {computed}\n\nThe release may have been updated. Try again in a moment."
+        )),
+        None if allow_unverified => Ok(Verification::Unverified),
+        None => Err(NO_DIGEST_ERROR.to_string()),
     }
 }
 
@@ -222,8 +250,16 @@ pub fn install(options: &InstallOptions, tx: Sender<Event>, cancel: Arc<AtomicBo
             },
             Err(error) => log(
                 &tx,
-                format!("GitHub metadata request failed ({error}); using the direct URL without a published digest."),
+                format!("GitHub metadata request failed ({error}); no published digest is available."),
             ),
+        }
+
+        // Refuse before downloading ~1 GB that could not be verified anyway.
+        if expected_digest.is_none() && !options.allow_unverified {
+            return Err(NO_DIGEST_ERROR.to_string());
+        }
+        if expected_digest.is_none() {
+            log(&tx, "WARNING: no published digest; installing unverified because --allow-unverified was given.");
         }
 
         if cancelled(&cancel) {
@@ -305,16 +341,13 @@ pub fn install(options: &InstallOptions, tx: Sender<Event>, cancel: Arc<AtomicBo
         stage(&tx, "Checking the download…");
         repaint(&ctx);
         let digest = hex::encode(hasher.finalize());
-        if let Some(expected) = &expected_digest {
-            if !digest.eq_ignore_ascii_case(expected) {
+        match check_digest(expected_digest.as_deref(), &digest, options.allow_unverified) {
+            Ok(Verification::Verified) => log(&tx, "SHA-256 digest verified against the GitHub release."),
+            Ok(Verification::Unverified) => log(&tx, format!("UNVERIFIED install; computed SHA-256 {digest}.")),
+            Err(message) => {
                 cleanup(&staging);
-                return Err(format!(
-                    "The download failed its SHA-256 check.\nExpected {expected}\nGot {digest}\n\nThe release may have been updated. Try again in a moment."
-                ));
+                return Err(message);
             }
-            log(&tx, "SHA-256 digest verified against the GitHub release.");
-        } else {
-            log(&tx, format!("No published digest available; computed SHA-256 {digest}."));
         }
         progress(&tx, 68.0);
 
@@ -506,5 +539,33 @@ fn now_iso8601() -> String {
     match output {
         Ok(output) => String::from_utf8_lossy(&output.stdout).trim().to_string(),
         Err(_) => String::new(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const D: &str = "abc123";
+
+    #[test]
+    fn matching_digest_is_verified() {
+        assert_eq!(check_digest(Some("ABC123"), D, false), Ok(Verification::Verified));
+    }
+
+    #[test]
+    fn mismatch_fails_even_when_unverified_is_allowed() {
+        assert!(check_digest(Some("ffffff"), D, true).unwrap_err().contains("failed its SHA-256 check"));
+    }
+
+    #[test]
+    fn missing_digest_fails_closed_by_default() {
+        let error = check_digest(None, D, false).unwrap_err();
+        assert!(error.contains("--allow-unverified"));
+    }
+
+    #[test]
+    fn missing_digest_allowed_with_override() {
+        assert_eq!(check_digest(None, D, true), Ok(Verification::Unverified));
     }
 }

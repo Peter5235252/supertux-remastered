@@ -9,7 +9,8 @@ no terminal, no distro-specific package manager, no sudo by default.
 
 1. Resolves the current `test-build` release through the GitHub API.
 2. Downloads `supertux-remastered-linux-portable.tar.gz` with a progress view.
-3. Verifies the SHA-256 digest published by GitHub for that release asset.
+3. Verifies the SHA-256 digest published by GitHub for that release asset (and
+   refuses to install if none is available, unless `--allow-unverified`).
 4. Unpacks the game into `~/.local/share/SuperTux Remastered` (configurable).
 5. Bundles SDL3_image and SDL3_ttf so the portable build starts on systems that
    only have the base SDL3 package.
@@ -55,17 +56,17 @@ loader. The game ships its own SDL3_image/SDL3_ttf.
 ## Notes
 
 - The release is a rolling test build. The installer is not signed; the binary
-  and its SHA-256 are published next to it on the website.
-- The GitHub API digest is authoritative for the download. If the API is rate
-  limited, the installer falls back to the direct release URL and logs that no
-  published digest was available.
+  and its SHA-256 are published as assets of the `test-build` release.
+- The GitHub API digest is authoritative for the download. If it is unavailable
+  (API rate limited or unreachable, or no digest for the asset), the installer
+  refuses to install in both the GUI and `--cli`. Advanced users can pass
+  `--allow-unverified` to install anyway; the log then says the install was
+  unverified and prints the computed SHA-256.
 - The installer bundles SDL3_image 3.4.8 and SDL3_ttf 3.2.2 builds from Arch
   Linux. Both are zlib-licensed. See `THIRD_PARTY_NOTICES.md`.
 - The game itself is GPL-3.0-or-later; data is CC-BY-SA. See the repository root
   for attribution and the AI disclosure.
 
-To rebuild the website download and checksum after changing the installer:
-
-```sh
-./package.sh
-```
+The release binary and its `SHA256SUMS` are built by `.github/workflows/installer.yml`
+and uploaded to the `test-build` release on every push to `main` that touches
+`installer/`; the website links there. Nothing is committed.

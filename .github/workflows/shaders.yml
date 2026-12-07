@@ -1,0 +1,58 @@
+# Verifies that the committed shader binaries (data/shader/*.spv, *.msl,
+# *.dxil) are exactly what tools/build_shaders.sh generates from the GLSL.
+# The tool versions are pinned (Ubuntu 24.04 packages + a checksummed dxc
+# release) because the output differs between tool versions.
+name: Shaders
+
+concurrency:
+  group: shaders-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'data/shader/**'
+      - 'tools/build_shaders.sh'
+      - '.github/workflows/shaders.yml'
+  pull_request:
+    paths:
+      - 'data/shader/**'
+      - 'tools/build_shaders.sh'
+      - '.github/workflows/shaders.yml'
+
+env:
+  DXC_URL: https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.8.2505.1/linux_dxc_2025_07_14.x86_64.tar.gz
+  DXC_SHA256: f2213da1fc99dc8778c8823078e16ba97c7f80f86a1d4520ab1adf4b462bc48c
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install glslc, spirv-cross and SPIR-V tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y glslc spirv-cross spirv-tools
+
+      - name: Install dxc
+        run: |
+          curl -fsSL -o dxc.tar.gz "$DXC_URL"
+          echo "$DXC_SHA256  dxc.tar.gz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/dxc"
+          tar -xzf dxc.tar.gz -C "$RUNNER_TEMP/dxc"
+          echo "DXC=$RUNNER_TEMP/dxc/bin/dxc" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/dxc/lib" >> "$GITHUB_ENV"
+
+      - name: Validate committed SPIR-V
+        run: for f in data/shader/*.spv; do spirv-val "$f"; done
+
+      - name: Regenerate and compare with the committed files
+        run: bash tools/build_shaders.sh --check

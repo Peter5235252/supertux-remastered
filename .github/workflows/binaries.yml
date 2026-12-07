@@ -71,11 +71,30 @@ jobs:
             libcurl4-openssl-dev libglm-dev libfmt-dev libphysfs-dev \
             zlib1g-dev
 
+      - name: Set up ccache
+        run: |
+          sudo apt-get install -y ccache
+          {
+            echo "CCACHE_DIR=$HOME/.ccache"
+            echo "CCACHE_MAXSIZE=400M"
+            echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+            echo "CCACHE_COMPILERCHECK=content"
+          } >> "$GITHUB_ENV"
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-linux-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            ccache-linux-${{ runner.os }}-
+
       - name: Configure and build (Release)
         run: |
           mkdir -p build && cd build
-          cmake .. -GNinja -DCMAKE_BUILD_TYPE=Release
+          cmake .. -GNinja -DCMAKE_BUILD_TYPE=Release -DSUPERTUX_CCACHE=ON
           ninja supertux2
+          ccache --show-stats
 
       - name: Install portable tree and verify it starts
         run: |

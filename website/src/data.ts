@@ -9,6 +9,10 @@ export const RELEASE = {
   tag: 'test-build',
   label: 'Rolling test build',
   date: 'October 2026',
+  linuxInstaller:
+    'https://github.com/Peter5235252/supertux-remastered/releases/download/test-build/supertux-remastered-setup-linux-x86_64',
+  linuxInstallerSums:
+    'https://github.com/Peter5235252/supertux-remastered/releases/download/test-build/SHA256SUMS',
   linuxPortable:
     'https://github.com/Peter5235252/supertux-remastered/releases/download/test-build/supertux-remastered-linux-portable.tar.gz',
   windowsPortable:
@@ -37,7 +41,6 @@ export const PLATFORM_META: Record<
 }
 
 export const DOWNLOADS = {
-  linuxInstaller: '/downloads/supertux-remastered-setup-linux-x86_64',
   linuxInstallerName: 'supertux-remastered-setup-linux-x86_64',
   linuxInstallerSize: '9 MB',
   linuxPortableSize: '275 MB',

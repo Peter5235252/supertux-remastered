@@ -43,6 +43,7 @@ pub struct SetupApp {
     step: Step,
     install_dir: String,
     create_shortcut: bool,
+    allow_unverified: bool,
     launch_after: bool,
     progress: f32,
     stage: String,
@@ -70,6 +71,7 @@ impl SetupApp {
             step: Step::Welcome,
             install_dir: options.prefix.display().to_string(),
             create_shortcut: options.create_shortcut,
+            allow_unverified: options.allow_unverified,
             launch_after: true,
             progress: 0.0,
             stage: "Ready when you are.".into(),
@@ -110,6 +112,7 @@ impl SetupApp {
         let options = InstallOptions {
             prefix,
             create_shortcut: self.create_shortcut,
+            allow_unverified: self.allow_unverified,
         };
         let (tx, rx) = channel();
         self.receiver = Some(rx);

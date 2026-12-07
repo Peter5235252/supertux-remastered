@@ -80,31 +80,31 @@ void FsrEasuCon(thread uint4& con0, thread uint4& con1, thread uint4& con2, thre
 static inline __attribute__((always_inline))
 float4 FsrEasuRF(thread const float2& p, texture2d<float> srcTex, sampler srcTexSmplr)
 {
-    return srcTex.gather(srcTexSmplr, p, int2(0), component::x);
+    return float4(srcTex.gather(srcTexSmplr, p, int2(0), component::x));
 }
 
 static inline __attribute__((always_inline))
 float4 FsrEasuGF(thread const float2& p, texture2d<float> srcTex, sampler srcTexSmplr)
 {
-    return srcTex.gather(srcTexSmplr, p, int2(0), component::y);
+    return float4(srcTex.gather(srcTexSmplr, p, int2(0), component::y));
 }
 
 static inline __attribute__((always_inline))
 float4 FsrEasuBF(thread const float2& p, texture2d<float> srcTex, sampler srcTexSmplr)
 {
-    return srcTex.gather(srcTexSmplr, p, int2(0), component::z);
+    return float4(srcTex.gather(srcTexSmplr, p, int2(0), component::z));
 }
 
 static inline __attribute__((always_inline))
 float4 AF4_x(thread const float& a)
 {
-    return float4(a);
+    return float4(a, a, a, a);
 }
 
 static inline __attribute__((always_inline))
 float2 AF2_x(thread const float& a)
 {
-    return float2(a);
+    return float2(a, a);
 }
 
 static inline __attribute__((always_inline))
@@ -200,7 +200,7 @@ float3 AMax3F3(thread const float3& x, thread const float3& y, thread const floa
 static inline __attribute__((always_inline))
 float3 AF3_x(thread const float& a)
 {
-    return float3(a);
+    return float3(a, a, a);
 }
 
 static inline __attribute__((always_inline))
@@ -230,13 +230,13 @@ void FsrEasuTapF(thread float3& aC, thread float& aW, thread const float2& off, 
 static inline __attribute__((always_inline))
 void FsrEasuF(thread float3& pix, thread const uint2& ip, thread const uint4& con0, thread const uint4& con1, thread const uint4& con2, thread const uint4& con3, texture2d<float> srcTex, sampler srcTexSmplr)
 {
-    float2 pp = (float2(ip) * as_type<float2>(con0.xy)) + as_type<float2>(con0.zw);
+    float2 pp = (float2(ip) * as_type<float2>(uint2(con0.xy))) + as_type<float2>(uint2(con0.zw));
     float2 fp = floor(pp);
     pp -= fp;
-    float2 p0 = (fp * as_type<float2>(con1.xy)) + as_type<float2>(con1.zw);
-    float2 p1 = p0 + as_type<float2>(con2.xy);
-    float2 p2 = p0 + as_type<float2>(con2.zw);
-    float2 p3 = p0 + as_type<float2>(con3.xy);
+    float2 p0 = (fp * as_type<float2>(uint2(con1.xy))) + as_type<float2>(uint2(con1.zw));
+    float2 p1 = p0 + as_type<float2>(uint2(con2.xy));
+    float2 p2 = p0 + as_type<float2>(uint2(con2.zw));
+    float2 p3 = p0 + as_type<float2>(uint2(con3.xy));
     float2 param = p0;
     float4 bczzR = FsrEasuRF(param, srcTex, srcTexSmplr);
     float2 param_1 = p0;
@@ -355,28 +355,28 @@ void FsrEasuF(thread float3& pix, thread const uint2& ip, thread const uint4& co
     bool zro = dirR < AF1_x(param_70);
     float param_71 = dirR;
     dirR = APrxLoRsqF1(param_71);
-    float _831;
+    float _858;
     if (zro)
     {
         float param_72 = 1.0;
-        _831 = AF1_x(param_72);
+        _858 = AF1_x(param_72);
     }
     else
     {
-        _831 = dirR;
+        _858 = dirR;
     }
-    dirR = _831;
-    float _840;
+    dirR = _858;
+    float _867;
     if (zro)
     {
         float param_73 = 1.0;
-        _840 = AF1_x(param_73);
+        _867 = AF1_x(param_73);
     }
     else
     {
-        _840 = dir.x;
+        _867 = dir.x;
     }
-    dir.x = _840;
+    dir.x = _867;
     float param_74 = dirR;
     dir *= AF2_x(param_74);
     float param_75 = 0.5;
@@ -543,15 +543,15 @@ void FsrEasuF(thread float3& pix, thread const uint2& ip, thread const uint4& co
     pix = fast::min(max4, fast::max(min4, aC * AF3_x(param_189)));
 }
 
-fragment main0_out main0(constant EasuUBO& _1354 [[buffer(0)]], texture2d<float> srcTex [[texture(0)]], sampler srcTexSmplr [[sampler(0)]], float4 gl_FragCoord [[position]])
+fragment main0_out main0(constant EasuUBO& _1396 [[buffer(0)]], texture2d<float> srcTex [[texture(0)]], sampler srcTexSmplr [[sampler(0)]], float4 gl_FragCoord [[position]])
 {
     main0_out out = {};
-    float param_4 = _1354.inputViewport.x;
-    float param_5 = _1354.inputViewport.y;
-    float param_6 = _1354.inputSize.x;
-    float param_7 = _1354.inputSize.y;
-    float param_8 = _1354.outputSize.x;
-    float param_9 = _1354.outputSize.y;
+    float param_4 = _1396.inputViewport.x;
+    float param_5 = _1396.inputViewport.y;
+    float param_6 = _1396.inputSize.x;
+    float param_7 = _1396.inputSize.y;
+    float param_8 = _1396.outputSize.x;
+    float param_9 = _1396.outputSize.y;
     uint4 param;
     uint4 param_1;
     uint4 param_2;

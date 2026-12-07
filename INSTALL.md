@@ -129,6 +129,24 @@ Here are some SuperTux specific CMake options:
   : Treat all warnings as errors. The CI enables this option, so it might be
   useful to enable this option and to recompile before opening a pull request.
 
+### Shaders (only when editing `data/shader/*.vert` / `*.frag`)
+
+The GPU renderer loads precompiled shaders that are committed next to their GLSL
+sources: SPIR-V (`.spv`, Vulkan), MSL (`.msl`, Metal) and DXIL (`.dxil`, Direct3D 12).
+You do not need any shader tools to build or run the game. After changing GLSL, run
+`tools/build_shaders.sh` and commit the regenerated files; `tools/build_shaders.sh --check`
+(also run by the `Shaders` CI workflow) fails if the committed files are stale. Needed:
+
+- `glslc` (shaderc) to compile GLSL to SPIR-V,
+- `spirv-cross` to translate SPIR-V to MSL and HLSL,
+- `dxc` to compile that HLSL to DXIL. Use Microsoft's Linux release tarball from
+  `microsoft/DirectXShaderCompiler` (CI pins v1.8.2505.1); the distro build can crash.
+  Point the script at it with `DXC=/path/to/bin/dxc LD_LIBRARY_PATH=/path/to/lib`.
+
+On Ubuntu 24.04: `sudo apt install glslc spirv-cross spirv-tools`. The output depends
+on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1)
+if you want the check to pass. The `.wgsl` files are separate and not generated here.
+
 ### Windows using CMake and Visual Studio
 
 To build SuperTux on Windows with Visual Studio, you will need:

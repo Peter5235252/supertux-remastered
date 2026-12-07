@@ -1,9 +1,22 @@
 name: Linux installer
 
+# Builds the Rust/egui installer. Every PR touching installer/ gets
+# build + clippy + tests; on main the release binary and its SHA256SUMS are
+# also uploaded to the rolling `test-build` release, which is where the
+# website links to (nothing is committed under website/public/downloads/).
+
+concurrency:
+  group: installer-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'installer/**'
+      - '.github/workflows/installer.yml'
+  pull_request:
     paths:
       - 'installer/**'
       - '.github/workflows/installer.yml'
@@ -20,6 +33,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            installer/target
+          key: cargo-installer-${{ runner.os }}-${{ hashFiles('installer/Cargo.lock') }}
+          restore-keys: |
+            cargo-installer-${{ runner.os }}-
       - name: Native dependencies
         run: |
           sudo apt-get update
@@ -27,17 +53,41 @@ jobs:
             pkg-config libx11-dev libxcb1-dev libxcursor-dev libxrandr-dev libxi-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
             libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev
+      - name: Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --locked
       - name: Build
-        run: cargo build --release
+        run: cargo build --release --locked
       - name: Package
         run: |
           mkdir -p ../out
-          cp target/release/supertux-remastered-setup ../out/
+          cp target/release/supertux-remastered-setup ../out/supertux-remastered-setup-linux-x86_64
           cd ../out
-          sha256sum supertux-remastered-setup > SHA256SUMS
+          sha256sum supertux-remastered-setup-linux-x86_64 > SHA256SUMS
           cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: supertux-remastered-setup-linux-x86_64
           path: out/
           retention-days: 30
+
+  publish:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: test-build-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: supertux-remastered-setup-linux-x86_64
+          path: dist
+      - name: Upload to the test-build release
+        uses: ./.github/actions/upload-test-build-assets
+        with:
+          files: dist/*
