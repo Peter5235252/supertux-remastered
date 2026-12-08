@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** Phase 6a done (gameplay polish); next is 6b (World 3 and World 4).
+**Last updated:** 2026-12-08. **Working on now:** Phase 6 done; next is Phase 7 (docs truth pass).
 
 ## Overview
 
@@ -16,7 +16,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
 | 5 | UX, editor, accessibility, localization | Done (5a to 5d; see deferred items under Phase 5) |
-| 6 | Gameplay polish and content | In progress (6a done) |
+| 6 | Gameplay polish and content | Done (6a, 6b). Deferred: World 4 levels, ice friction retune, `ispy` placement, human playtest of World 3 |
 | 7 | Docs truth pass | Not started |
 
 ## Phase 0: Local build and test harness (Done)
@@ -129,7 +129,7 @@ Session handoff: [session-summary.md](session-summary.md).
   - Known cosmetic issue: in right-to-left rows (Arabic) the percent sign is drawn on the wrong side because the renderer has no bidi support; the number is still correct.
   - Deferred from Phase 5: a rebindable default (SDL gamepad) mode, flashes scripted inside levels, rumble (see 5a/5c); translating the new strings; automatic template regeneration in CI.
 
-## Phase 6: Gameplay polish and content (In progress)
+## Phase 6: Gameplay polish and content (Done)
 
 - **6a, gameplay polish** (ba5cd71)
   - Line-of-sight raycast: `get_first_line_intersection` walked the tiles of the segment's whole bounding rectangle in 16 px steps, so a diagonal sight line was blocked by solid tiles in the rectangle's other corners (and the 16 px step against 32 px tiles was only correct by accident). It now uses a grid DDA (`src/collision/line_traversal.hpp`, honors the tilemap offset, visits exactly the tiles the segment crosses, nearest hit wins across tilemaps). `collision::intersects_line` (segment vs object box) now clips the segment against the box, so a line that starts, ends or lies entirely inside a box counts as a hit (the old edge test missed that). Signature and callers unchanged. Tests: `tests/unit/line_of_sight_test.cpp` (clear, blocked, diagonal past a corner, start/end inside a solid, offset, segment vs rect).
@@ -137,6 +137,22 @@ Session handoff: [session-summary.md](session-summary.md).
   - Movement: no terminal fall speed existed for Tux. Added `MAX_FALL_SPEED = 1100` px/s (`player.cpp`, applied at the end of `handle_vertical_input`, so not while swimming or in stone form). With 1000 px/s^2 gravity that speed is reached only after falling about 605 px (19 tiles), far beyond any jump arc, so existing levels do not change; it only caps very long drops (line-of-sight and collision safety at low frame rates). It sits above buttjump (800) and slide (700) speeds. Walking start: the instant 100 px/s (`WALK_SPEED`) is applied in the air as well as on the ground, so a ramp would shorten standing jumps with a direction press and shift jump distances that levels depend on. Left as is. Ice friction not retuned; the factors are now named constants (`ICE_FRICTION_MULTIPLIER`, `ICE_SLIDE_FRICTION_FACTOR`, `ICE_STONE_FRICTION_FACTOR`, `ICE_ACCELERATION_MULTIPLIER`) with identical values.
   - Sounds (existing files only, all preloaded): jumpy bounce `hop.ogg`; igel roll wind-up `skid.wav`; rock landing `thud.ogg` (was `brick.wav`); snail guard `metal_hit.ogg`, retract `pop.ogg` (was `dartfire.wav`); weak block hay burning `flame.wav` (was `fire.ogg`). Door (`door.wav`, `locked.ogg`, `turnkey.ogg`) and key (`metal_hit.ogg`) already used dedicated sounds; their stale TODOs were removed.
   - Removed `Tile::GOAL` and its `goal` tileset attribute parsing (no tileset uses it; the 0x0008 bit is left unassigned). Removed 147 deprecated image/sprite files (about 6.9 MB) with zero references by full path or basename anywhere in the repo: 122 `*.deprecated.*` files (old background, decal, key, door, firefly, torch and bell art, tumbleweed, fish) and 25 files in `deprecated/` folders (unused lava bubble tiles, three old forest/halloween worldmap images and sprites, `icecave.png`). Kept: the 45 `*.deprecated.*` backgrounds still named by the fallback map in `src/object/background.cpp`, and the 208 files in `deprecated/` folders that the tilesets (`tiles.strf`, `ice_world.strf`, `worldmap.strf`) still load for old tile ids the editor converter maps.
+
+- **6b, World 3 and World 4** (pending)
+  - Before: `data/levels/world3` and `world4` held only an `info` file and a stub `worldmap.stwm` (a header with a `***TODO***` background, no sector, no levels) plus a `messages.pot`. World 1 had a teleporter to World 2, but World 2 ended in a "To be continued..." message tile, so neither world was reachable. `preload_worldselect.nut` still registered all four worlds, so world select showed "???" icons for both.
+  - World select rule (`src/worldmap/world_content.{hpp,cpp}`, used in `world_select.cpp`): a world is listed only if its worldmap has at least one playable level, i.e. a `level` object whose file exists and that is not an `auto-play` cutscene. Content based, no names. Worlds hidden this way log `Hiding world without playable levels`. Tests: `tests/unit/world_content_test.cpp` (empty map, missing files, cutscene-only map, shipped worlds 1 to 3 playable, world 4 placeholder is not).
+  - Badguys registered in the factory but placed in no shipped level or worldmap (grep of all `data/levels`): `angrystone`, `ghoul`, `ispy`, `kugelblitz`, `plant`, `stumpy`, `toad`, `totem`, `willowisp`, plus `mole_rock` and `root`, which only exist as projectiles of `mole` and the Ghost Tree boss. The names `ghostflame`, `iceflame`, `icecrusher`, `poisonivy`, `skullyhop` and `spidermite` are backward-compatibility aliases of placed types.
+  - World 3 "Tropical Paradise" is built: `worldmap.stwm` (island map, five level dots on a path, teleporter back to World 2), `worldmap.nut` (unlocks the world), five levels. World 2's end tile now teleports into World 3 (it replaces the "To be continued..." message; World 3's last tile shows that message instead). The levels use the existing forest tileset, backgrounds and music only; the geometry was generated by a script (not kept in the repo) that autotiles the ground exactly like the editor.
+    - `jungle_gateway.stl` (Jungle Gateway): `stumpy`, `toad` (easy, three bonus blocks with an earth flower, secret area).
+    - `totem_trail.stl` (Totem Trail): `totem` (pairs walk toward each other and stack), `stumpy`, `toad`.
+    - `thorny_thicket.stl` (Thorny Thicket): `plant` (sleeps until Tux is near), low canopies, `stumpy`, `toad`.
+    - `ruins_of_rage.stl` (Ruins of Rage): `angrystone` in stone halls, `totem`, `toad`; desert-style music.
+    - `wisp_lagoon.stl` (Wisp Lagoon, night): `willowisp` (touch warps Tux back to the start), `ghoul`, `kugelblitz` ambushes dropped from above, a `midpoint` spawnpoint, `toad`, `stumpy`.
+    - Not used: `ispy` (it only runs a script, and a trap for it was out of scope), `mole_rock`, `root`.
+  - Level rules kept: spawnpoint `main`, an `endsequence` trigger with a `stoptux` trigger behind it and the rock house decal (same end as World 2), bonus blocks and coins, translatable titles `(name (_ "..."))`. Jump limits from `player.cpp` (jump -520 px/s, gravity 1000 px/s^2, so about 4 tiles up and 7 tiles across): gaps are at most 3 tiles, steps at most 2 tiles, ledges 3 tiles above the ground.
+  - World 4 "Mountain Peak" was not built (budget). It keeps its placeholder worldmap, so the new rule hides it from world select.
+  - Validation: `tests/unit/level_data_test.cpp` parses every `.stl` and `.stwm` in `data/levels` with the game's reader and checks every sector object against the object factory (this also guards the existing levels), that worldmap level files exist, and that each World 3 level has a spawnpoint `main`, a solid tilemap and an end trigger. The real `LevelParser` needs a video system (it loads sprites), so it cannot run in a unit test; instead each new level and the World 3 worldmap were loaded in the real game headless (`supertux2 <file>` with the smoke harness, no warnings logged) and screenshots taken. A grid reachability check (walk, step up 1, jump up 3 and 3 tiles across, drop) confirmed that the end trigger is reachable from the spawn in all five levels.
+  - **The new levels are machine built and have never been played by a person.** Enemy placement, difficulty, secret areas and the feel of the Willowisp respawn all need human playtesting before release.
 
 ## Phase 7
 
@@ -172,12 +188,13 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | fceb635 | Phase 5c: accessibility (colorblind palettes on all renderers, captions, text scale, high-contrast HUD, assist mode, reduce flashes) |
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
 | ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
+| pending | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
 
 ## Open decisions for the owner
 
 - Android signing key: generate one and add the four repo secrets, following [android-signing.md](android-signing.md) (Phase 2c). Until then, Android builds aren't published.
 - Translations: completion percent is shown and locales under 50% are hidden by default (done in 5d). Still open: machine-translate the low locales and the new 5a to 5d strings, or leave them English until Transifex catches up.
-- World 3 and World 4: AI-built levels will need playtesting (Phase 6).
+- World 3 and World 4 (Phase 6b): the five World 3 levels were built by a script and have never been played by a person; they need playtesting for difficulty, enemy placement and the Willowisp respawn. World 4 is still a placeholder and hidden from world select; decide whether to build it, keep it hidden, or delete the empty directory. World 2 now ends in a teleporter to World 3 (it used to show "To be continued...").
 - Coin drain speed change in Phase 1 Track C.
 - Ice friction (Phase 6a): constants exposed in `player.cpp` but not retuned; Tux still stops/starts oddly on ice per `ICE_FRICTION_MULTIPLIER = 0.1` and needs a playtest before any change. Terminal fall speed of 1100 px/s (6a) and the kept instant 100 px/s walk start are also worth a feel check.
 - Regenerated Metal (MSL) and D3D12 (DXIL) shaders need a test on a Mac and a Windows machine.

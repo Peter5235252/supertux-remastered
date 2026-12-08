@@ -31,6 +31,7 @@
 #include "video/compositor.hpp"
 #include "video/drawing_context.hpp"
 #include "video/surface.hpp"
+#include "worldmap/world_content.hpp"
 #include "worldmap/worldmap.hpp"
 
 namespace worldmap {
@@ -76,6 +77,13 @@ WorldSelect::WorldSelect(const std::string& current_world_filename) :
 
         bool unlocked = false;
         world_table.get("unlocked", unlocked);
+
+        // A world without playable levels (empty or placeholder worldmap) is not offered.
+        if (count_playable_levels(world) == 0)
+        {
+          log_info << "Hiding world without playable levels: " << world << std::endl;
+          continue;
+        }
 
         WMdata wm;
         wm.filename = world;

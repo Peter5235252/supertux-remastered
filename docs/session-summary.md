@@ -19,12 +19,12 @@ Where the improvement work stands, and how to pick it back up. Live per-item sta
 - Phase 4b: WebGPU parity checks, a non-blocking frame loop and the editor blur fix (`04a6958`). All checks were in headless Chromium on a software GPU.
 - Phase 4c: CI smoke runs for auto, forced WebGL 2 and no-`navigator.gpu` fallback, plus the WASM link-order guard (`tools/check-wasm-link-order.sh`, also a CMake post-build step). The workflow itself is unproven until it runs on GitHub (pending commit).
 - Phase 4 is done (4a to 4c).
+- Phase 6: gameplay polish and content (6a line of sight, AngryStone, fall speed, sounds, asset cleanup; 6b world select hides empty worlds, World 3 built with five levels using the never-placed enemies, World 4 left hidden). The World 3 levels are machine built and unplayed.
 - Phase 5: UX, editor, accessibility, localization (5a script errors, key remap, pause menu, debugger; 5b editor copy/paste and shortcuts; 5c accessibility; 5d language picker and regenerated `messages.pot`). Hashes are in [progress.md](progress.md).
 
 ## Next
 
-1. Phase 6: gameplay polish and content.
-2. Phase 7: docs truth pass, last.
+1. Phase 7: docs truth pass, last.
 
 ## Playable preview
 
@@ -41,7 +41,7 @@ These are listed in full in [progress.md](progress.md):
 
 - Android signing secrets.
 - Translation strategy.
-- World 3/4 playtesting.
+- World 3 playtesting, and whether to build World 4.
 - Coin drain speed.
 - Mac/Windows shader tests.
 - GPL-2 header vs. GPL-3 license.
