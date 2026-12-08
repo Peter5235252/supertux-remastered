@@ -103,7 +103,7 @@ Session handoff: [session-summary.md](session-summary.md).
   - Removed the inert script debugger (`--debug-scripts`, `enable_script_debugger`, `ENABLE_SQDBG`; its sources were never in the tree).
   - Not done: the default (SDL gamepad) mode still has fixed, non-rebindable buttons; accessibility and language-picker items of Phase 5 are still open.
 
-- **5b, level editor** (pending): Done, tested headless only (93 unit tests, native and WASM smoke); the editor UI was not driven interactively, so paste placement, the help dialog layout and the settings toggle have not been seen on screen.
+- **5b, level editor** (b030b2c): Done, tested headless only (93 unit tests, native and WASM smoke); the editor UI was not driven interactively, so paste placement, the help dialog layout and the settings toggle have not been seen on screen.
   - Object copy/paste: Ctrl+C copies the object selected in the properties sidebar, else the one under the mouse; Ctrl+V pastes at the mouse (grid-snapped when snapping is on) as a new object, with undo. The object is stored as the same S-expression used in level files (`(supertux-objects (class ...))`, new `editor/object_clipboard.*`), kept in the editor and also put on the system clipboard. Objects with a path paste with their own copy of the path. Only single objects: the editor has no multi-select (the format and paste code already handle several). Tile copy/paste does not exist and is unchanged. No toolbar or menu entry: the toolbar is a fixed icon set and the editor menu is a file menu; the shortcuts are in the help dialog.
   - Shortcut help: "Ctrl+H" was documented as "Hide Triggers" but toggles draggable regions (ambient sound, wind, particle zone, invisible wall, comments), now "Show/Hide Draggable Regions". Ctrl+X (tool toggle) and Ctrl+D (reset zoom) match their code; the repeats in the script section are a different context (script text field, separate menu), so that heading now says "while editing a script line". Real double binding fixed: with a sidebar text box focused, Ctrl+X, Ctrl+D and Ctrl+H also fired the editor action while typing; they are now ignored there. Added Ctrl+C, Ctrl+V and Ctrl+Page Up/Down to the help.
   - Menu entry "Reset level" is now "Close Level" (same action as the existing entry; it closes the level and opens a blank one).
@@ -140,7 +140,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `04a6958` | Phase 4b: WebGPU parity checks, non-blocking frame loop, blur fix |
 | ced9aed | Phase 4c: CI renderer smoke runs, link-order check in CI, docs |
 | c27a581 | Phase 5a: script errors in console, key remap (pause, reset, conflicts, names), hide pause-menu Edit Level, remove script debugger |
-| pending | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
+| b030b2c | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
 
 ## Open decisions for the owner
 
