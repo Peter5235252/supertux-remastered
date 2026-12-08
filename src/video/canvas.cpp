@@ -25,6 +25,7 @@
 #include "util/obstackpp.hpp"
 #include "video/drawing_context.hpp"
 #include "video/drawing_request.hpp"
+#include "video/fsr.hpp"
 #include "video/painter.hpp"
 #include "video/renderer.hpp"
 #include "video/surface.hpp"
@@ -55,7 +56,7 @@ Canvas::clear()
 }
 
 void
-Canvas::render(Renderer& renderer, Filter filter)
+Canvas::render(Renderer& renderer, Filter filter, PhaseFilter phase)
 {
   // On a regular level, each frame has around 50-250 requests (before
   // batching it was 1000-3000), the sort comparator function is
@@ -75,6 +76,16 @@ Canvas::render(Renderer& renderer, Filter filter)
       continue;
     else if (filter == ABOVE_LIGHTMAP && request.layer <= LAYER_LIGHTMAP)
       continue;
+
+    if (phase != ALL_PHASES)
+    {
+      // Like the two lightmap filters, never draw the lightmap layer itself.
+      if (request.layer == LAYER_LIGHTMAP)
+        continue;
+      const bool is_ui = fsr::classify(request.ui, request.layer) == fsr::Phase::UI;
+      if (is_ui != (phase == UI_ONLY))
+        continue;
+    }
 
     painter.set_clip_rect(request.viewport);
 

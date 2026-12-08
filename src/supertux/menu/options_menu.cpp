@@ -602,7 +602,7 @@ OptionsMenu::add_fsr()
   m_fsr_modes.next = std::min(std::max(g_config->fsr_mode, 0), 5);
 
   add_string_select(MNID_FSR_MODE, _("FSR 1.0 Upscaling"), &m_fsr_modes.next, m_fsr_modes.list)
-    .set_help(_("AMD FidelityFX Super Resolution 1.0: render below display resolution and upscale. Sharpen Only keeps full resolution."));
+    .set_help(_("AMD FidelityFX Super Resolution 1.0: renders the game world below display resolution and upscales it. Menus, text and the HUD stay at full resolution. Sharpen Only keeps the world at full resolution."));
 
   m_fsr_sharpness.list.push_back("0%");
   m_fsr_sharpness.list.push_back("25%");

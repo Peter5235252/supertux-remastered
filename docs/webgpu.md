@@ -171,12 +171,14 @@ MagicBlock level, shrink-fade, level editor) match apart from moving objects.
   compiles on WebGPU. Turning it on would be a renderer change for all backends.
 - FSR 1.0 (Quality and Sharpen Only) renders correctly through the WGSL post shaders
   (the 16-bit float intermediate target works on WebGPU). A saved `use_hdr = true` is
-  forced to SDR with a log line.
+  forced to SDR with a log line. Since the world-only change (below) the upscale
+  covers the game world only; the UI is drawn at native resolution on top.
 - Colorblind palettes (Options > Accessibility) run in the same RCAS pass (`gpu_fsr_rcas.frag`, its UBO now
   carries a sharpen-skip flag and three matrix rows), so WebGPU gets them from the regenerated WGSL; with FSR
   off the post chain still runs at full resolution with sharpening skipped. WebGL 2 does the same math in its
   own end-of-frame pass (`WebGLVideoSystem::run_color_transform`). The two browser backends produced identical
-  pixels for deuteranopia on the same scene in headless Chromium.
+  pixels for deuteranopia on the same scene in headless Chromium. Colorblind always runs last, so it covers
+  the UI as well as the world.
 - Device loss: a real GPU process crash (`Browser.crashGpuProcess`) is reported by
   `device.lost`, the page reloads and the game restarts on WebGL 2.
 - Uniform ring: the busiest levels tried (crystal_mine, penguins_cant_fly,
@@ -187,6 +189,52 @@ MagicBlock level, shrink-fade, level editor) match apart from moving objects.
 - Startup texture memory: about 7,400 to 7,900 textures, 90 to 195 MB of texture data
   (with mips) after the title or a level; the WASM heap stays at its 128 MiB initial
   size, so the CPU-side mip chains are not a problem. GPU memory use was not measured.
+
+## FSR 1.0: world-only upscale, all three renderers
+
+FSR upscales the game world only. The HUD, menus, text, console, dialogs, captions and the
+editor UI are drawn at native resolution after the upscale, so they stay sharp. Presets 1 to 4
+render the world at 0.77, 0.67, 0.59 and 0.50 of the window size; Sharpen Only (5) keeps the
+world at full size and only runs RCAS on it. The classification is pure logic in
+`src/video/fsr.hpp` (unit tests in `tests/unit/fsr_test.cpp`).
+
+Each frame is split into two phases by `Compositor`:
+
+- World: requests of non-overlay contexts below `LAYER_HUD`, plus the lightmap.
+- UI: everything at `LAYER_HUD` or above, every overlay request at or above `LAYER_HUD`
+  (menus, console, captions, cursor), and requests explicitly marked with
+  `DrawingContext::set_ui()` / `UIScope` (level intro card, worldmap status bar, editor
+  overlay). A request is UI if it is marked or its layer is `>= LAYER_HUD`. Overlay
+  requests below the HUD (only the shrink fade, layer 449) stay in the world phase, so
+  the HUD still draws over the iris.
+- Fades: `FadeToBlack` (layer `LAYER_GUI + 1`) is UI and covers world and UI. The shrink fade
+  is world. Menu dim and blur is UI and samples the already upscaled full-size image. The
+  editor blur is UI and also samples the full-size image.
+
+`VideoSystem::ui_split_active()` and `begin_ui_phase()` are the seam. With FSR off the
+compositor uses the old single-phase order and never calls `begin_ui_phase()`, so the output
+and the pass count are unchanged.
+
+| Mode | SDL_GPU (native and WebGPU) | WebGL 2 |
+|---|---|---|
+| Off, no colorblind | world (1 pass, to the final target) | world (1 pass) |
+| Off, colorblind | whole frame to a scene target, then RCAS with sharpening off and the palette | whole frame, then `run_color_transform` copy and redraw |
+| 1 to 4 | world at reduced size, EASU to a 16-bit float target, RCAS to the full-size target, UI on top (LOAD) | same, with the UI drawn on the window; EASU target is RGBA16F |
+| 5 | world at full size, RCAS, UI on top | same |
+| 1 to 5 and colorblind (or HDR on native) | as above, but RCAS and UI go to a compose target and one extra pass applies the palette (and HDR encode) to the whole image | as above, then `run_color_transform` |
+
+An empty UI phase costs no pass. Screenshots read the final image, so they include the UI.
+Mouse mapping is unchanged because the world is still drawn in logical coordinates; only the
+render target size and viewport scale. MagicBlock lightmap readback uses its own pass.
+
+WebGL 2 has no `textureGather`, so EASU fetches the twelve taps with `texelFetch` at the gather
+footprints. Its shaders are a GLSL ES 3.00 port of AMD's `ffx_fsr1.h` (MIT notice kept in
+`webgl_video_system.cpp`). The half-float target needs `EXT_color_buffer_float`; without it the
+upscale presets fall back to a normal full-size frame (a warning is logged) and Sharpen Only
+still works. `fsr_mode` and `fsr_sharpness` are honored; HDR is still never offered in the browser.
+
+Extra cost with FSR on (`SUPERTUX_GPU_STATS`, native, 1280x720): world, EASU and RCAS give 3 render
+passes, plus 1 when UI is drawn, plus 1 with colorblind; FSR off is 1 pass.
 
 ## Frame time (SwiftShader, 1280x720, not representative of real GPUs)
 

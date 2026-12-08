@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7 are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7 and the post-Phase 7 FSR world-only upscale are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -18,6 +18,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 5 | UX, editor, accessibility, localization | Done (5a to 5d; see deferred items under Phase 5) |
 | 6 | Gameplay polish and content | Done (6a, 6b). Deferred: World 4 levels, ice friction retune, `ispy` placement, human playtest of World 3 |
 | 7 | Docs truth pass | Done |
+| Post-7 | FSR world-only upscale (UI at native resolution), FSR on WebGL 2 | Done |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -172,6 +173,15 @@ Session handoff: [session-summary.md](session-summary.md).
   - Not verified (no network or hardware): the external links (GitHub URLs, forum, Discord), the Pages URL of the browser build, and any claim that depends on a CI run on GitHub.
   - License: not resolved. Docs now say `LICENSE.txt` is GPL-3.0, that a few files carry GPL-2-or-later headers, and that the choice is open.
 
+## Post-Phase 7: FSR world-only upscale (Done)
+
+- **FSR world-only upscale** (pending): FSR 1.0 now upscales only the game world, rendered at the preset's lower internal resolution. The HUD, menus, text, console, captions, dialogs and editor UI are drawn at native resolution after the upscale. WebGL 2 now has FSR too (it had none), with a GLSL ES 3.00 port of EASU and RCAS from `ffx_fsr1.h` (MIT notice kept); `fsr_mode` and `fsr_sharpness` are honored there.
+  - Design: the compositor splits each frame into a world phase (non-overlay requests below `LAYER_HUD`, plus the lightmap) and a UI phase (layer at or above `LAYER_HUD`, or marked with `DrawingContext::set_ui()` / `UIScope`). New seam: `VideoSystem::ui_split_active()` and `begin_ui_phase()`. With FSR off the old single-phase order runs and no extra pass is added. Colorblind (Phase 5c) still covers the whole final image.
+  - Classification: the shrink fade (layer 449, overlay) stays in the world phase so the HUD draws over the iris; `FadeToBlack`, the menu dim and blur and the editor blur are UI and sample the full-size image.
+  - Details, pass layout per mode and backend: `docs/webgpu.md`, section "FSR 1.0: world-only upscale". Options menu help text says that menus, text and the HUD stay at full resolution.
+  - Tests: 11 new unit tests (`tests/unit/fsr_test.cpp`): scale and rect math, phase classification, compositor order with FSR off (unchanged) and on, each request drawn once. FSR-off output matches HEAD pixel for pixel on native (level and editor scenes).
+  - Not verified: real GPUs, HDR with the split frame (no HDR display here), Safari, Firefox.
+
 ## Commit log
 
 | Commit | What |
@@ -204,6 +214,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
 | 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
 | 5b74a6d | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
+| pending | Post-Phase 7: FSR world-only upscale (UI at native resolution), FSR on WebGL 2 |
 
 ## Open decisions for the owner
 

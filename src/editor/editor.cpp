@@ -328,6 +328,7 @@ Editor::draw(Compositor& compositor)
     {
       if (m_enabled)
         MouseCursor::current()->set_visible(false);
+      DrawingContext::UIScope ui_scope(context);
       context.color().draw_text(
         Resources::normal_font,
         "T",
@@ -342,6 +343,7 @@ Editor::draw(Compositor& compositor)
 
     if (!m_show_draggables && m_show_draggables_hint.get_progress() < 1.0f)
     {
+      DrawingContext::UIScope ui_scope(context);
       context.color().draw_text(
         Resources::normal_font,
         _("Note: Draggables are now hidden. Press Ctrl+H to show again."),

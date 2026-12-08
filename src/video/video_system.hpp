@@ -72,6 +72,19 @@ public:
   virtual const Viewport& get_viewport() const = 0;
   virtual void apply_config() = 0;
   virtual void flip() = 0;
+
+  /** True when this frame is rendered as a world phase (FSR: reduced
+      resolution, upscaled) followed by a UI phase at native resolution.
+      Config-driven: the same answer for the whole frame. Backends without
+      the split (or with FSR off) return false and draw everything in one
+      pass at native resolution. */
+  virtual bool ui_split_active() const { return false; }
+  /** Called by the Compositor between the world and the UI draws of a frame
+      when ui_split_active() is true, inside the screen renderer's
+      start_draw()/end_draw(): finishes the world pass, runs the upscale and
+      sharpen passes, and redirects everything drawn afterwards to the
+      native-resolution target. */
+  virtual void begin_ui_phase() {}
   virtual void on_resize(int w, int h) = 0;
   virtual SDL_Window* get_window() const = 0;
   virtual Size get_window_size() const = 0;

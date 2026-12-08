@@ -91,15 +91,22 @@ Compositor::render()
     back_renderer->end_draw();
   }
 
-  // Compose the screen.
+  // Compose the screen. With the FSR upscale on, the world (everything below
+  // LAYER_HUD that is not marked UI, lighting included) is drawn first at the
+  // reduced resolution; begin_ui_phase() then upscales it and the UI (HUD,
+  // menus, console, dialogs, fades, editor widgets) is drawn at native
+  // resolution on top. Without it there is one phase and the draw order is
+  // exactly what it always was.
   {
     auto& renderer = m_video_system.get_renderer();
+    const bool split = m_video_system.ui_split_active();
+    const Canvas::PhaseFilter world_phase = split ? Canvas::WORLD_ONLY : Canvas::ALL_PHASES;
 
     renderer.start_draw();
 
     for (auto& ctx : m_drawing_contexts)
     {
-      ctx->color().render(renderer, Canvas::BELOW_LIGHTMAP);
+      ctx->color().render(renderer, Canvas::BELOW_LIGHTMAP, world_phase);
     }
 
     if (use_lightmap)
@@ -129,7 +136,16 @@ Compositor::render()
     // Render overlay elements.
     for (auto& ctx : m_drawing_contexts)
     {
-      ctx->color().render(renderer, Canvas::ABOVE_LIGHTMAP);
+      ctx->color().render(renderer, Canvas::ABOVE_LIGHTMAP, world_phase);
+    }
+
+    if (split)
+    {
+      m_video_system.begin_ui_phase();
+      for (auto& ctx : m_drawing_contexts)
+      {
+        ctx->color().render(renderer, Canvas::ALL, Canvas::UI_ONLY);
+      }
     }
 
     renderer.end_draw();

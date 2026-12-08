@@ -130,6 +130,10 @@ LevelIntro::draw(Compositor& compositor)
   context.set_ambient_color(Color(1.0f, 1.0f, 1.0f, 1.0f));
   context.color().draw_filled_rect(context.get_rect(), Color(0.0f, 0.0f, 0.0f, 1.0f), 0);
 
+  // The card's text and sprites are UI (native resolution under FSR) even
+  // though they sit at LAYER_FOREGROUND1; the black backdrop is the world.
+  DrawingContext::UIScope ui_scope(context);
+
   {
     context.color().draw_center_text(Resources::normal_font, m_level.get_name(), Vector(0, static_cast<float>(py)), LAYER_FOREGROUND1, s_header_color);
     py += static_cast<int>(Resources::normal_font->get_height());

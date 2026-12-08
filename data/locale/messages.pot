@@ -5505,8 +5505,9 @@ msgstr ""
 
 #: src/supertux/menu/options_menu.cpp:605
 msgid ""
-"AMD FidelityFX Super Resolution 1.0: render below display resolution and "
-"upscale. Sharpen Only keeps full resolution."
+"AMD FidelityFX Super Resolution 1.0: renders the game world below display "
+"resolution and upscales it. Menus, text and the HUD stay at full resolution. "
+"Sharpen Only keeps the world at full resolution."
 msgstr ""
 
 #: src/supertux/menu/options_menu.cpp:615

@@ -43,6 +43,9 @@ class Canvas final
 {
 public:
   enum Filter { BELOW_LIGHTMAP, ABOVE_LIGHTMAP, ALL };
+  /** Which requests render() draws. ALL_PHASES is the single-phase frame
+      (FSR off); WORLD and UI split it as fsr::classify() says. */
+  enum PhaseFilter { ALL_PHASES, WORLD_ONLY, UI_ONLY };
 
 public:
   Canvas(DrawingContext& context, obstack& obst);
@@ -97,7 +100,7 @@ public:
   void get_pixel(const Vector& position, const std::shared_ptr<Color>& color_out);
 
   void clear();
-  void render(Renderer& renderer, Filter filter);
+  void render(Renderer& renderer, Filter filter, PhaseFilter phase = ALL_PHASES);
   
   void set_blur(int blur) { m_blur = blur; }
 

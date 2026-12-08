@@ -100,6 +100,7 @@ struct DrawingRequest
   float alpha;
   Blend blend;
   const Rect viewport;
+  const bool ui;
   RequestVariant request;
 
   DrawingRequest() = delete;
@@ -109,6 +110,7 @@ struct DrawingRequest
     alpha(transform.alpha),
     blend(),
     viewport(transform.viewport),
+    ui(transform.ui),
     request()
   {}
   ~DrawingRequest() {}

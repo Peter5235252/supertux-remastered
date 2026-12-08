@@ -9,6 +9,8 @@
 #include "video/webgl/webgl_video_system.hpp"
 
 #include <emscripten.h>
+#include <emscripten/html5.h>
+#include <emscripten/html5_webgl.h>
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +26,7 @@
 #include "video/drawing_request.hpp"
 #include "video/color_transform.hpp"
 #include "video/flip.hpp"
+#include "video/fsr.hpp"
 #include "video/gradient.hpp"
 #include "video/sdl_surface.hpp"
 #include "video/texture_manager.hpp"
@@ -131,6 +134,246 @@ void main()
   vec3 lin = srgb_to_linear(clamp(c, vec3(0.0), vec3(1.0)));
   vec3 out_lin = vec3(dot(u_row0, lin), dot(u_row1, lin), dot(u_row2, lin));
   frag_color = vec4(linear_to_srgb(clamp(out_lin, vec3(0.0), vec3(1.0))), 1.0);
+}
+)glsl";
+
+
+// ---------------------------------------------------------------------------
+// FSR 1.0 for WebGL 2 (GLSL ES 3.00): EASU upscale and RCAS sharpen.
+//
+// Ported from AMD FidelityFX Super Resolution 1.0 (data/shader/ffx_fsr1.h,
+// the same source the SDL_GPU/WebGPU shaders gpu_fsr_easu.frag and
+// gpu_fsr_rcas.frag are built from), 32-bit path. Two changes for WebGL 2:
+// there is no textureGather, so the twelve EASU taps are fetched with
+// texelFetch at the texels a gather would have returned (clamped to the
+// edge like the original sampler), and the constants FsrEasuCon computes on
+// the CPU are derived in the shader from the two sizes.
+//
+// FidelityFX Super Resolution Sample
+//
+// Copyright (c) 2021 Advanced Micro Devices, Inc. All rights reserved.
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files(the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and / or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions :
+// The above copyright notice and this permission notice shall be included in
+// all copies or substantial portions of the Software.
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+// THE SOFTWARE.
+// ---------------------------------------------------------------------------
+const char* EASU_FRAGMENT_SHADER = R"glsl(#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_source;
+uniform vec2 u_in_size;  // reduced-resolution scene, pixels
+uniform vec2 u_out_size; // window, pixels
+out vec4 frag_color;
+
+vec3 tap(ivec2 p)
+{
+  return texelFetch(u_source, clamp(p, ivec2(0), ivec2(u_in_size) - ivec2(1)), 0).rgb;
+}
+float luma2(vec3 c) { return c.b * 0.5 + (c.r * 0.5 + c.g); }
+float rcp_lo(float a) { return uintBitsToFloat(0x7ef07ebbu - floatBitsToUint(a)); }
+float rsq_lo(float a) { return uintBitsToFloat(0x5f347d74u - (floatBitsToUint(a) >> 1u)); }
+
+// Filtering for a given tap: accumulate color (with negative lobe) and weight.
+void easu_tap(inout vec3 aC, inout float aW, vec2 off, vec2 dir, vec2 len,
+              float lob, float clp, vec3 c)
+{
+  vec2 v = vec2(off.x * dir.x + off.y * dir.y, off.x * -dir.y + off.y * dir.x);
+  v *= len;
+  float d2 = min(v.x * v.x + v.y * v.y, clp);
+  // Approximation of lanczos2 without sin() or rcp(), or sqrt() to get x.
+  float wB = 2.0 / 5.0 * d2 - 1.0;
+  float wA = lob * d2 - 1.0;
+  wB *= wB;
+  wA *= wA;
+  wB = 25.0 / 16.0 * wB - (25.0 / 16.0 - 1.0);
+  float w = wB * wA;
+  aC += c * w;
+  aW += w;
+}
+
+// Accumulate direction and length for one of the four bilinear quadrants.
+void easu_set(inout vec2 dir, inout float len, vec2 pp,
+              bool biS, bool biT, bool biU, bool biV,
+              float lA, float lB, float lC, float lD, float lE)
+{
+  float w = 0.0;
+  if (biS) w = (1.0 - pp.x) * (1.0 - pp.y);
+  if (biT) w = pp.x * (1.0 - pp.y);
+  if (biU) w = (1.0 - pp.x) * pp.y;
+  if (biV) w = pp.x * pp.y;
+  float lenX = rcp_lo(max(abs(lD - lC), abs(lC - lB)));
+  float dirX = lD - lB;
+  dir.x += dirX * w;
+  lenX = clamp(abs(dirX) * lenX, 0.0, 1.0);
+  lenX *= lenX;
+  len += lenX * w;
+  float lenY = rcp_lo(max(abs(lE - lC), abs(lC - lA)));
+  float dirY = lE - lA;
+  dir.y += dirY * w;
+  lenY = clamp(abs(dirY) * lenY, 0.0, 1.0);
+  lenY *= lenY;
+  len += lenY * w;
+}
+
+void main()
+{
+  vec2 ip = floor(gl_FragCoord.xy);
+  // Output integer position to a pixel position in the input.
+  vec2 ratio = u_in_size / u_out_size;
+  vec2 pp = ip * ratio + (0.5 * ratio - 0.5);
+  vec2 fp_f = floor(pp);
+  pp -= fp_f;
+  ivec2 fp = ivec2(fp_f);
+
+  // 12-tap kernel around 'f'.
+  //    b c
+  //  e f g h
+  //  i j k l
+  //    n o
+  vec3 b = tap(fp + ivec2(0, -1));
+  vec3 c = tap(fp + ivec2(1, -1));
+  vec3 e = tap(fp + ivec2(-1, 0));
+  vec3 f = tap(fp);
+  vec3 g = tap(fp + ivec2(1, 0));
+  vec3 h = tap(fp + ivec2(2, 0));
+  vec3 i = tap(fp + ivec2(-1, 1));
+  vec3 j = tap(fp + ivec2(0, 1));
+  vec3 k = tap(fp + ivec2(1, 1));
+  vec3 l = tap(fp + ivec2(2, 1));
+  vec3 n = tap(fp + ivec2(0, 2));
+  vec3 o = tap(fp + ivec2(1, 2));
+
+  // Simplest multi-channel approximate luma possible (luma times 2).
+  float bL = luma2(b), cL = luma2(c), eL = luma2(e), fL = luma2(f);
+  float gL = luma2(g), hL = luma2(h), iL = luma2(i), jL = luma2(j);
+  float kL = luma2(k), lL = luma2(l), nL = luma2(n), oL = luma2(o);
+
+  // Accumulate for bilinear interpolation.
+  vec2 dir = vec2(0.0);
+  float len = 0.0;
+  easu_set(dir, len, pp, true, false, false, false, bL, eL, fL, gL, jL);
+  easu_set(dir, len, pp, false, true, false, false, cL, fL, gL, hL, kL);
+  easu_set(dir, len, pp, false, false, true, false, fL, iL, jL, kL, nL);
+  easu_set(dir, len, pp, false, false, false, true, gL, jL, kL, lL, oL);
+
+  // Normalize with approximation, and cleanup close to zero.
+  vec2 dir2 = dir * dir;
+  float dirR = dir2.x + dir2.y;
+  bool zro = dirR < (1.0 / 32768.0);
+  dirR = rsq_lo(dirR);
+  dirR = zro ? 1.0 : dirR;
+  dir.x = zro ? 1.0 : dir.x;
+  dir *= vec2(dirR);
+  // Transform from {0 to 2} to {0 to 1} range, and shape with square.
+  len = len * 0.5;
+  len *= len;
+  // Stretch kernel {1.0 vert|horz, to sqrt(2.0) on diagonal}.
+  float stretch = (dir.x * dir.x + dir.y * dir.y) * rcp_lo(max(abs(dir.x), abs(dir.y)));
+  // Anisotropic length after rotation.
+  vec2 len2 = vec2(1.0 + (stretch - 1.0) * len, 1.0 + -0.5 * len);
+  // Based on the amount of 'edge', the window shifts.
+  float lob = 0.5 + ((1.0 / 4.0 - 0.04) - 0.5) * len;
+  // Set distance^2 clipping point to the end of the adjustable window.
+  float clp = rcp_lo(lob);
+
+  // Accumulation mixed with min/max of the 4 nearest.
+  vec3 min4 = min(min(min(f, g), j), k);
+  vec3 max4 = max(max(max(f, g), j), k);
+  vec3 aC = vec3(0.0);
+  float aW = 0.0;
+  easu_tap(aC, aW, vec2( 0.0, -1.0) - pp, dir, len2, lob, clp, b);
+  easu_tap(aC, aW, vec2( 1.0, -1.0) - pp, dir, len2, lob, clp, c);
+  easu_tap(aC, aW, vec2(-1.0,  1.0) - pp, dir, len2, lob, clp, i);
+  easu_tap(aC, aW, vec2( 0.0,  1.0) - pp, dir, len2, lob, clp, j);
+  easu_tap(aC, aW, vec2( 0.0,  0.0) - pp, dir, len2, lob, clp, f);
+  easu_tap(aC, aW, vec2(-1.0,  0.0) - pp, dir, len2, lob, clp, e);
+  easu_tap(aC, aW, vec2( 1.0,  1.0) - pp, dir, len2, lob, clp, k);
+  easu_tap(aC, aW, vec2( 2.0,  1.0) - pp, dir, len2, lob, clp, l);
+  easu_tap(aC, aW, vec2( 2.0,  0.0) - pp, dir, len2, lob, clp, h);
+  easu_tap(aC, aW, vec2( 1.0,  0.0) - pp, dir, len2, lob, clp, g);
+  easu_tap(aC, aW, vec2( 1.0,  2.0) - pp, dir, len2, lob, clp, o);
+  easu_tap(aC, aW, vec2( 0.0,  2.0) - pp, dir, len2, lob, clp, n);
+
+  // Normalize and dering. The result may be negative or above 1.0 (the
+  // target is half-float), RCAS needs the unclipped values.
+  frag_color = vec4(min(max4, max(min4, aC * (1.0 / aW))), 1.0);
+}
+)glsl";
+
+const char* RCAS_FRAGMENT_SHADER = R"glsl(#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D u_source;
+uniform float u_sharpness; // exp2(-stops): 1.0 = maximum, smaller = less
+uniform float u_enabled;   // 0: pass the source through (no sharpening)
+out vec4 frag_color;
+
+vec3 load(ivec2 p)
+{
+  return texelFetch(u_source, clamp(p, ivec2(0), textureSize(u_source, 0) - ivec2(1)), 0).rgb;
+}
+// Medium precision reciprocal approximation: avoids visible tonality changes.
+float rcp_med(float a)
+{
+  float b = uintBitsToFloat(0x7ef19fffu - floatBitsToUint(a));
+  return b * (-b * a + 2.0);
+}
+float min3(float x, float y, float z) { return min(x, min(y, z)); }
+float max3(float x, float y, float z) { return max(x, max(y, z)); }
+
+void main()
+{
+  ivec2 sp = ivec2(gl_FragCoord.xy);
+  //    b
+  //  d e f
+  //    h
+  vec3 e = load(sp);
+  if (u_enabled < 0.5)
+  {
+    frag_color = vec4(e, 1.0);
+    return;
+  }
+  vec3 b = load(sp + ivec2(0, -1));
+  vec3 d = load(sp + ivec2(-1, 0));
+  vec3 f = load(sp + ivec2(1, 0));
+  vec3 h = load(sp + ivec2(0, 1));
+  // Min and max of the ring.
+  float mn4R = min(min3(b.r, d.r, f.r), h.r);
+  float mn4G = min(min3(b.g, d.g, f.g), h.g);
+  float mn4B = min(min3(b.b, d.b, f.b), h.b);
+  float mx4R = max(max3(b.r, d.r, f.r), h.r);
+  float mx4G = max(max3(b.g, d.g, f.g), h.g);
+  float mx4B = max(max3(b.b, d.b, f.b), h.b);
+  // Limiters. The reference divides by 4*mx4 and 4*mn4-4, which is 0/0 on
+  // pure black and pure white neighborhoods; keep the denominators off zero
+  // so those pixels pass through instead of turning into NaN.
+  float hitMinR = min(mn4R, e.r) / max(4.0 * mx4R, 1e-6);
+  float hitMinG = min(mn4G, e.g) / max(4.0 * mx4G, 1e-6);
+  float hitMinB = min(mn4B, e.b) / max(4.0 * mx4B, 1e-6);
+  float hitMaxR = (1.0 - max(mx4R, e.r)) / min(4.0 * mn4R - 4.0, -1e-6);
+  float hitMaxG = (1.0 - max(mx4G, e.g)) / min(4.0 * mn4G - 4.0, -1e-6);
+  float hitMaxB = (1.0 - max(mx4B, e.b)) / min(4.0 * mn4B - 4.0, -1e-6);
+  float lobeR = max(-hitMinR, hitMaxR);
+  float lobeG = max(-hitMinG, hitMaxG);
+  float lobeB = max(-hitMinB, hitMaxB);
+  // FSR_RCAS_LIMIT = 0.25 - 1/16
+  float lobe = max(-(0.25 - (1.0 / 16.0)), min(max3(lobeR, lobeG, lobeB), 0.0)) * u_sharpness;
+  float rcpL = rcp_med(4.0 * lobe + 1.0);
+  vec3 pix = (lobe * b + lobe * d + lobe * h + lobe * f + e) * rcpL;
+  frag_color = vec4(pix, 1.0);
 }
 )glsl";
 
@@ -272,7 +515,7 @@ WebGLTexture::WebGLTexture(const SDL_Surface& image, const Sampler& sampler) :
   upload(image);
 }
 
-WebGLTexture::WebGLTexture(int width, int height) :
+WebGLTexture::WebGLTexture(int width, int height, bool half_float) :
   Texture(Sampler()),
   m_handle(0),
   m_framebuffer(0),
@@ -281,8 +524,12 @@ WebGLTexture::WebGLTexture(int width, int height) :
 {
   glGenTextures(1, &m_handle);
   glBindTexture(GL_TEXTURE_2D, m_handle);
-  glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, m_width, m_height, 0,
-               GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+  if (half_float)
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, m_width, m_height, 0,
+                 GL_RGBA, GL_HALF_FLOAT, nullptr);
+  else
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, m_width, m_height, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -300,8 +547,11 @@ WebGLTexture::WebGLTexture(int width, int height) :
     glDeleteTextures(1, &m_handle);
     m_framebuffer = 0;
     m_handle = 0;
-    log_warning << "WebGL lightmap framebuffer is incomplete (status 0x"
-                << std::hex << status << std::dec << ")" << std::endl;
+    // The caller checks get_framebuffer() (a missing float render target is
+    // expected on some browsers and handled there, so no warning for it).
+    if (!half_float)
+      log_warning << "WebGL lightmap framebuffer is incomplete (status 0x"
+                  << std::hex << status << std::dec << ")" << std::endl;
   }
 }
 
@@ -763,6 +1013,23 @@ WebGLVideoSystem::WebGLVideoSystem() :
   m_post_program(0),
   m_post_vao(0),
   m_post_failed(false),
+  m_fsr_prepared(false),
+  m_fsr_ready(false),
+  m_fsr_half_float(false),
+  m_easu_program(0),
+  m_rcas_program(0),
+  m_easu_source_uniform(-1),
+  m_easu_in_size_uniform(-1),
+  m_easu_out_size_uniform(-1),
+  m_rcas_source_uniform(-1),
+  m_rcas_sharp_uniform(-1),
+  m_rcas_enabled_uniform(-1),
+  m_fsr_scene(),
+  m_fsr_mid(),
+  m_fsr_scene_width(0),
+  m_fsr_scene_height(0),
+  m_split_frame(false),
+  m_ui_phase(false),
   m_post_source_uniform(-1),
   m_post_rows_uniform{-1, -1, -1},
   m_vao(0),
@@ -892,6 +1159,8 @@ WebGLVideoSystem::shutdown()
     SDL_GL_MakeCurrent(m_sdl_window.get(), m_context);
 
   release_readback();
+  m_fsr_scene.reset();
+  m_fsr_mid.reset();
   m_texture_manager.reset();
   m_renderer.reset();
   m_lightmap.reset();
@@ -909,6 +1178,12 @@ WebGLVideoSystem::shutdown()
     glDeleteProgram(m_program);
   if (m_post_program)
     glDeleteProgram(m_post_program);
+  if (m_easu_program)
+    glDeleteProgram(m_easu_program);
+  if (m_rcas_program)
+    glDeleteProgram(m_rcas_program);
+  m_easu_program = 0;
+  m_rcas_program = 0;
   if (m_post_vao)
     glDeleteVertexArrays(1, &m_post_vao);
   m_post_program = 0;
@@ -955,9 +1230,12 @@ WebGLVideoSystem::apply_config()
 #endif
   m_viewport = Viewport::from_size(target_size, m_desktop_size);
 
-  // WebGL 2 outputs SDR and has no FSR post-processing. The saved
-  // use_hdr / fsr_mode settings are left alone (they still apply when the
-  // same profile runs on a native build); this renderer simply ignores them.
+  // WebGL 2 outputs SDR, so the saved use_hdr setting is left alone (it
+  // still applies when the same profile runs on a native build) and ignored
+  // here. fsr_mode and fsr_sharpness are honored: the FSR programs are built
+  // the first time a mode other than Off is selected.
+  if (g_config->fsr_mode != fsr::MODE_OFF)
+    prepare_fsr();
   set_vsync(g_config->vsync);
 }
 
@@ -1005,6 +1283,11 @@ WebGLVideoSystem::begin_pass(WebGLPass pass, WebGLTexture* lightmap_target)
     // use this value.
     SDL_GetWindowSizeInPixels(m_sdl_window.get(), &m_window_width, &m_window_height);
     m_backdrop_copied = false;
+    // FSR: this frame is a world phase (reduced scale, upscaled afterwards)
+    // and a UI phase (native); decided once, with its targets, here. If a
+    // target cannot be made the frame is drawn the old way in one pass.
+    m_ui_phase = false;
+    m_split_frame = ui_split_active() && ensure_fsr_targets();
   }
   else
   {
@@ -1104,6 +1387,16 @@ void
 WebGLVideoSystem::flush_pass()
 {
   const bool lightmap = (m_pass == WebGLPass::LIGHTMAP);
+  // Split frame: the world pass renders into the reduced-size FSR scene
+  // target; the UI pass then draws onto the window (the upscaled world) and
+  // neither clears nor needs to run when nothing was drawn.
+  const bool scene_pass = !lightmap && m_split_frame && !m_ui_phase;
+  const bool ui_pass = !lightmap && m_split_frame && m_ui_phase;
+  if (ui_pass && m_cmds.empty())
+  {
+    m_arena.clear();
+    return;
+  }
   if (lightmap && (!m_pass_target || !m_pass_target->get_framebuffer()))
   {
     m_cmds.clear();
@@ -1111,8 +1404,10 @@ WebGLVideoSystem::flush_pass()
     return;
   }
 
-  const int target_width = lightmap ? m_pass_target->get_texture_width() : m_window_width;
-  const int target_height = lightmap ? m_pass_target->get_texture_height() : m_window_height;
+  const int target_width = lightmap ? m_pass_target->get_texture_width() :
+                           scene_pass ? m_fsr_scene_width : m_window_width;
+  const int target_height = lightmap ? m_pass_target->get_texture_height() :
+                            scene_pass ? m_fsr_scene_height : m_window_height;
   const Size logical = m_viewport.get_screen_size();
   if (target_width <= 0 || target_height <= 0 || logical.width <= 0 || logical.height <= 0)
   {
@@ -1122,18 +1417,26 @@ WebGLVideoSystem::flush_pass()
   }
   // The lightmap fills its whole target; the screen draws into the viewport
   // rectangle (letterboxing).
-  const Rect viewport = lightmap ? Rect(0, 0, target_width, target_height)
-                                 : m_viewport.get_rect();
+  // (The scene target is bottom-row-first like the window, so it takes the
+  // window's y sign and scissor convention below, not the lightmap's.)
+  const Rect viewport = lightmap ? Rect(0, 0, target_width, target_height) :
+    scene_pass ? fsr::scale_rect(m_viewport.get_rect(),
+                                 static_cast<float>(m_fsr_scene_width) / static_cast<float>(m_window_width))
+               : m_viewport.get_rect();
 
-  glBindFramebuffer(GL_FRAMEBUFFER, lightmap ? m_pass_target->get_framebuffer() : 0);
+  glBindFramebuffer(GL_FRAMEBUFFER, lightmap ? m_pass_target->get_framebuffer() :
+                                    scene_pass ? m_fsr_scene->get_framebuffer() : 0);
   glViewport(0, 0, target_width, target_height);
   glDisable(GL_SCISSOR_TEST);
-  if (lightmap)
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-  else
-    glClearColor(m_clear_color.red, m_clear_color.green, m_clear_color.blue,
-                 m_clear_color.alpha);
-  glClear(GL_COLOR_BUFFER_BIT);
+  if (!ui_pass)
+  {
+    if (lightmap)
+      glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    else
+      glClearColor(m_clear_color.red, m_clear_color.green, m_clear_color.blue,
+                   m_clear_color.alpha);
+    glClear(GL_COLOR_BUFFER_BIT);
+  }
 
   if (!m_cmds.empty())
   {
@@ -1289,6 +1592,10 @@ WebGLVideoSystem::flush_pass()
       queue_lightmap_readback(target_width, target_height);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
   }
+  else if (scene_pass)
+  {
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  }
   m_pixel_requests.clear();
   m_cmds.clear();
   m_arena.clear();
@@ -1385,6 +1692,171 @@ WebGLVideoSystem::release_readback()
 }
 
 void
+WebGLVideoSystem::prepare_fsr()
+{
+  if (m_fsr_prepared)
+    return;
+  m_fsr_prepared = true;
+  if (!m_context)
+    return;
+
+  try
+  {
+    m_easu_program = create_program(POST_VERTEX_SHADER, EASU_FRAGMENT_SHADER);
+    m_rcas_program = create_program(POST_VERTEX_SHADER, RCAS_FRAGMENT_SHADER);
+  }
+  catch (const std::exception& err)
+  {
+    log_warning << "FSR unavailable in WebGL 2 (shader build failed): " << err.what() << std::endl;
+    if (m_easu_program)
+      glDeleteProgram(m_easu_program);
+    m_easu_program = 0;
+    return;
+  }
+  m_easu_source_uniform = glGetUniformLocation(m_easu_program, "u_source");
+  m_easu_in_size_uniform = glGetUniformLocation(m_easu_program, "u_in_size");
+  m_easu_out_size_uniform = glGetUniformLocation(m_easu_program, "u_out_size");
+  m_rcas_source_uniform = glGetUniformLocation(m_rcas_program, "u_source");
+  m_rcas_sharp_uniform = glGetUniformLocation(m_rcas_program, "u_sharpness");
+  m_rcas_enabled_uniform = glGetUniformLocation(m_rcas_program, "u_enabled");
+
+  // EASU output has negative lobes and overshoot, which an 8-bit target
+  // would clip (RCAS then builds grid artifacts out of the clipped values),
+  // so the EASU -> RCAS intermediate must be half-float. Rendering to it
+  // needs EXT_color_buffer_float (or the half-float variant); probe it with
+  // a real framebuffer. Without it Sharpen Only still works and the
+  // upscaling presets fall back to the normal full-resolution frame.
+  const EMSCRIPTEN_WEBGL_CONTEXT_HANDLE ctx = emscripten_webgl_get_current_context();
+  if (ctx)
+  {
+    emscripten_webgl_enable_extension(ctx, "EXT_color_buffer_float");
+    emscripten_webgl_enable_extension(ctx, "EXT_color_buffer_half_float");
+  }
+  {
+    WebGLTexture probe(4, 4, true);
+    m_fsr_half_float = probe.get_framebuffer() != 0;
+  }
+  m_fsr_ready = true;
+  if (!m_fsr_half_float)
+    log_warning << "WebGL 2: no half-float render target (EXT_color_buffer_float); "
+                   "FSR upscaling is unavailable, Sharpen Only still works" << std::endl;
+  else
+    log_info << "WebGL 2: FSR ready" << std::endl;
+}
+
+bool
+WebGLVideoSystem::ui_split_active() const
+{
+  return g_config && m_fsr_ready && fsr::splits_ui(g_config->fsr_mode) &&
+         (!fsr::upscales(g_config->fsr_mode) || m_fsr_half_float);
+}
+
+bool
+WebGLVideoSystem::ensure_fsr_targets()
+{
+  if (m_window_width <= 0 || m_window_height <= 0)
+    return false;
+
+  const int mode = g_config->fsr_mode;
+  const Size scene = fsr::scaled_size(m_window_width, m_window_height, fsr::render_scale(mode));
+  if (!m_fsr_scene || m_fsr_scene->get_texture_width() != scene.width ||
+      m_fsr_scene->get_texture_height() != scene.height)
+  {
+    m_fsr_scene.reset(new WebGLTexture(scene.width, scene.height));
+    if (!m_fsr_scene->get_framebuffer())
+    {
+      m_fsr_scene.reset();
+      return false;
+    }
+    m_fsr_scene_width = scene.width;
+    m_fsr_scene_height = scene.height;
+  }
+
+  if (fsr::upscales(mode))
+  {
+    if (!m_fsr_mid || m_fsr_mid->get_texture_width() != m_window_width ||
+        m_fsr_mid->get_texture_height() != m_window_height)
+    {
+      m_fsr_mid.reset(new WebGLTexture(m_window_width, m_window_height, true));
+      if (!m_fsr_mid->get_framebuffer())
+      {
+        m_fsr_mid.reset();
+        return false;
+      }
+    }
+  }
+  else
+  {
+    m_fsr_mid.reset(); // Sharpen Only reads the full-size scene directly
+  }
+  return true;
+}
+
+void
+WebGLVideoSystem::draw_fsr_pass(GLuint source, GLuint target_fb, int width, int height)
+{
+  glBindFramebuffer(GL_FRAMEBUFFER, target_fb);
+  glViewport(0, 0, width, height);
+  glActiveTexture(GL_TEXTURE0);
+  glBindTexture(GL_TEXTURE_2D, source);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+}
+
+void
+WebGLVideoSystem::run_fsr_chain()
+{
+  if (!m_fsr_scene || m_window_width <= 0 || m_window_height <= 0)
+    return;
+  const bool upscale = fsr::upscales(g_config->fsr_mode);
+  if (upscale && !m_fsr_mid)
+    return;
+
+  glDisable(GL_BLEND);
+  glDisable(GL_SCISSOR_TEST);
+  glBindVertexArray(m_post_vao);
+
+  GLuint rcas_source = m_fsr_scene->get_handle();
+  if (upscale)
+  {
+    // EASU: reduced scene -> window-size half-float intermediate.
+    glUseProgram(m_easu_program);
+    glUniform1i(m_easu_source_uniform, 0);
+    glUniform2f(m_easu_in_size_uniform, static_cast<float>(m_fsr_scene_width),
+                static_cast<float>(m_fsr_scene_height));
+    glUniform2f(m_easu_out_size_uniform, static_cast<float>(m_window_width),
+                static_cast<float>(m_window_height));
+    draw_fsr_pass(m_fsr_scene->get_handle(), m_fsr_mid->get_framebuffer(),
+                  m_window_width, m_window_height);
+    rcas_source = m_fsr_mid->get_handle();
+  }
+
+  // RCAS: sharpen into the window. Same mapping of the 0..1 setting to FSR
+  // stops as the SDL_GPU path (run_world_chain).
+  const float sharp = std::min(1.0f, std::max(0.0f, g_config->fsr_sharpness));
+  const float stops = (1.0f - sharp) * 2.0f;
+  glUseProgram(m_rcas_program);
+  glUniform1i(m_rcas_source_uniform, 0);
+  glUniform1f(m_rcas_sharp_uniform, std::exp2(-stops));
+  glUniform1f(m_rcas_enabled_uniform, 1.0f);
+  draw_fsr_pass(rcas_source, 0, m_window_width, m_window_height);
+
+  glBindVertexArray(m_vao);
+  glUseProgram(m_program);
+  glActiveTexture(GL_TEXTURE0);
+}
+
+void
+WebGLVideoSystem::begin_ui_phase()
+{
+  if (!m_split_frame || m_pass != WebGLPass::SCREEN || m_ui_phase)
+    return;
+  flush_pass();      // the world, into the reduced-size scene target
+  run_fsr_chain();   // EASU + RCAS into the window
+  m_ui_phase = true;
+  m_backdrop_copied = false;
+}
+
+void
 WebGLVideoSystem::run_color_transform()
 {
   const auto mode = color_transform::colorblind_from_int(g_config ? g_config->colorblind_mode : 0);
@@ -1441,7 +1913,14 @@ WebGLVideoSystem::flip()
   if (m_pass != WebGLPass::NONE)
     end_pass(m_pass);
 
-  // Colorblind correction first, so the screenshot shows what the player sees.
+  // A split frame that never reached its UI phase still needs the upscale.
+  if (m_split_frame && !m_ui_phase)
+    run_fsr_chain();
+  m_split_frame = false;
+  m_ui_phase = false;
+
+  // Colorblind correction last, over the world and the UI together, so the
+  // screenshot shows what the player sees.
   run_color_transform();
 
   // The window's contents are undefined once presented, so a screenshot

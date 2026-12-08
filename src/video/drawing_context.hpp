@@ -91,6 +91,27 @@ public:
   inline void set_alpha(float alpha) { transform().alpha = alpha; }
   inline float get_alpha() const { return transform().alpha; }
 
+  /** Mark following requests as UI (drawn at native resolution after the
+      FSR upscale) even though their layer is below LAYER_HUD. */
+  inline void set_ui(bool ui) { transform().ui = ui; }
+  inline bool is_ui() const { return transform().ui; }
+
+  /** Scoped set_ui(true): push_transform() + set_ui(true), pop on exit. */
+  class UIScope final
+  {
+  public:
+    explicit UIScope(DrawingContext& context) : m_context(context)
+    {
+      m_context.push_transform();
+      m_context.set_ui(true);
+    }
+    ~UIScope() { m_context.pop_transform(); }
+  private:
+    DrawingContext& m_context;
+    UIScope(const UIScope&) = delete;
+    UIScope& operator=(const UIScope&) = delete;
+  };
+
   inline void set_max_layer(int layer) { transform().max_layer = layer; }
   inline int get_max_layer() const { return transform().max_layer; }
 

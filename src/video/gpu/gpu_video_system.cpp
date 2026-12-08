@@ -28,6 +28,7 @@
 #include "util/log.hpp"
 #include "video/blend.hpp"
 #include "video/color_transform.hpp"
+#include "video/fsr.hpp"
 #include "video/gpu/gpu_pipeline.hpp"
 #include "video/gpu/gpu_renderer.hpp"
 #include "video/gpu/gpu_texture.hpp"
@@ -92,6 +93,14 @@ GPUVideoSystem::GPUVideoSystem() :
   m_present_w(0),
   m_present_h(0),
   m_present_format(SDL_GPU_TEXTUREFORMAT_INVALID),
+  m_compose_target(nullptr),
+  m_compose_w(0),
+  m_compose_h(0),
+  m_compose_format(SDL_GPU_TEXTUREFORMAT_INVALID),
+  m_split_frame(false),
+  m_final_pass(false),
+  m_scene_active(false),
+  m_ui_phase(false),
   m_screen_pass_begun(false),
   m_lightmap_pass(false),
   m_dropped_draw_reported(false),
@@ -246,6 +255,9 @@ GPUVideoSystem::~GPUVideoSystem()
     SDL_ReleaseGPUTexture(m_device.get(), m_fsr_intermediate);
   if (m_present_target)
     SDL_ReleaseGPUTexture(m_device.get(), m_present_target);
+  if (m_compose_target)
+    SDL_ReleaseGPUTexture(m_device.get(), m_compose_target);
+  m_compose_target = nullptr;
   m_scene_target = nullptr;
   m_fsr_intermediate = nullptr;
   for (const auto& entry : m_shared_samplers)
@@ -377,17 +389,7 @@ GPUVideoSystem::apply_config()
 float
 GPUVideoSystem::fsr_render_scale() const
 {
-  if (!g_config)
-    return 1.0f;
-  switch (g_config->fsr_mode)
-  {
-    case 1: return 0.77f; // Ultra quality
-    case 2: return 0.67f; // Quality
-    case 3: return 0.59f; // Balanced
-    case 4: return 0.50f; // Performance
-    default: break; // 0 = off, 5 = sharpen only (full res)
-  }
-  return 1.0f;
+  return g_config ? fsr::render_scale(g_config->fsr_mode) : 1.0f;
 }
 
 bool
@@ -395,14 +397,19 @@ GPUVideoSystem::fsr_post_active() const
 {
   // The post chain also runs for the colorblind transform alone (fsr_mode 0:
   // full-resolution scene, RCAS pass with sharpening skipped).
-  return g_config && ((g_config->fsr_mode >= 1 && g_config->fsr_mode <= 5) ||
-                      g_config->colorblind_mode != 0);
+  return g_config && (fsr::splits_ui(g_config->fsr_mode) || g_config->colorblind_mode != 0);
 }
 
 bool
 GPUVideoSystem::fsr_upscale_active() const
 {
-  return g_config && g_config->fsr_mode >= 1 && g_config->fsr_mode <= 4;
+  return g_config && fsr::upscales(g_config->fsr_mode);
+}
+
+bool
+GPUVideoSystem::ui_split_active() const
+{
+  return g_config && fsr::splits_ui(g_config->fsr_mode);
 }
 
 Rect
@@ -411,19 +418,20 @@ GPUVideoSystem::render_viewport_rect() const
   if (m_lightmap_pass)
     return Rect(0, 0, static_cast<int>(m_active_w), static_cast<int>(m_active_h));
   const Rect& vprect = m_viewport.get_rect();
-  if (!fsr_post_active() || m_swap_w == 0 || m_swap_h == 0)
+  // The UI phase and unscaled frames draw at native size; only the world
+  // phase (or an unsplit colorblind frame) draws into the scene target.
+  if (!m_scene_active || m_ui_phase || m_swap_w == 0 || m_swap_h == 0)
     return vprect;
-  const float k = static_cast<float>(m_scene_w) / static_cast<float>(m_swap_w);
-  return Rect(static_cast<int>(vprect.left * k), static_cast<int>(vprect.top * k),
-              static_cast<int>(vprect.right * k), static_cast<int>(vprect.bottom * k));
+  return fsr::scale_rect(vprect, static_cast<float>(m_scene_w) / static_cast<float>(m_swap_w));
 }
 
 void
 GPUVideoSystem::ensure_post_targets()
 {
   const float scale = fsr_render_scale();
-  const Uint32 want_w = std::max<Uint32>(1, static_cast<Uint32>(m_swap_w * scale));
-  const Uint32 want_h = std::max<Uint32>(1, static_cast<Uint32>(m_swap_h * scale));
+  const Size scaled = fsr::scaled_size(static_cast<int>(m_swap_w), static_cast<int>(m_swap_h), scale);
+  const Uint32 want_w = static_cast<Uint32>(scaled.width);
+  const Uint32 want_h = static_cast<Uint32>(scaled.height);
   const SDL_GPUTextureFormat want_fmt =
     SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get());
   if (m_scene_target && want_w == m_scene_w && want_h == m_scene_h &&
@@ -465,17 +473,19 @@ GPUVideoSystem::ensure_post_targets()
 }
 
 void
-GPUVideoSystem::run_post_chain()
+GPUVideoSystem::run_world_chain()
 {
-  // EASU upscales scene -> intermediate (display size), then RCAS
-  // sharpens intermediate (or scene, in sharpen-only mode) -> swapchain.
-  SDL_GPUTexture* easu_src = m_scene_target;
+  // EASU upscales scene -> intermediate (display size), then RCAS sharpens
+  // the intermediate (or the full-size scene, in sharpen-only mode) into
+  // the UI target. Only the world has been drawn so far, so neither the
+  // colorblind matrix nor the HDR encode runs here: the UI is drawn on top
+  // afterwards and the final pass (if any) covers both.
   SDL_GPUTexture* rcas_src = m_fsr_intermediate;
   Uint32 rcas_w = m_swap_w;
   Uint32 rcas_h = m_swap_h;
   if (fsr_upscale_active())
   {
-    run_post_pass(true, easu_src, m_scene_w, m_scene_h,
+    run_post_pass(true, m_scene_target, m_scene_w, m_scene_h,
                   m_fsr_intermediate, m_swap_w, m_swap_h);
   }
   else
@@ -488,7 +498,14 @@ GPUVideoSystem::run_post_chain()
   const float sharp = g_config ? g_config->fsr_sharpness : 0.5f;
   const float stops = (1.0f - std::min(1.0f, std::max(0.0f, sharp))) * 2.0f;
   run_post_pass(false, rcas_src, rcas_w, rcas_h,
-                m_present_target, m_swap_w, m_swap_h, stops);
+                ui_target(), m_swap_w, m_swap_h, stops, true, false);
+}
+
+void
+GPUVideoSystem::run_output_transform_only()
+{
+  run_post_pass(false, m_scene_target, m_scene_w, m_scene_h,
+                m_present_target, m_swap_w, m_swap_h, 0.0f, false, true);
 }
 
 void
@@ -518,10 +535,36 @@ GPUVideoSystem::ensure_present_target()
 }
 
 void
+GPUVideoSystem::ensure_compose_target()
+{
+  const auto format = SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get());
+  if (m_compose_target && m_compose_w == m_swap_w && m_compose_h == m_swap_h &&
+      m_compose_format == format)
+    return;
+  if (m_compose_target)
+    SDL_ReleaseGPUTexture(m_device.get(), m_compose_target);
+  SDL_GPUTextureCreateInfo info{};
+  info.type = SDL_GPU_TEXTURETYPE_2D;
+  info.format = format;
+  info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  info.width = m_swap_w;
+  info.height = m_swap_h;
+  info.layer_count_or_depth = 1;
+  info.num_levels = 1;
+  info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+  m_compose_target = SDL_CreateGPUTexture(m_device.get(), &info);
+  if (!m_compose_target)
+    throw std::runtime_error(std::string("Couldn't create composition target: ") + SDL_GetError());
+  m_compose_w = m_swap_w;
+  m_compose_h = m_swap_h;
+  m_compose_format = format;
+}
+
+void
 GPUVideoSystem::run_post_pass(bool easu,
                              SDL_GPUTexture* src, Uint32 src_w, Uint32 src_h,
                              SDL_GPUTexture* dst, Uint32 dst_w, Uint32 dst_h,
-                             float stops)
+                             float stops, bool sharpen, bool output_transform)
 {
   SDL_GPUColorTargetInfo target{};
   target.texture = dst;
@@ -553,13 +596,15 @@ GPUVideoSystem::run_post_pass(bool easu,
     // exact legacy behavior (hdrEnabled = 0 leaves values untouched).
     const SDL_GPUTextureFormat swap_fmt =
       SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get());
-    const float hdr_on = (m_hdr_active &&
+    const float hdr_on = (output_transform && m_hdr_active &&
       swap_fmt == SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM) ? 1.0f : 0.0f;
     const float headroom = g_config ? g_config->hdr_headroom : 2.0f;
     // Colorblind correction (layout: see RcasUBO in gpu_fsr_rcas.frag).
-    const auto cb_mode = color_transform::colorblind_from_int(g_config ? g_config->colorblind_mode : 0);
+    const auto cb_mode = output_transform ?
+      color_transform::colorblind_from_int(g_config ? g_config->colorblind_mode : 0) :
+      color_transform::Colorblind::OFF;
     const auto cb = color_transform::correction_matrix(cb_mode);
-    const float sharpen_disabled = (g_config && g_config->fsr_mode >= 1 && g_config->fsr_mode <= 5) ? 0.0f : 1.0f;
+    const float sharpen_disabled = sharpen ? 0.0f : 1.0f;
     const float ubo[20] = {
       stops, hdr_on, headroom, sharpen_disabled,
       cb_mode != color_transform::Colorblind::OFF ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f,
@@ -625,6 +670,25 @@ GPUVideoSystem::begin_frame()
   ensure_present_target();
   if (fsr_post_active())
     ensure_post_targets();
+
+  // Frame layout, fixed for the whole frame. A split frame draws the world
+  // at the FSR scale, upscales it, then draws the UI at native resolution;
+  // if the colorblind transform or the HDR encode is on, one more pass
+  // after the UI applies it to the whole image.
+  m_split_frame = ui_split_active();
+  m_final_pass = false;
+  if (m_split_frame)
+  {
+    const bool colorblind = g_config && g_config->colorblind_mode != 0;
+    const bool hdr = m_hdr_active &&
+      SDL_GetGPUSwapchainTextureFormat(m_device.get(), m_sdl_window.get()) ==
+        SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM;
+    m_final_pass = colorblind || hdr;
+    if (m_final_pass)
+      ensure_compose_target();
+  }
+  m_ui_phase = false;
+  m_scene_active = false;
   return true;
 }
 
@@ -684,7 +748,9 @@ GPUVideoSystem::begin_screen_pass()
     flush_pass();
   m_lightmap_pass = false;
 
-  SDL_GPUTexture* target_tex = fsr_post_active() ? m_scene_target : m_present_target;
+  m_ui_phase = false;
+  m_scene_active = fsr_post_active();
+  SDL_GPUTexture* target_tex = m_scene_active ? m_scene_target : m_present_target;
   m_active_target = target_tex;
   if (target_tex == m_present_target)
   {
@@ -699,14 +765,36 @@ GPUVideoSystem::begin_screen_pass()
   m_recording = (target_tex != nullptr);
 }
 
+void
+GPUVideoSystem::begin_ui_phase()
+{
+  // Only a split frame whose world pass is recording switches targets
+  // (a minimized window has no screen pass: nothing to do).
+  if (!m_split_frame || !m_screen_pass_begun || m_ui_phase || m_lightmap_pass)
+    return;
+  if (m_recording)
+    flush_pass();
+  if (m_swapchain && m_scene_target && ui_target())
+    run_world_chain();
+
+  m_ui_phase = true;
+  m_active_target = ui_target();
+  m_active_w = m_swap_w;
+  m_active_h = m_swap_h;
+  m_backbuffer_copied = false;
+  m_recording = (m_active_target != nullptr);
+}
+
 SDL_GPURenderPass*
 GPUVideoSystem::begin_replay_pass(bool first)
 {
   SDL_GPUColorTargetInfo target{};
   target.texture = m_active_target;
   target.store_op = SDL_GPU_STOREOP_STORE;
-  if (!first)
+  if (!first || m_ui_phase)
   {
+    // Later passes of a frame and the whole UI phase draw on top of what
+    // is already there (the upscaled world).
     target.load_op = SDL_GPU_LOADOP_LOAD;
   }
   else if (m_lightmap_pass)
@@ -880,6 +968,10 @@ GPUVideoSystem::flush_pass()
   // One copy pass for everything recorded since the last flush, before
   // the render pass opens.
   upload_arena();
+
+  // Nothing drawn after the upscale (no HUD, no menu): skip the pass.
+  if (m_ui_phase && m_draws.empty())
+    return;
 
   SDL_GPURenderPass* pass = begin_replay_pass(true);
   if (!pass)
@@ -1210,8 +1302,27 @@ GPUVideoSystem::flip()
   if (!m_cmd)
     return;
 
-  if (fsr_post_active() && m_swapchain)
-    run_post_chain();
+  if (m_swapchain)
+  {
+    if (m_split_frame)
+    {
+      // Normally the compositor already ran the world chain from
+      // begin_ui_phase(); a frame that never reached the UI phase does it here.
+      if (!m_ui_phase && m_scene_target && ui_target())
+        run_world_chain();
+      if (m_final_pass && m_compose_target)
+        run_post_pass(false, m_compose_target, m_swap_w, m_swap_h,
+                      m_present_target, m_swap_w, m_swap_h, 0.0f, false, true);
+    }
+    else if (fsr_post_active())
+    {
+      run_output_transform_only();
+    }
+  }
+  m_split_frame = false;
+  m_final_pass = false;
+  m_scene_active = false;
+  m_ui_phase = false;
   if (m_swapchain)
   {
     SDL_GPUBlitInfo blit{};

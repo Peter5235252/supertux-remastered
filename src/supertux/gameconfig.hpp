@@ -126,7 +126,8 @@ public:
   bool use_hdr;
   float hdr_headroom;
 
-  /** FSR 1.0 spatial upscale (EASU) + RCAS sharpening via SDL_GPU.
+  /** FSR 1.0 spatial upscale (EASU) + RCAS sharpening of the game world only
+      (SDL_GPU and WebGL 2); the UI is drawn at native resolution on top.
       0=off, 1=ultra quality (0.77x), 2=quality (0.67x), 3=balanced (0.59x),
       4=performance (0.50x), 5=sharpen only (full res + RCAS). */
   int fsr_mode;

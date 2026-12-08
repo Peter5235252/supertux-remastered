@@ -29,6 +29,9 @@ public:
   float alpha;
   float scale;
   int max_layer;
+  /** Requests made while set belong to the UI phase whatever their layer
+      (see fsr::classify). */
+  bool ui;
 
   DrawingTransform(const Viewport& viewport_) :
     translation(0.0f, 0.0f),
@@ -37,6 +40,7 @@ public:
     flip(NO_FLIP),
     alpha(1.0f),
     scale(1.0f),
-    max_layer(std::numeric_limits<int>::max())
+    max_layer(std::numeric_limits<int>::max()),
+    ui(false)
   {}
 };

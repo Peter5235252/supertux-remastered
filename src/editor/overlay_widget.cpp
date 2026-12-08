@@ -1708,6 +1708,11 @@ EditorOverlayWidget::draw_path(DrawingContext& context)
 void
 EditorOverlayWidget::draw(DrawingContext& context)
 {
+  // Everything drawn here is editor UI (zoom, warnings, hints, tips,
+  // selection rectangles); the texts sit at LAYER_OBJECTS+1, below
+  // LAYER_HUD, so mark the whole widget for the native-resolution phase.
+  DrawingContext::UIScope ui_scope(context);
+
   if (g_config->editor_render_grid)
   {
     draw_tile_grid(context, 32, true);

@@ -31,8 +31,11 @@ class WebGLTexture final : public Texture
 {
 public:
   WebGLTexture(const SDL_Surface& image, const Sampler& sampler);
-  /** RGBA8 render target (linear filtering, clamped), cleared to black. */
-  WebGLTexture(int width, int height);
+  /** RGBA8 render target (linear filtering, clamped), cleared to black. With
+      @a half_float an RGBA16F target (FSR's EASU output has negative lobes
+      that an 8-bit target would clip); get_framebuffer() is 0 when the
+      browser cannot render to it. */
+  WebGLTexture(int width, int height, bool half_float = false);
   ~WebGLTexture() override;
 
   void reload(const SDL_Surface& image) override;
@@ -144,7 +147,14 @@ private:
     Draws are recorded into a per-pass vertex arena (merging consecutive
     draws with identical state) and replayed at the end of the pass with one
     buffer upload. Passes: lightmap (offscreen, ambient color plus additive
-    lights) then screen; the screen pass multiplies the lightmap in. */
+    lights) then screen; the screen pass multiplies the lightmap in.
+
+    FSR 1.0 (Options > FSR) is ported to GLSL ES 3.0 and, like the SDL_GPU
+    and WebGPU renderer, applies to the world only. With it on, the screen
+    pass is split in two: the world renders into an offscreen target at the
+    reduced scale (EASU upscales it into a half-float target, RCAS sharpens
+    that into the window), then the UI (HUD, menus, text) draws on the window
+    at native resolution. The colorblind pass, when on, runs last over both. */
 class WebGLVideoSystem final : public SDLBaseVideoSystem
 {
 public:
@@ -163,6 +173,8 @@ public:
   const Viewport& get_viewport() const override { return m_viewport; }
   void apply_config() override;
   void flip() override;
+  bool ui_split_active() const override;
+  void begin_ui_phase() override;
   void on_resize(int w, int h) override;
 
   void set_vsync(int mode) override;
@@ -210,6 +222,14 @@ private:
   void upload_arena(Uint32& base_vertex);
   void ensure_backdrop(int width, int height);
   void run_color_transform();
+  /** Compile the FSR programs and probe half-float rendering (once). */
+  void prepare_fsr();
+  /** Create or resize the scene and intermediate targets for this frame. */
+  bool ensure_fsr_targets();
+  /** EASU (when upscaling) and RCAS of the finished world into the window. */
+  void run_fsr_chain();
+  /** Fullscreen triangle with the program already in use. */
+  void draw_fsr_pass(GLuint source, GLuint target_fb, int width, int height);
   void queue_lightmap_readback(int width, int height);
   void poll_lightmap_readback();
   void release_readback();
@@ -219,6 +239,26 @@ private:
   GLuint m_post_program; // colorblind post pass, built on first use
   GLuint m_post_vao;
   bool m_post_failed;
+  // FSR 1.0 (see prepare_fsr()). m_fsr_ready: programs built, upscale needs
+  // m_fsr_half_float too. Scene target: reduced size, RGBA8. Mid target:
+  // window size, RGBA16F.
+  bool m_fsr_prepared;
+  bool m_fsr_ready;
+  bool m_fsr_half_float;
+  GLuint m_easu_program;
+  GLuint m_rcas_program;
+  GLint m_easu_source_uniform;
+  GLint m_easu_in_size_uniform;
+  GLint m_easu_out_size_uniform;
+  GLint m_rcas_source_uniform;
+  GLint m_rcas_sharp_uniform;
+  GLint m_rcas_enabled_uniform;
+  std::unique_ptr<WebGLTexture> m_fsr_scene;
+  std::unique_ptr<WebGLTexture> m_fsr_mid;
+  int m_fsr_scene_width;
+  int m_fsr_scene_height;
+  bool m_split_frame;  // this frame: world phase then UI phase
+  bool m_ui_phase;     // the UI phase of a split frame is recording
   GLint m_post_source_uniform;
   GLint m_post_rows_uniform[3];
   GLuint m_vao;

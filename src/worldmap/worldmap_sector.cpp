@@ -217,6 +217,9 @@ WorldMapSector::draw_status(DrawingContext& context)
 {
   context.push_transform();
   context.set_translation(Vector(0, 0));
+  // The status line and messages are text over the map: native resolution
+  // when the FSR upscale is on, even for the ones at LAYER_FOREGROUND1.
+  context.set_ui(true);
 
   if (!m_tux->is_moving()) {
     LevelTile* level = at_object<LevelTile>();

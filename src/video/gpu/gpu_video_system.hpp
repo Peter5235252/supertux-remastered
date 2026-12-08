@@ -45,7 +45,10 @@ class TextureManager;
     copy pass, then the render pass opens once and replays the draws,
     merging neighbours with identical state. Per frame: optional lightmap pass,
     screen pass (lightmap composited with Blend::MOD), FSR/HDR post passes,
-    blit to the swapchain. There is no separate backbuffer renderer: the
+    blit to the swapchain. With FSR on, the screen pass is split in two: the
+    world phase renders at the reduced scale and is upscaled (EASU, RCAS),
+    then the UI phase renders at native resolution on top of it, and the
+    colorblind/HDR output transform (if any) runs last over both. There is no separate backbuffer renderer: the
     backdrop for blurred fills is a copy of the scene target taken on
     demand (ensure_backbuffer_copy()). */
 class GPUVideoSystem final : public SDLBaseVideoSystem
@@ -65,6 +68,8 @@ public:
   virtual const Viewport& get_viewport() const override { return m_viewport; }
   virtual void apply_config() override;
   virtual void flip() override;
+  virtual bool ui_split_active() const override;
+  virtual void begin_ui_phase() override;
   virtual void on_resize(int w, int h) override;
 
   virtual void set_vsync(int mode) override;
@@ -140,11 +145,19 @@ public:
   void report_dropped_draw();
   SDL_GPUTextureFormat swapchain_format() const;
   void ensure_post_targets();
-  void run_post_chain();
+  /** Split frame: EASU (when upscaling) and RCAS of the finished world into
+      the native-resolution UI target. */
+  void run_world_chain();
+  /** Unsplit frame with only the colorblind transform: scene -> presentation
+      target through the RCAS shader with sharpening skipped. */
+  void run_output_transform_only();
+  /** @a sharpen: RCAS sharpening (else the source passes through).
+      @a output_transform: colorblind matrix and HDR encode (the last pass
+      of a frame; never the world-only RCAS of a split frame). */
   void run_post_pass(bool easu,
                      SDL_GPUTexture* src, Uint32 src_w, Uint32 src_h,
                      SDL_GPUTexture* dst, Uint32 dst_w, Uint32 dst_h,
-                     float stops = 0.0f);
+                     float stops = 0.0f, bool sharpen = true, bool output_transform = true);
   /** True between begin_screen_pass()/begin_lightmap_pass() and
       end_screen_pass(): draws can be recorded. */
   bool is_recording() const { return m_recording; }
@@ -163,21 +176,25 @@ public:
 
   /** FSR 1.0: render scale from config (1.0 when off/sharpen-only). */
   float fsr_render_scale() const;
-  /** True when any post pass runs (upscale and/or sharpen). */
+  /** True when any post pass runs (upscale and/or sharpen, or the
+      colorblind transform alone). */
   bool fsr_post_active() const;
   /** True when EASU upscaling runs (render scale < 1). */
   bool fsr_upscale_active() const;
 
-  /** Size the scene is rendered at (scaled when upscaling, else swapchain). */
+  /** Size of the target draws are recorded for right now: the lightmap, the
+      reduced-resolution scene (world phase with FSR on, or the full-size
+      scene target of an unsplit colorblind frame), else the swapchain size
+      (FSR off, and the UI phase). */
   Uint32 render_target_width() const
   {
     if (m_lightmap_pass) return m_active_w;
-    return (fsr_post_active() && m_scene_w > 0) ? m_scene_w : m_swap_w;
+    return (m_scene_active && !m_ui_phase && m_scene_w > 0) ? m_scene_w : m_swap_w;
   }
   Uint32 render_target_height() const
   {
     if (m_lightmap_pass) return m_active_h;
-    return (fsr_post_active() && m_scene_h > 0) ? m_scene_h : m_swap_h;
+    return (m_scene_active && !m_ui_phase && m_scene_h > 0) ? m_scene_h : m_swap_h;
   }
   /** Viewport rect mapped into render-target pixels (the whole
       texture while the lightmap pass is open). */
@@ -244,6 +261,27 @@ private:
   Uint32 m_present_h;
   SDL_GPUTextureFormat m_present_format;
   void ensure_present_target();
+  // Split frames with a final output transform (colorblind and/or HDR):
+  // the world and UI are composed here at native size, then one pass
+  // writes m_present_target. Allocated on first need.
+  SDL_GPUTexture* m_compose_target;
+  Uint32 m_compose_w;
+  Uint32 m_compose_h;
+  SDL_GPUTextureFormat m_compose_format;
+  void ensure_compose_target();
+  // Per-frame mode, decided in begin_frame() so a config change mid-frame
+  // cannot mix two layouts. m_split_frame: world + UI phases. m_final_pass:
+  // split frame whose last step is the output transform. m_scene_active:
+  // screen draws go to the scene target (until the UI phase starts).
+  bool m_split_frame;
+  bool m_final_pass;
+  bool m_scene_active;
+  bool m_ui_phase;
+  /** Where the UI phase draws (and RCAS of the world writes). */
+  SDL_GPUTexture* ui_target() const
+  {
+    return m_final_pass ? m_compose_target : m_present_target;
+  }
   bool m_screen_pass_begun;
   bool m_lightmap_pass;
   bool m_dropped_draw_reported;
