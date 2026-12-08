@@ -92,7 +92,7 @@ export function Hero() {
             </button>
             <a href="wasm/supertux2.html" className="button button--glass button--hero">
               <Play size={16} />
-              Play in Browser (WebGL 2)
+              Play in Browser (WebGPU or WebGL 2)
             </a>
             <a href="#worlds" className="button button--glass button--hero">
               Explore the worlds

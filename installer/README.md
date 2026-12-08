@@ -64,7 +64,7 @@ loader. The game ships its own SDL3_image/SDL3_ttf.
   unverified and prints the computed SHA-256.
 - The installer bundles SDL3_image 3.4.8 and SDL3_ttf 3.2.2 builds from Arch
   Linux. Both are zlib-licensed. See `THIRD_PARTY_NOTICES.md`.
-- The game itself is GPL-3.0-or-later; data is CC-BY-SA. See the repository root
+- The game itself is under the GPL-3.0 (see `ATTRIBUTION.md` for the mixed header situation); data is CC-BY-SA. See the repository root
   for attribution and the AI disclosure.
 
 The release binary and its `SHA256SUMS` are built by `.github/workflows/installer.yml`

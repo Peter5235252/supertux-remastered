@@ -1,4 +1,9 @@
-# Contributing to SuperTux
+# Contributing to SuperTux Remastered
+
+This is an independent fork of SuperTux. Issues and pull requests for it go to
+<https://github.com/Peter5235252/supertux-remastered>; problems that also exist
+in upstream SuperTux can additionally be reported at
+<https://github.com/SuperTux/supertux>.
 
 ## Bug reports
 
@@ -17,8 +22,10 @@
 
 Please include the following details in your issue report so that we can investigate:
 
-- The SuperTux version you're using, as printed in the bottom left corner of the
-  menu or in `supertux2 -v`.
+- The SuperTux version you're using, as printed by `supertux2 --version` (it
+  includes the commit hash). The game does not show it in the window title or the menu.
+- The renderer in use (Options > Video > Change Video System names it; in the
+  browser add the `?renderer=` value you used) and your GPU and driver.
 - Details about your kernel, operating system and distribution, including name
   and version details.
 - If possible, provide steps to reproduce your issue.
@@ -42,7 +49,9 @@ Please use [Transifex](https://explore.transifex.com/arctic-games/supertux/) to 
 ## Pull requests
 
 - No duplicate pull requests, please.
-- Please test your code to see if it works correctly. If the pull request
+- Please test your code to see if it works correctly. `tools/local-build.sh
+  test-build` builds with `-DBUILD_TESTING=ON` and runs the unit tests (see
+  [docs/building-locally.md](docs/building-locally.md)); CI runs them too. If the pull request
   is untested or work-in-progress, please mention that.
 - Pull requests importing translation updates from Transifex are, unless requested
   by a contributor, not very welcome.
@@ -64,4 +73,4 @@ Please use [Transifex](https://explore.transifex.com/arctic-games/supertux/) to 
 - No merge commits inside pull requests. Use `git-rebase` to keep your branch
   up-to-date.
 - To make it easier for everyone, don't make a pull request pulling your fork's
-  `master` branch.
+  `main` branch.

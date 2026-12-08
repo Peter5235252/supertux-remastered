@@ -1,8 +1,11 @@
 # WebGPU renderer (WebAssembly)
 
-Status: Phase 4b (parity checks done in headless Chromium on SwiftShader). The WASM
-build has two renderers: WebGPU (new) and WebGL 2 (existing, unchanged). The browser
-picks one at startup and falls back automatically. Native builds are not affected.
+Status: Phase 4 is complete (4a renderer, 4b parity checks, 4c CI smoke runs); every
+check was done in headless Chromium on SwiftShader, none on a real GPU. The WASM
+build has two renderers: WebGPU and WebGL 2 (the older, hand-written one, which has
+since gained lighting, effects parity and batching, and the Phase 5c colorblind pass).
+The browser picks one at startup and falls back automatically. Native builds are not
+affected. Select one by hand with the `?renderer=` URL parameter (below).
 
 ## Decision: SDL_GPU on WebGPU through XDL_wgpu
 
@@ -52,7 +55,9 @@ requests), and the page must be a secure context (https or localhost).
 
 ## Renderer selection and fallback
 
-Order: URL `?renderer=webgl2` or `?renderer=webgpu` wins; otherwise WebGPU is
+Order: URL `?renderer=webgl2` or `?renderer=webgpu` wins (`?renderer=auto`, the
+default, and any other value mean "choose"; only the query string is read, a
+`#webgl2` hash does nothing); otherwise WebGPU is
 used if all of these hold, else WebGL 2:
 
 1. `navigator.gpu` exists;

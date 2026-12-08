@@ -21,8 +21,9 @@ and build the game.
 - Maybe kick -lc++ out within cmake for each pkg-config output? Or just talk
   with vcpkg upstream to fix this nonsense
   
-- You are somewhat encouraged to download our Nightly APKs (if you just want to
-  play the game) or look at our CI files for reference. Seriously, this is not
+- You are somewhat encouraged to download the APKs from the `test-build`
+  release (if you just want to play the game; CI publishes them only once the
+  signing secrets are set) or look at our CI files for reference. Seriously, this is not
   an easy task, despite the effort put into making this simple.
   
   If you've heed that warning, pop into the `#supertux` @ libera IRC if you want

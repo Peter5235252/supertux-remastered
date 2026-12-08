@@ -1,6 +1,6 @@
-.TH SUPERTUX2 6 "January 22, 2026" "SuperTux 0.7.0" "Games"
+.TH SUPERTUX2 6 "December 8, 2026" "SuperTux Remastered" "Games"
 .SH NAME
-supertux2 \- SuperTux, a classic jump'n'run platformer featuring Tux
+supertux2 \- SuperTux Remastered, a classic jump'n'run platformer featuring Tux
 .SH SYNOPSIS
 .B supertux2
 .RI [ options ]
@@ -12,7 +12,8 @@ supertux2 \- SuperTux, a classic jump'n'run platformer featuring Tux
 .RI [ options ] " worldmap.stwm"
 .br
 .SH DESCRIPTION
-SuperTux is a classic style 2D platform game.
+SuperTux Remastered is an independent remaster of the classic style 2D
+platform game SuperTux.
 Run and jump through multiple worlds, fighting off enemies by jumping
 on them, bumping them from below or tossing objects at them, grabbing
 power-ups and other stuff on the way.
@@ -58,19 +59,22 @@ Run SuperTux with given aspect ratio (eg. \-a 4:3)
 Reset video settings to default values (\-g 800x600 \-a auto \-w) 
 .TP
 .B \-\-renderer RENDERER
-Render the game using the specified video renderer. Valid values are sdl, opengl20, opengl33, and auto (the default). 
+Video backend. Only the SDL_GPU renderer exists: "gpu" selects it, and the legacy
+names sdl, auto, opengl, opengl20, opengl33, opengl33core and opengl_auto are accepted as
+aliases for it. (Native builds use Vulkan, Direct3D 12 or Metal; the browser build
+picks WebGPU or WebGL 2 itself, see \fB?renderer=\fR on the web page.)
 .TP
-.B \-\-disable\-sound
+.B \-\-disable\-sound, \-\-disable\-sfx
 Disable sound effects
 .TP
 .B \-\-disable\-music
 Disable music
 .TP
-.B \-\-edit\-level
+.B \-\-edit\-level, \-\-editor
 Open given level in editor
 .TP
 .B \-\-resave
-Loads given level and saves it
+Load given level and save it
 .TP
 .B \-\-show\-fps
 Display framerate in levels
@@ -91,19 +95,16 @@ Enable Christmas mode outside Christmas times
 Disable Christmas mode during Christmas times
 .TP
 .B \-\-developer
-Enable developer features
-.TP
-.B \-s, \-\-debug\-scripts
-Enable script debugger.
+Switch on developer features
 .TP
 .B \-\-spawn\-pos X,Y
-Where in the level to spawn Tux. Only used if [level] is specified.
+Where in the level to spawn Tux. Only used if a level is specified.
 .TP
 .B \-\-sector SECTOR
 Spawn Tux in SECTOR
 .TP
 .B \-\-spawnpoint SPAWNPOINT
-Spawn Tux in SPAWNPOINT
+Spawn Tux at SPAWNPOINT
 .TP
 .B \-\-datadir DIR
 Set the directory for the games datafiles

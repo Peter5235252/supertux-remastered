@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** Phase 6 done; next is Phase 7 (docs truth pass).
+**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7 are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -17,7 +17,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
 | 5 | UX, editor, accessibility, localization | Done (5a to 5d; see deferred items under Phase 5) |
 | 6 | Gameplay polish and content | Done (6a, 6b). Deferred: World 4 levels, ice friction retune, `ispy` placement, human playtest of World 3 |
-| 7 | Docs truth pass | Not started |
+| 7 | Docs truth pass | Done |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -154,9 +154,23 @@ Session handoff: [session-summary.md](session-summary.md).
   - Validation: `tests/unit/level_data_test.cpp` parses every `.stl` and `.stwm` in `data/levels` with the game's reader and checks every sector object against the object factory (this also guards the existing levels), that worldmap level files exist, and that each World 3 level has a spawnpoint `main`, a solid tilemap and an end trigger. The real `LevelParser` needs a video system (it loads sprites), so it cannot run in a unit test; instead each new level and the World 3 worldmap were loaded in the real game headless (`supertux2 <file>` with the smoke harness, no warnings logged) and screenshots taken. A grid reachability check (walk, step up 1, jump up 3 and 3 tiles across, drop) confirmed that the end trigger is reachable from the spawn in all five levels.
   - **The new levels are machine built and have never been played by a person.** Enemy placement, difficulty, secret areas and the feel of the Willowisp respawn all need human playtesting before release.
 
-## Phase 7
+## Phase 7: Docs truth pass (Done)
 
-Not started. See [improvement-plan.md](improvement-plan.md).
+- **7, docs truth pass** (pending): every user and contributor doc was checked claim by claim against the code, CI workflows and scripts. A link checker over all relative links and anchors in tracked `.md` files found nothing broken apart from one anchor case (`README.md#Community`). `supertux2 --help` was compared with the man page and the docs. No game code changed (help text included), so no new smoke run was needed; the native build, `test-build` and ctest were rerun at the end.
+  - False or stale claims fixed:
+    - README: the WASM renderer was described as WebGL 2 only (it is WebGPU with WebGL 2 fallback, `?renderer=`); "commit hash from the window title" (the title is just "SuperTux"; the hash is in `supertux2 --version`); "HDR is included" (only when the display reports it, never in the browser); upstream stable releases presented as this fork's; no Android or browser notes, no real minimum requirements, nothing on accessibility, language, worlds or the editor; "signed framework" wording for the macOS package test.
+    - INSTALL: upstream nightlies at `download.supertux.org` and the upstream Actions page (replaced by the `test-build` release); "Ubuntu 22.xx or later" with `libsdl3-dev` (SDL3 packages need Ubuntu 26.04, as in CI); `--recursive` submodule advice without the XDL_wgpu cost; upstream clone URL on the Windows path; `README.md#Community` anchor case; no CMake, compiler or SDL version statement; no mention of the browser build or tests.
+    - CONTRIBUTING: version "printed in the bottom left corner of the menu" (no such text exists); `master` branch; no mention of tests or the renderer to report.
+    - Man page: `--debug-scripts` (removed in 5a); `--renderer` values `sdl, opengl20, opengl33` (only `gpu` exists, legacy names are aliases); missing `--disable-sfx` and `--editor` aliases; title and version said 0.7.0.
+    - `docs/building-locally.md`: said the `binaries.yml` smoke step cannot pass because it lacks `--verbose` (it passes it); listed `SDL_SavePNG` as a submodule (it is vendored); shader section omitted WGSL.
+    - `docs/webgpu.md`: status was "Phase 4b"; called WebGL 2 "unchanged"; did not say that a `#webgl2` hash is not read (only `?renderer=`).
+    - `CHANGELOG-FORK.md`: no entries after 2026-10-31; "published at `website/public/downloads/`" (nothing is committed any more); "Planned next" (KosmicKrisp bundling, 4K textures) was long overtaken.
+    - `ATTRIBUTION.md`: "Contribute > Credits" (the menu entry is "Credits"); a leftover paragraph about the AI-upscaled set, HDR groundwork and a planned Vulkan rewrite; "GPL-3.0-or-later" for all code (a few files say GPL-2-or-later; now stated plainly); XDL_wgpu missing from the third-party list.
+    - `AI_DISCLOSURE.md`: said nothing player-facing was AI-made and named only OpenCode; now covers the December pass and the script-built World 3 levels.
+    - `NEWS.md` (upstream notes, now labelled as such), `mk/android/README.md` ("Nightly APKs" now points at the release), `tests/README.md` (ctest and the harness), `installer/README.md` (licence line), website hero button text ("WebGL 2" now "WebGPU or WebGL 2").
+  - Checked and left as is: `docs/android-signing.md` (matches `android.yml` and `build.gradle`), `installer/README.md` and `website/README.md` (installer built in CI and uploaded to the release, nothing committed), emsdk 6.0.3 (matches `wasm.yml` and `local-build.sh`), SDL versions, the CI step list in `docs/webgpu.md` (matches `wasm.yml`), workflow badges (every workflow exists), the user directory in the man page.
+  - Not verified (no network or hardware): the external links (GitHub URLs, forum, Discord), the Pages URL of the browser build, and any claim that depends on a CI run on GitHub.
+  - License: not resolved. Docs now say `LICENSE.txt` is GPL-3.0, that a few files carry GPL-2-or-later headers, and that the choice is open.
 
 ## Commit log
 
@@ -189,15 +203,43 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
 | ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
 | 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
+| pending | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
 
 ## Open decisions for the owner
 
-- Android signing key: generate one and add the four repo secrets, following [android-signing.md](android-signing.md) (Phase 2c). Until then, Android builds aren't published.
-- Translations: completion percent is shown and locales under 50% are hidden by default (done in 5d). Still open: machine-translate the low locales and the new 5a to 5d strings, or leave them English until Transifex catches up.
-- World 3 and World 4 (Phase 6b): the five World 3 levels were built by a script and have never been played by a person; they need playtesting for difficulty, enemy placement and the Willowisp respawn. World 4 is still a placeholder and hidden from world select; decide whether to build it, keep it hidden, or delete the empty directory. World 2 now ends in a teleporter to World 3 (it used to show "To be continued...").
-- Coin drain speed change in Phase 1 Track C.
-- Ice friction (Phase 6a): constants exposed in `player.cpp` but not retuned; Tux still stops/starts oddly on ice per `ICE_FRICTION_MULTIPLIER = 0.1` and needs a playtest before any change. Terminal fall speed of 1100 px/s (6a) and the kept instant 100 px/s walk start are also worth a feel check.
-- Regenerated Metal (MSL) and D3D12 (DXIL) shaders need a test on a Mac and a Windows machine.
-- `CMakeLists.txt` carries a GPL-2-or-later header while `LICENSE.txt` is GPL-3. Not contradictory, but worth a deliberate choice.
-- Phase 2b to 2d CI changes are only proven by a run on `main` (or a manual dispatch of each workflow on this branch, which won't publish since publishing is main-only).
-- WebGPU, from Phase 4b: implement displacement (water/heat refraction) on all renderers or leave it off; blur is editor-only with fancy_gfx, fine or not; align WebGL 2's brighter caves to native; keep WebGPU as the browser default given SwiftShader-only testing (frames are now dropped when GPU-bound).
+Collected from every phase and deduplicated. Nothing here blocks the code; each is a call or a test only a person can make.
+
+**Release and CI**
+
+- Android signing key (Phase 2c): generate one and add the four repo secrets, following [android-signing.md](android-signing.md). Until then, Android builds are not published.
+- CI proof on `main` (Phases 2b to 2e, 4c): the workflow changes (`binaries.yml` publish job, Windows, macOS signing, `ci.yml`, `lint.yml` with clang-tidy, `shaders.yml`, `installer.yml`, the `wasm.yml` renderer smoke steps) are only proven locally. Push to `main`, or dispatch each workflow by hand (a dispatch on this branch will not publish, since publishing is main-only).
+- Metal (MSL) and Direct3D 12 (DXIL) shaders (Phases 2e, 3, 5c): regenerated and compiled but never run; they need one run each on a Mac and a Windows machine.
+
+**License and disclosure**
+
+- GPL-2-or-later headers vs. the GPL-3 `LICENSE.txt` (`CMakeLists.txt`, a few `mk/cmake` files, `src/math/aatriangle.cpp`, `src/object/player.cpp`, `src/util/reader.cpp`, `tests/unit/st_assert.hpp`, some tools). Not contradictory, but choose deliberately: relicense those headers, or keep them and state the split. The docs describe the current state only.
+- AI disclosure for World 3 (Phase 7): the five levels were laid out by a script. Decide whether that needs a disclosure for any storefront release; `AI_DISCLOSURE.md` says the question is open.
+
+**Gameplay and content**
+
+- World 3 (Phase 6b): playtest all five levels (difficulty, enemy placement, secrets, the Willowisp respawn).
+- World 4 (Phase 6b): build it, keep the placeholder hidden, or delete the empty directory. `ispy` is still placed in no level.
+- Coin drain (Phase 1C): overtime drain is 1 coin per second instead of 5; revert if the fast drain is preferred.
+- Feel check (Phase 6a): ice friction (`ICE_FRICTION_MULTIPLIER = 0.1`; the constants are named but not retuned), terminal fall speed of 1100 px/s, and the kept instant 100 px/s walk start.
+
+**WebGPU and the browser (Phase 4b)**
+
+- Implement displacement (water and heat refraction) on all renderers, or leave it off.
+- Blur is editor-only with Fancy Effects: fine or not.
+- Align WebGL 2's brighter cave ambient to native, or leave it.
+- Keep WebGPU as the browser default. Testing was SwiftShader only (Chromium) and frames are dropped when GPU-bound; decide after a real-GPU comparison.
+
+**Localization and accessibility (Phases 5c, 5d)**
+
+- Translation strategy: machine-translate the low-completion locales and the new 5a to 5d strings, or leave them English until Transifex catches up; and whether to regenerate `messages.pot` automatically in CI (the old translation workflows were deleted in 2b).
+- Deferred scope: a rebindable default (SDL gamepad) mode, flashes scripted inside levels (`Effect.fade_*`, tile electrify, badguy light flicker), controller rumble.
+
+**Housekeeping (optional)**
+
+- Leftovers from the upstream tree: `tools/upload_supertux_wiki.sh` (uploads to the upstream wiki) and the `external/shared-modules` submodule (Flathub modules; Flatpak was removed). Delete if unwanted.
+- Refresh the private "SuperTux Remastered WebGPU preview" artifact; the staging scripts did not survive the session (see [session-summary.md](session-summary.md)).

@@ -35,8 +35,8 @@ Incremental rebuild after editing `src/`: `ninja -C build supertux2` (or
 `tools/local-build.sh native`). New `.cpp` files are picked up automatically
 (`CONFIGURE_DEPENDS` globs). A clean build takes about 4 minutes on 4 cores.
 
-Submodules `tinygettext`, `sexp-cpp`, `simplesquirrel`, `SDL_ttf` and `SDL_SavePNG`'s
-sources are needed. `XDL_wgpu` (with its nested `SDL` and `SDL_image`) is needed only for
+Submodules `tinygettext`, `sexp-cpp`, `simplesquirrel` and `SDL_ttf` are needed (`SDL_SavePNG`
+is vendored in the tree, not a submodule). `XDL_wgpu` (with its nested `SDL` and `SDL_image`) is needed only for
 WebAssembly. Do not `submodule update --recursive`; the nested trees are huge.
 
 Run the game from the build tree (data is found via the source tree):
@@ -89,15 +89,13 @@ no coin/time HUD; the HUD only shows in levels entered from a world map.
 
 Note `--verbose` is required for the log checks. `SDL_GPU driver: vulkan` and
 `[autotest] ... frames drawn` are `log_info` lines, hidden at the default warning
-level; `binaries.yml` currently greps for them without `--verbose` (see
-`src/supertux/command_line_arguments.cpp:176-183`), so that CI step looks like it
-cannot pass as written.
+level; the smoke step in `binaries.yml` passes `--verbose` for that reason.
 
 ## Shaders (only when editing `data/shader/*.vert` / `*.frag`)
 
 The GPU renderer loads precompiled shaders that are committed next to their GLSL
-sources: SPIR-V (`.spv`, Vulkan), MSL (`.msl`, Metal) and DXIL (`.dxil`, Direct3D 12).
-You do not need any shader tools to build or run the game. After changing GLSL, run
+sources: SPIR-V (`.spv`, Vulkan), MSL (`.msl`, Metal), DXIL (`.dxil`, Direct3D 12) and WGSL
+(`.wgsl`, WebGPU in the browser). You do not need any shader tools to build or run the game. After changing GLSL, run
 `tools/build_shaders.sh` and commit the regenerated files; `tools/build_shaders.sh --check`
 (also run by the `Shaders` CI workflow) fails if the committed files are stale. Needed:
 
@@ -110,8 +108,8 @@ You do not need any shader tools to build or run the game. After changing GLSL, 
   Point the script at it with `DXC=/path/to/bin/dxc LD_LIBRARY_PATH=/path/to/lib`.
 
 On Ubuntu 24.04: `sudo apt install glslc spirv-cross spirv-tools`. The output depends
-on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1)
-(and naga 31.0.1) if you want the check to pass.
+on tool versions, so use those (glslc 2023.8, spirv-cross 2021.01.15, dxc 1.8.2505.1,
+naga 31.0.1) if you want the check to pass.
 
 ## WebAssembly
 

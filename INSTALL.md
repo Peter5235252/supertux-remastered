@@ -1,11 +1,11 @@
 Install instructions for SuperTux - <https://supertux.org/>
 ====================================================================
-Last update: May 4, 2025
+Last update: December 2026 (SuperTux Remastered)
 
 Categories:
 - [Binaries](#binaries)
   - [Releases](#releases)
-  - [Nightlies](#nightlies)
+  - [Test builds](#test-builds)
 - [Compiling](#compiling)
   - [Requirements](#requirements)
   - [Unix and Unix-like (Linux/MacOS/\*BSD)](#linuxunix-using-cmake)
@@ -16,24 +16,25 @@ Binaries
 
 ### Releases
 
-We try to provide precompiled binaries of SuperTux for a number of
-platforms. You should check <https://supertux.org/download.html>
-for the packages and instructions on how to install them. If there are
-no prebuilt binaries for your platform, then you might still be able
-to compile the source code yourself. In this case read the next
-sections.
+This fork has no stable releases. Upstream SuperTux provides precompiled
+binaries of its releases at <https://supertux.org/download.html>. For this
+fork, use the rolling test builds (next section). If there are no prebuilt
+binaries for your platform, then you might still be able to compile the source
+code yourself. In this case read the next sections.
 
-### Nightlies
+### Test builds
 
-We also provide binaries automatically generated as code is added to the
-repository. These are built using GitHub Actions and are generally used to
-validate code quality, but as they produce binaries, those can be downloaded
-and installed like any release. You may find the nightlies at
-<https://download.supertux.org/>.
+Binaries are generated automatically whenever code lands on `main`. The
+`Game Binaries` and `Android` workflows build them with GitHub Actions and the
+`test-build` release holds the newest ones: Linux portable tarball, Windows
+portable zip, macOS universal tarball, and (once signing secrets exist)
+Android APKs. See the [README](README.md#download-and-play-test-builds) for
+one-line install commands. The `WebAssembly` workflow publishes the browser
+build to GitHub Pages.
 
-Alternatively, if you have a GitHub account, you may find nightlies directly on GitHub
-[here](https://github.com/SuperTux/supertux/actions/workflows/); click on any entry in the list on
-the right (topmost = most recent), then scroll down to the Artifacts section.
+Alternatively, if you have a GitHub account, you may find per-run artifacts on the
+[Actions page](https://github.com/Peter5235252/supertux-remastered/actions/workflows/);
+click on any entry in the list, then scroll down to the Artifacts section.
 Note that this only works if you are logged in to GitHub.
 
 Compiling
@@ -46,7 +47,15 @@ Compiling
 To build SuperTux from source, you need to have a number of tools and
 libraries installed.
 
-One of these tools is CMake, preferrably with the latest version.
+One of these tools is CMake (3.22 or newer, as `CMakeLists.txt` requires; the
+latest version is preferred). A C++17 compiler is needed (CI builds with GCC on
+Linux, MSVC on Windows and Apple Clang on macOS).
+
+SDL3, SDL3_image and SDL3_ttf are required. CI and the local harness use SDL
+3.4.x (vcpkg currently resolves SDL 3.4.22, SDL_image 3.4.10, SDL_ttf 3.2.2);
+the code has guards for SDL 3.2.x but older than 3.4 is not tested. Rendering
+goes through SDL_GPU, so a Vulkan (Linux), Direct3D 12 (Windows) or Metal
+(macOS) capable driver is needed to play.
 
 The libraries are listed in the [vcpkg manifest file](vcpkg.json).
 - On Linux, install the development package for all of those libraries.
@@ -56,11 +65,11 @@ The libraries are listed in the [vcpkg manifest file](vcpkg.json).
 - On Windows, you can use vcpkg with the `x64-windows` or `x86-windows` triplet.
 
 **Note:** If you are having issues compiling SuperTux, feel free to
-report issues to our bug tracker on GitHub, or contact us on [IRC or Discord](README.md#Community).
+report issues to our bug tracker on GitHub, or contact us on [IRC or Discord](README.md#community).
 
 For ease of use, here are some installation lines for some Linux distributions:
 
-- Ubuntu 22.xx or later:
+- Ubuntu 26.04 or later (earlier releases ship no SDL3 packages; on Ubuntu 24.04 build SDL3 from source as `tools/local-build.sh deps` does, see [docs/building-locally.md](docs/building-locally.md)):
   ```
   sudo apt-get update && sudo apt-get install -y cmake build-essential libogg-dev libvorbis-dev libopenal-dev libsdl3-dev libsdl3-image-dev libfreetype6-dev libraqm-dev libcurl4-openssl-dev libharfbuzz-dev libfribidi-dev libglm-dev zlib1g-dev libfmt-dev libsdl3-ttf-dev libphysfs-dev
   ```
@@ -84,8 +93,10 @@ following steps:
 1. `cd` to the directory where you unpacked the SuperTux source
    archive, i.e. to the directory containing `src` and `data`.
 
-2. If you cloned this Supertux repo using git run `git submodule
-   update --init --recursive` to fetch/update submodules.
+2. If you cloned this repo using git run `git submodule update --init`
+   to fetch/update submodules. `--recursive` also works but additionally
+   downloads the very large SDL trees nested inside `external/XDL_wgpu`, which
+   only the WebAssembly build uses (CI does use `--recursive`).
    (If you got this version of Supertux from an archive,
    submodules should already be included in the package.)
 
@@ -108,14 +119,18 @@ following steps:
   - If you want to install it to your system, you can run
     `cmake --install .` with superuser privileges.
 
+To build the browser version, see "WebAssembly" in
+[docs/building-locally.md](docs/building-locally.md) (emsdk 6.0.3, pinned in
+`.github/workflows/wasm.yml`). Unit tests: `-DBUILD_TESTING=ON`, see
+[tests/README.md](tests/README.md).
+
 Here are some SuperTux specific CMake options:
 
 - `-DBUILD_DOCUMENTATION=ON`
   : Enables building documentation. Requires downloading and installing
   [Doxygen](https://www.doxygen.nl/index.html) as an additional dependency.
-  You may build documentation after building SuperTux by running
-  "doxygen docs/Doxyfile" from the build directory, and by opening
-  "docs/doxygen/html/index.html".
+  Adds the `supertux2_doc` target (`cmake --build . --target supertux2_doc`),
+  or run "doxygen docs/Doxyfile" from the build directory.
 
 - `-DENABLE_DISCORD=ON`
   : Enables compiling the Discord integration in SuperTux. You may re-disable
@@ -165,7 +180,7 @@ Follow the steps to installing vcpkg.
 
 Once dependencies are installed:
 
-1. Unpack the SuperTux source pack or get the source with git (`git clone --recurse-submodules https://github.com/SuperTux/supertux.git`).
+1. Unpack the SuperTux source pack or get the source with git (`git clone --recurse-submodules https://github.com/Peter5235252/supertux-remastered.git`).
 
 2. Create a new, empty `build` folder.
 

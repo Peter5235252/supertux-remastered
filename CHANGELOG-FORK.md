@@ -1,5 +1,47 @@
 # Fork Changelog
 
+## 2026-12 — Improvement pass (phases 0 to 7)
+
+Details, hashes and open decisions are in [docs/progress.md](docs/progress.md).
+
+- **Build and tests:** `tools/local-build.sh` builds and smoke-tests native and
+  WebAssembly builds ([docs/building-locally.md](docs/building-locally.md)); the
+  unit test suite builds and runs (CI runs ctest on `main`).
+- **Fixes:** add-on and catalog downloads verify TLS again; file rename, process
+  spawning and null-check fixes; options-menu bugs; jump buffering; touch
+  controls, haptics and audio stream edge cases; editor save errors surface.
+- **CI and release:** one job publishes the rolling `test-build` release;
+  workflows that targeted upstream (`master`, translations, wiki, download
+  server) were deleted; Android signs with a persistent key from repository
+  secrets ([docs/android-signing.md](docs/android-signing.md)); `vcpkg.json` is
+  the single dependency list; shaders are reproducible (`tools/build_shaders.sh
+  --check`, `Shaders` workflow); the Linux installer fails closed without a
+  SHA-256 digest and is built in CI instead of committed; Flatpak, Nix, Guix and
+  `makedist.sh` packaging was removed.
+- **Rendering:** lighting, shrink-fade, MagicBlock readback, rounded corners and
+  blur on SDL_GPU; draw batching; WebGL 2 parity; smoother frame pacing. The
+  browser build now runs SDL_GPU on WebGPU (`external/XDL_wgpu`, WGSL generated
+  by naga) and falls back to WebGL 2 ([docs/webgpu.md](docs/webgpu.md)).
+- **UX:** script errors in the console, rebindable pause key, conflict prompts
+  and "Reset to Defaults" for keys; editor object copy/paste and a corrected
+  shortcut list; Options > Accessibility (colorblind modes, captions, text scale,
+  high-contrast HUD, Reduce Flashes, assist mode); language picker with
+  completion percent and a regenerated `messages.pot`. The inert script debugger
+  and the `--debug-scripts` option were removed.
+- **Gameplay and content:** exact line-of-sight raycast, AngryStone wall stop, a
+  terminal fall speed, dedicated sounds, 147 unused deprecated images removed;
+  world select hides worlds without playable levels, and World 3 "Tropical
+  Paradise" (five levels, script-built and not yet playtested) is reachable from
+  World 2.
+
+## 2026-11-01 — Android build and browser (WebGL 2) port
+
+- Android builds run on SDL_GPU/Vulkan, the APKs are published as release assets
+  (they exceed the Pages file limit) and the website installs them over WebUSB.
+- Added a WebGL 2 renderer for the WebAssembly build, a browser smoke test and a
+  loading screen. Development branding was removed from game artwork. The
+  README states the 4 GB minimum (8 GB recommended) for desktop and Android.
+
 ## 2026-10-31 — Website and a real Linux installer
 
 - Added `website/`: a React + Vite landing page with real 1920×1080 screenshots
@@ -9,8 +51,9 @@
   Linux. It downloads the `test-build` asset, verifies the GitHub SHA-256
   digest, unpacks the portable tree, bundles SDL3_image/SDL3_ttf, writes a
   desktop entry and uninstaller, and keeps a `--cli` fallback for advanced
-  users. The build is published at `website/public/downloads/` with a
-  `SHA256SUMS` file.
+  users. (Originally the binary was committed under `website/public/downloads/`;
+  it is now built by the `Linux installer` workflow and uploaded to the
+  `test-build` release with a `SHA256SUMS` file.)
 - Added GitHub Pages and Linux-installer workflows.
 - Verified on the CachyOS desktop (KDE Plasma, i5-8500, GTX 1660 SUPER), with a
   clean graphical install, a terminal install, the installed game launching
@@ -151,13 +194,9 @@ All times Europe/Budapest (UTC+2), 2026-10-11. Upstream base `b562c6c`
   fork banner. Pushed to private
   `github.com/Peter5235252/supertux-remastered`, branch `hd-hdr-experiment`.
 
-## Planned next
+## Plans from October 2026 that no longer apply
 
-1. Full texture set ingest from cloud run; in-engine QA pass.
-2. **macOS Vulkan bundling**: KosmicKrisp (Apple Silicon + macOS 26+)
-   with MoltenVK fallback, both shipped as ICDs in the .app bundle and
-   selected at startup (`src/supertux/mac_vulkan_select.cpp`,
-   `mk/macos-bundle-vulkan.sh`). No Metal/DX code — Vulkan everywhere.
-   Status (Oct 2026): implemented, untested (no Apple hardware in-house;
-   macOS marked beta pending a community tester).
-3. Performance/VRAM profiling of 4K set on low-end GPUs.
+The original "Planned next" list (ingesting the AI-upscaled texture set, bundling
+KosmicKrisp/MoltenVK on macOS, profiling 4K textures) was overtaken: the texture set
+was removed (2026-10-16) and macOS renders natively through Metal (2026-10-14).
+Current open work is tracked in [docs/progress.md](docs/progress.md).

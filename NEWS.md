@@ -1,6 +1,10 @@
 SuperTux Release and Development Notes
 ======================================
 
+These are the upstream SuperTux release notes, kept unmodified. They stop at
+upstream 0.7.0; changes made by SuperTux Remastered are in
+[CHANGELOG-FORK.md](CHANGELOG-FORK.md).
+
 SuperTux 0.7.0 (2026-03-15)
 ---------------------------
 The SuperTux Team is pleased to announce the stable release of version 0.7.0!
