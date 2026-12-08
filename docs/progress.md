@@ -156,7 +156,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Phase 7: Docs truth pass (Done)
 
-- **7, docs truth pass** (pending): every user and contributor doc was checked claim by claim against the code, CI workflows and scripts. A link checker over all relative links and anchors in tracked `.md` files found nothing broken apart from one anchor case (`README.md#Community`). `supertux2 --help` was compared with the man page and the docs. No game code changed (help text included), so no new smoke run was needed; the native build, `test-build` and ctest were rerun at the end.
+- **7, docs truth pass** (5b74a6d): every user and contributor doc was checked claim by claim against the code, CI workflows and scripts. A link checker over all relative links and anchors in tracked `.md` files found nothing broken apart from one anchor case (`README.md#Community`). `supertux2 --help` was compared with the man page and the docs. No game code changed (help text included), so no new smoke run was needed; the native build, `test-build` and ctest were rerun at the end.
   - False or stale claims fixed:
     - README: the WASM renderer was described as WebGL 2 only (it is WebGPU with WebGL 2 fallback, `?renderer=`); "commit hash from the window title" (the title is just "SuperTux"; the hash is in `supertux2 --version`); "HDR is included" (only when the display reports it, never in the browser); upstream stable releases presented as this fork's; no Android or browser notes, no real minimum requirements, nothing on accessibility, language, worlds or the editor; "signed framework" wording for the macOS package test.
     - INSTALL: upstream nightlies at `download.supertux.org` and the upstream Actions page (replaced by the `test-build` release); "Ubuntu 22.xx or later" with `libsdl3-dev` (SDL3 packages need Ubuntu 26.04, as in CI); `--recursive` submodule advice without the XDL_wgpu cost; upstream clone URL on the Windows path; `README.md#Community` anchor case; no CMake, compiler or SDL version statement; no mention of the browser build or tests.
@@ -203,7 +203,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
 | ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
 | 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
-| pending | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
+| 5b74a6d | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
 
 ## Open decisions for the owner
 
