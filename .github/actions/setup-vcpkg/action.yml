@@ -11,8 +11,9 @@ inputs:
     required: true
   root:
     description: >
-      Where vcpkg lives. Defaults to the runner image's vcpkg
-      ($VCPKG_INSTALLATION_ROOT) when present, else <workspace>/vcpkg.
+      Where vcpkg lives. Defaults to <workspace>/vcpkg: a private checkout, never
+      the runner image's preinstalled vcpkg ($VCPKG_INSTALLATION_ROOT), whose tree
+      is dirty or at another revision and makes `git checkout` abort.
     required: false
     default: ''
 
@@ -26,13 +27,7 @@ runs:
       run: |
         set -euo pipefail
         root="$INPUT_ROOT"
-        if [ -z "$root" ]; then
-          if [ -n "${VCPKG_INSTALLATION_ROOT:-}" ] && [ -d "$VCPKG_INSTALLATION_ROOT/.git" ]; then
-            root="$VCPKG_INSTALLATION_ROOT"
-          else
-            root="$GITHUB_WORKSPACE/vcpkg"
-          fi
-        fi
+        [ -n "$root" ] || root="$GITHUB_WORKSPACE/vcpkg"
         cache="$GITHUB_WORKSPACE/vcpkg-binary-cache"
         if [ "$RUNNER_OS" = "Windows" ]; then
           mkdir -p "$(dirname "$root")" "$cache"
@@ -70,7 +65,10 @@ runs:
           git -C "$VCPKG_ROOT" remote add origin https://github.com/microsoft/vcpkg.git
         fi
         git -C "$VCPKG_ROOT" fetch --quiet --depth 1 origin "$baseline"
-        git -C "$VCPKG_ROOT" checkout --quiet --detach FETCH_HEAD
+        # Whatever is in the tree (a reused or dirty checkout) must not block
+        # the checkout, so discard it.
+        git -C "$VCPKG_ROOT" checkout --quiet --force --detach FETCH_HEAD
+        git -C "$VCPKG_ROOT" clean -qfdx -e downloads -e buildtrees -e packages
         if [ "$RUNNER_OS" = "Windows" ]; then
           cmd.exe //c "$(cygpath -w "$VCPKG_ROOT/bootstrap-vcpkg.bat")" -disableMetrics
         else

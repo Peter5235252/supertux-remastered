@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading and the post-Phase 7 page redesign are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-08. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading and the post-Phase 7 page redesign are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -200,6 +200,17 @@ Session handoff: [session-summary.md](session-summary.md).
 - Site: one visual system, no fade-in animations, no ticker, timeline, fake terminal, fake installer window or closing call to action. Install is one tabbed panel (Linux, Windows, macOS, Android, Browser); the Android USB installer is inside the Android tab and only loads its CDN libraries once opened. The renderer section is a table. All seven screenshots stay, with correct level captions (the old "Revenge in Redmond" card showed a World 2 level). Dropped the Fontsource packages.
 - Copy fixes: 110 levels is now 107 (31 + 38 + 30 + 8; World 3 is called out as unplaytested), removed "a signed Windows setup is on the way", the unverified "650 MB installed" and the stale "main 9f0504a" and "Oct 2026" labels, and added honest test coverage and Android APK availability notes.
 
+## Post-Phase 7: CI fixes (Done, not yet proven on CI)
+
+- `pending` Fixed the failing runs on main (48baf39): the WebAssembly, CI and Android workflows.
+- vcpkg (WebAssembly Release and Debug, "Set up vcpkg"): `.github/actions/setup-vcpkg` used the runner image's `/usr/local/share/vcpkg`, whose tree is dirty, so `git checkout --detach FETCH_HEAD` aborted. It now always uses a private `$GITHUB_WORKSPACE/vcpkg` (the `root` input still overrides), checks out with `--force` and runs `git clean -fdx`. The binary cache path and key are unchanged.
+- WebAssembly smoke steps "forced WebGL 2" and "no navigator.gpu" (`Cannot find module 'playwright-core'`): fallout only. They run under `!cancelled()`, so they ran after the vcpkg failure had skipped "Install Chromium", the step that does `npm install --prefix build/node playwright-core`. No change needed.
+- CI `linux-test`, "Build unit tests": `tests/unit/level_data_test.cpp` used `std::sort` without `#include <algorithm>`. It only compiled locally because another header pulled it in; the CI GCC does not. Added the include.
+- Android x86, x86_64 and arm64-v8a, "Install dependencies from vcpkg.json": openal-soft 1.25.2 failed to build because the runner's CMake scanned the host libstdc++ `std.cc` with the NDK clang (`'bits/stdc++.h' file not found`). armeabi-v7a passed only because it was restored from the binary cache. The four Android triplets are overlaid from `mk/android/vcpkg-triplets/` with `CMAKE_CXX_MODULE_STD=OFF` and `CMAKE_CXX_SCAN_FOR_MODULES=OFF` (`--overlay-triplets` in `android.yml`). This changes the package ABI hashes, so the Android binary cache is rebuilt once.
+- Game Binaries: Linux, Windows and publish passed; the macOS job never got a runner (no steps, cancelled after 15 minutes), which is not a code problem.
+- Deploy review of `wasm.yml`: built `website/` with `VITE_BASE=/supertux-remastered/` and a stub `build/dist`; the `publish/` layout, the play link (`wasm/supertux2.html`, relative), the site asset URLs, the shell's `../fonts` and `../shots` and `tools/web-assets.py prune --dry-run` all resolve. No change needed.
+- Not verified: every workflow and the deploy itself need a real CI run; the Android fix is a diagnosis from the logs, not reproduced locally (no NDK).
+
 ## Commit log
 
 | Commit | What |
@@ -236,6 +247,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 10833df | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
 | 56a93b6 | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
+| pending | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 
 ## Open decisions for the owner
 

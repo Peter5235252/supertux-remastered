@@ -113,6 +113,7 @@ jobs:
       - name: Install dependencies from vcpkg.json
         run: |
           "$VCPKG_ROOT/vcpkg" install --triplet="$VCPKG_TRIPLET" \
+            --overlay-triplets="$GITHUB_WORKSPACE/mk/android/vcpkg-triplets" \
             --x-manifest-root="$GITHUB_WORKSPACE" \
             --x-install-root="$VCPKG_ROOT/installed"
           find "$VCPKG_ROOT/installed" -name '*.pc' -exec sed -i -E 's/-lc\+\+//g' {} \;
