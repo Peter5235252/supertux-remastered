@@ -40,20 +40,37 @@ void
 AngryStone::collision_solid(const CollisionHit& hit)
 {
   if (m_frozen)
-    BadGuy::collision_solid(hit);
-  // TODO
-#if 0
-  if ((m_state == ATTACKING) &&
-      (hit.normal.x == -m_attack_direction.x) && (hit.normal.y == m_attack_direction.y))
   {
-    m_state = IDLE;
-    sprite->set_action("idle");
-    physic.set_velocity(0, 0);
-    physic.enable_gravity(true);
-    m_old_wall_direction.x = m_attack_direction.x;
-    m_old_wall_direction.y = m_attack_direction.y;
+    BadGuy::collision_solid(hit);
+    return;
   }
-#endif
+
+  if (m_state == ATTACKING)
+  {
+    // The stone stops when it hits something solid in the direction it is
+    // charging. Hits from other sides (e.g. skimming the floor while charging
+    // sideways) are ignored so the charge is not interrupted.
+    const bool hit_in_attack_direction =
+      (m_attack_direction.x > 0.f && hit.right) ||
+      (m_attack_direction.x < 0.f && hit.left) ||
+      (m_attack_direction.y > 0.f && hit.bottom) ||
+      (m_attack_direction.y < 0.f && hit.top);
+
+    if (hit_in_attack_direction)
+    {
+      m_state = IDLE;
+      set_action("idle");
+      m_physic.set_velocity(0, 0);
+      m_physic.enable_gravity(true);
+      // Remember the wall so the stone does not charge into it again until it
+      // has attacked in another direction.
+      m_old_wall_direction = m_attack_direction;
+    }
+    return;
+  }
+
+  // Resting (idle, charging, recovering): land on the ground and stop falling.
+  BadGuy::collision_solid(hit);
 }
 
 void

@@ -103,9 +103,22 @@ const float OVERSPEED_DECELERATION = 100;
 
 /** multiplied by WALK_ACCELERATION to give friction */
 const float NORMAL_FRICTION_MULTIPLIER = 1.5f;
-/** multiplied by WALK_ACCELERATION to give friction */
+/** multiplied by WALK_ACCELERATION to give friction on ice (NOT playtested for
+    retuning; see docs/progress.md "Open decisions") */
 const float ICE_FRICTION_MULTIPLIER = 0.1f;
+/** extra friction factors applied on ice while sliding / as a stone */
+const float ICE_SLIDE_FRICTION_FACTOR = 4.f;
+const float ICE_STONE_FRICTION_FACTOR = 5.f;
+/** multiplier for walk/run acceleration on ice */
 const float ICE_ACCELERATION_MULTIPLIER = 0.25f;
+
+/** Terminal fall velocity (px/s). With the default gravity of 1000 px/s^2 Tux
+    only reaches this after falling about 605 px (19 tiles) from rest, far more
+    than any jump arc, so normal play is unaffected. It caps the speed of very
+    long drops, which keeps per-frame movement (about 18 px at 60 fps) well
+    below a tile and avoids tunneling at low frame rates. It is above
+    BUTTJUMP_SPEED (800) and MAX_SLIDE_SPEED (700), which are unchanged. */
+const float MAX_FALL_SPEED = 1100.f;
 
 /** time of the kick (kicking mriceblock) animation */
 const float KICK_TIME = .3f;
@@ -1194,7 +1207,7 @@ Player::apply_friction()
   float friction = WALK_ACCELERATION_X;
   if (m_on_ice && is_on_ground)
     //we need this or else sliding on ice will cause Tux to go on for a very long time
-    friction *= (ICE_FRICTION_MULTIPLIER*(m_sliding ? 4.f : m_stone ? 5.f : 1.f));
+    friction *= (ICE_FRICTION_MULTIPLIER*(m_sliding ? ICE_SLIDE_FRICTION_FACTOR : m_stone ? ICE_STONE_FRICTION_FACTOR : 1.f));
   else
     friction *= (NORMAL_FRICTION_MULTIPLIER*(m_sliding ? 0.8f : m_stone ? 0.4f : 1.f));
   if (velx < 0) {
@@ -1610,6 +1623,10 @@ Player::handle_vertical_input()
       m_on_left_wall ? 480.f : -480.f : m_on_left_wall ? 380.f : -380.f);
     do_jump(-520.f);
   }
+
+  // Terminal fall velocity.
+  if (m_physic.get_velocity_y() > MAX_FALL_SPEED)
+    m_physic.set_velocity_y(MAX_FALL_SPEED);
 
  m_physic.set_acceleration_y(0);
 }

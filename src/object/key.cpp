@@ -50,7 +50,6 @@ Key::Key(const ReaderMapping& reader) :
   m_lightsprite->set_blend(Blend::ADD);
   m_lightsprite->set_color(m_color);
 
-  // TODO: Add proper sound
   SoundManager::current()->preload("sounds/metal_hit.ogg");
   m_sprite->set_color(m_color);
   m_physic.enable_gravity(false);

@@ -60,7 +60,7 @@ WeakBlock::WeakBlock(const ReaderMapping& mapping) :
   lightsprite->set_color(Color(0.3f, 0.2f, 0.1f));
 
   if (m_type == HAY)
-    SoundManager::current()->preload("sounds/fire.ogg"); // TODO: Use own sound?
+    SoundManager::current()->preload("sounds/flame.wav");
   else
     SoundManager::current()->preload("sounds/sizzle.ogg");
 
@@ -229,7 +229,7 @@ WeakBlock::startBurning()
   set_action("burning", 1);
 
   if (m_type == HAY)
-    SoundManager::current()->play("sounds/fire.ogg", get_pos()); // TODO: Use own sound?
+    SoundManager::current()->play("sounds/flame.wav", get_pos());
   else
     SoundManager::current()->play("sounds/sizzle.ogg", get_pos());
 }

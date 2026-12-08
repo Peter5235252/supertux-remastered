@@ -66,7 +66,6 @@ Door::Door(const ReaderMapping& mapping) :
   m_lock_sprite->set_color(m_lock_color);
 
   SoundManager::current()->preload("sounds/door.wav");
-  // TODO: Add proper sounds.
   SoundManager::current()->preload("sounds/locked.ogg");
   SoundManager::current()->preload("sounds/turnkey.ogg");
 }

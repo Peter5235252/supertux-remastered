@@ -255,8 +255,6 @@ TileSetParser::parse_tile(const ReaderMapping& reader)
     attributes |= Tile::FULLBOX;
   if (reader.get("coin", value) && value)
     attributes |= Tile::COIN;
-  if (reader.get("goal", value) && value)
-    attributes |= Tile::GOAL;
 
   uint32_t data = 0;
 

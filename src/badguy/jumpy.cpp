@@ -18,9 +18,11 @@
 
 #include <algorithm>
 
+#include "audio/sound_manager.hpp"
 #include "object/player.hpp"
 #include "sprite/sprite.hpp"
 
+static const char* const BOUNCE_SOUND = "sounds/hop.ogg";
 static const float JUMPYSPEED =- 600;
 static const float JUMPY_MID_TOLERANCE = 4;
 static const float JUMPY_LOW_TOLERANCE = 2;
@@ -33,8 +35,7 @@ Jumpy::Jumpy(const ReaderMapping& reader) :
   parse_type(reader);
 
   set_action(m_dir, "middle");
-  // TODO: Create a suitable sound for this...
-  // SoundManager::current()->preload("sounds/skid.wav");
+  SoundManager::current()->preload(BOUNCE_SOUND);
 }
 
 GameObjectTypes
@@ -89,8 +90,8 @@ Jumpy::hit(const CollisionHit& chit)
     groundhit_pos_set = true;
 
     m_physic.set_velocity_y((m_frozen || get_state() != STATE_ACTIVE) ? 0 : JUMPYSPEED);
-    // TODO: Create a suitable sound for this...
-    // SoundManager::current()->play("sounds/skid.wav", get_pos());
+    if (!m_frozen && get_state() == STATE_ACTIVE)
+      SoundManager::current()->play(BOUNCE_SOUND, get_pos());
     update_on_ground_flag(chit);
   } else if (chit.top) {
     m_physic.set_velocity_y(0);

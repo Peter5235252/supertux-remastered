@@ -53,7 +53,8 @@ Snail::Snail(const ReaderMapping& reader) :
   SoundManager::current()->preload("sounds/iceblock_bump.wav");
   SoundManager::current()->preload("sounds/stomp.wav");
   SoundManager::current()->preload("sounds/kick.wav");
-  SoundManager::current()->preload("sounds/dartfire.wav"); // TODO: Specific sounds for snail guard state.
+  SoundManager::current()->preload("sounds/metal_hit.ogg");  // Guard: shell clamps shut.
+  SoundManager::current()->preload("sounds/pop.ogg");        // Retract: head pops out.
 }
 
 void
@@ -179,7 +180,7 @@ Snail::active_update(float dt_sec)
       {
         state = STATE_GUARD;
         set_action("guard", m_dir);
-        SoundManager::current()->play("sounds/dartfire.wav", get_pos()); // TODO: Specific sounds for snail guard state.
+        SoundManager::current()->play("sounds/metal_hit.ogg", get_pos());
         m_guard_end_timer.start(SNAIL_GUARD_TIME);
       }
       break;
@@ -189,7 +190,7 @@ Snail::active_update(float dt_sec)
       {
         state = STATE_GUARD_RETRACT;
         set_action("retract", m_dir, /* loops = */ 1);
-        SoundManager::current()->play("sounds/dartfire.wav", get_pos()); // TODO: Specific sounds for snail guard state.
+        SoundManager::current()->play("sounds/pop.ogg", get_pos());
       }
       break;
 

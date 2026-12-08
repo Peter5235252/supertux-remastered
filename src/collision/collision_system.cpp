@@ -18,6 +18,7 @@
 #include "collision/collision_system.hpp"
 
 #include "collision/collision.hpp"
+#include "collision/line_traversal.hpp"
 #include "collision/collision_movement_manager.hpp"
 #include "editor/editor.hpp"
 #include "math/aatriangle.hpp"
@@ -781,42 +782,38 @@ CollisionSystem::get_first_line_intersection(const Vector& line_start,
 
   if (ignore != IGNORE_TILES)
   {
-    // Check if no tile is in the way.
+    // Walk the segment through the tile grid of every solid tilemap (DDA), so
+    // only tiles the line really passes through are tested. The nearest hit
+    // over all tilemaps wins.
+    float best_dist = std::numeric_limits<float>::infinity();
 
-    const float lsx = line_start.x;
-    const float lex = line_end.x;
-    const float lsy = line_start.y;
-    const float ley = line_end.y;
+    for (const auto& solids : m_sector.get_solid_tilemaps())
+    {
+      collision::traverse_line_cells(line_start, line_end, solids->get_offset(), 32.f,
+        [&](int tx, int ty) {
+          if (tx < 0 || ty < 0 || tx >= solids->get_width() || ty >= solids->get_height())
+            return false;
 
-    const bool left = lsx > lex;
-    const bool up   = lsy > ley;
-
-    for (float test_x = lsx; left ? test_x >= lex : test_x <= lex; test_x += left ? -16.f : 16.f) { // NOLINT.
-      for (float test_y = lsy; up ? test_y >= ley : test_y <= ley; test_y += up   ? -16.f : 16.f) { // NOLINT.
-        for (const auto& solids : m_sector.get_solid_tilemaps()) {
-          const auto& test_vector = Vector(test_x, test_y);
-          if (solids->is_outside_bounds(test_vector))
-          {
-            continue;
-          }
-
-          const Tile* tile = &solids->get_tile_at(test_vector);
+          const Tile* tile = &solids->get_tile(tx, ty);
 
           // FIXME: check collision with slope tiles
-          if ((tile->get_attributes() & Tile::SOLID))
+          if (!(tile->get_attributes() & Tile::SOLID))
+            return false;
+
+          const Rectf box = solids->get_tile_bbox(tx, ty);
+          const float dist = glm::distance(box.get_middle(), line_start);
+          if (!tileresult.is_valid || dist < best_dist)
           {
             tileresult.is_valid = true;
             tileresult.hit = tile;
-            tileresult.box = solids->get_tile_bbox(static_cast<int>(test_vector.x / 32.f),
-                                                   static_cast<int>(test_vector.y / 32.f));
-            goto finish_tiles;
+            tileresult.box = box;
+            best_dist = dist;
           }
-        }
-      }
+          return true;
+        });
     }
   }
 
-finish_tiles:
   if (ignore == IGNORE_OBJECTS)
     return tileresult;
 

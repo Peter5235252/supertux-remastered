@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** Phase 5 done (5a to 5d); next is Phase 6.
+**Last updated:** 2026-12-08. **Working on now:** Phase 6a done (gameplay polish); next is 6b (World 3 and World 4).
 
 ## Overview
 
@@ -16,7 +16,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
 | 5 | UX, editor, accessibility, localization | Done (5a to 5d; see deferred items under Phase 5) |
-| 6 | Gameplay polish and content | Not started |
+| 6 | Gameplay polish and content | In progress (6a done) |
 | 7 | Docs truth pass | Not started |
 
 ## Phase 0: Local build and test harness (Done)
@@ -129,7 +129,16 @@ Session handoff: [session-summary.md](session-summary.md).
   - Known cosmetic issue: in right-to-left rows (Arabic) the percent sign is drawn on the wrong side because the renderer has no bidi support; the number is still correct.
   - Deferred from Phase 5: a rebindable default (SDL gamepad) mode, flashes scripted inside levels, rumble (see 5a/5c); translating the new strings; automatic template regeneration in CI.
 
-## Phase 6 to 7
+## Phase 6: Gameplay polish and content (In progress)
+
+- **6a, gameplay polish** (pending)
+  - Line-of-sight raycast: `get_first_line_intersection` walked the tiles of the segment's whole bounding rectangle in 16 px steps, so a diagonal sight line was blocked by solid tiles in the rectangle's other corners (and the 16 px step against 32 px tiles was only correct by accident). It now uses a grid DDA (`src/collision/line_traversal.hpp`, honors the tilemap offset, visits exactly the tiles the segment crosses, nearest hit wins across tilemaps). `collision::intersects_line` (segment vs object box) now clips the segment against the box, so a line that starts, ends or lies entirely inside a box counts as a hit (the old edge test missed that). Signature and callers unchanged. Tests: `tests/unit/line_of_sight_test.cpp` (clear, blocked, diagonal past a corner, start/end inside a solid, offset, segment vs rect).
+  - AngryStone: `collision_solid` ignored everything unless frozen; the wall-stop code was disabled in `#if 0` (it also used stale member names and compared the y normal with the wrong sign). So a charging stone kept pushing into the wall for the full second and `m_old_wall_direction` was never set, so the "do not charge into the same wall again" check in `IDLE` never worked. Now a hit in the attack direction (left/right/top/bottom flag matching the charge) returns it to idle, zeroes velocity, re-enables gravity and records the wall. While resting it uses `BadGuy::collision_solid` (zeroes velocity on landing instead of accumulating gravity). Hits from other sides during a charge are ignored.
+  - Movement: no terminal fall speed existed for Tux. Added `MAX_FALL_SPEED = 1100` px/s (`player.cpp`, applied at the end of `handle_vertical_input`, so not while swimming or in stone form). With 1000 px/s^2 gravity that speed is reached only after falling about 605 px (19 tiles), far beyond any jump arc, so existing levels do not change; it only caps very long drops (line-of-sight and collision safety at low frame rates). It sits above buttjump (800) and slide (700) speeds. Walking start: the instant 100 px/s (`WALK_SPEED`) is applied in the air as well as on the ground, so a ramp would shorten standing jumps with a direction press and shift jump distances that levels depend on. Left as is. Ice friction not retuned; the factors are now named constants (`ICE_FRICTION_MULTIPLIER`, `ICE_SLIDE_FRICTION_FACTOR`, `ICE_STONE_FRICTION_FACTOR`, `ICE_ACCELERATION_MULTIPLIER`) with identical values.
+  - Sounds (existing files only, all preloaded): jumpy bounce `hop.ogg`; igel roll wind-up `skid.wav`; rock landing `thud.ogg` (was `brick.wav`); snail guard `metal_hit.ogg`, retract `pop.ogg` (was `dartfire.wav`); weak block hay burning `flame.wav` (was `fire.ogg`). Door (`door.wav`, `locked.ogg`, `turnkey.ogg`) and key (`metal_hit.ogg`) already used dedicated sounds; their stale TODOs were removed.
+  - Removed `Tile::GOAL` and its `goal` tileset attribute parsing (no tileset uses it; the 0x0008 bit is left unassigned). Removed 147 deprecated image/sprite files (about 6.9 MB) with zero references by full path or basename anywhere in the repo: 122 `*.deprecated.*` files (old background, decal, key, door, firefly, torch and bell art, tumbleweed, fish) and 25 files in `deprecated/` folders (unused lava bubble tiles, three old forest/halloween worldmap images and sprites, `icecave.png`). Kept: the 45 `*.deprecated.*` backgrounds still named by the fallback map in `src/object/background.cpp`, and the 208 files in `deprecated/` folders that the tilesets (`tiles.strf`, `ice_world.strf`, `worldmap.strf`) still load for old tile ids the editor converter maps.
+
+## Phase 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
 
@@ -162,6 +171,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | b030b2c | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
 | fceb635 | Phase 5c: accessibility (colorblind palettes on all renderers, captions, text scale, high-contrast HUD, assist mode, reduce flashes) |
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
+| pending | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
 
 ## Open decisions for the owner
 
@@ -169,6 +179,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 - Translations: completion percent is shown and locales under 50% are hidden by default (done in 5d). Still open: machine-translate the low locales and the new 5a to 5d strings, or leave them English until Transifex catches up.
 - World 3 and World 4: AI-built levels will need playtesting (Phase 6).
 - Coin drain speed change in Phase 1 Track C.
+- Ice friction (Phase 6a): constants exposed in `player.cpp` but not retuned; Tux still stops/starts oddly on ice per `ICE_FRICTION_MULTIPLIER = 0.1` and needs a playtest before any change. Terminal fall speed of 1100 px/s (6a) and the kept instant 100 px/s walk start are also worth a feel check.
 - Regenerated Metal (MSL) and D3D12 (DXIL) shaders need a test on a Mac and a Windows machine.
 - `CMakeLists.txt` carries a GPL-2-or-later header while `LICENSE.txt` is GPL-3. Not contradictory, but worth a deliberate choice.
 - Phase 2b to 2d CI changes are only proven by a run on `main` (or a manual dispatch of each workflow on this branch, which won't publish since publishing is main-only).

@@ -243,15 +243,33 @@ bool line_intersects_line(const Vector& line1_start, const Vector& line1_end, co
 
 bool intersects_line(const Rectf& r, const Vector& line_start, const Vector& line_end)
 {
-  Vector p1 = r.p1();
-  Vector p2 = Vector(r.get_right(), r.get_top());
-  Vector p3 = r.p2();
-  Vector p4 = Vector(r.get_left(), r.get_bottom());
-  if (line_intersects_line(p1, p2, line_start, line_end)) return true;
-  if (line_intersects_line(p2, p3, line_start, line_end)) return true;
-  if (line_intersects_line(p3, p4, line_start, line_end)) return true;
-  if (line_intersects_line(p4, p1, line_start, line_end)) return true;
-  return false;
+  // Liang-Barsky slab clipping of the segment against the rectangle. Unlike
+  // testing the four edges, this also reports segments that start or end (or
+  // lie entirely) inside the rectangle. Touching the border counts as a hit.
+  float t0 = 0.f;
+  float t1 = 1.f;
+  const float d[2] = { line_end.x - line_start.x, line_end.y - line_start.y };
+  const float s[2] = { line_start.x, line_start.y };
+  const float lo[2] = { r.get_left(), r.get_top() };
+  const float hi[2] = { r.get_right(), r.get_bottom() };
+
+  for (int i = 0; i < 2; ++i)
+  {
+    if (d[i] == 0.f)
+    {
+      if (s[i] < lo[i] || s[i] > hi[i]) return false;
+    }
+    else
+    {
+      float ta = (lo[i] - s[i]) / d[i];
+      float tb = (hi[i] - s[i]) / d[i];
+      if (ta > tb) std::swap(ta, tb);
+      t0 = std::max(t0, ta);
+      t1 = std::min(t1, tb);
+      if (t0 > t1) return false;
+    }
+  }
+  return true;
 }
 
 } // namespace collision

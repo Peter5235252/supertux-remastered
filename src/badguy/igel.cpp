@@ -55,6 +55,7 @@ Igel::Igel(const ReaderMapping& reader) :
   set_ledge_behavior(LedgeBehavior::SMART);
 
   SoundManager::current()->preload("sounds/thud.ogg");
+  SoundManager::current()->preload("sounds/skid.wav");
 }
 
 void
@@ -232,7 +233,7 @@ void
 Igel::charge()
 {
   m_state = STATE_CHARGING;
-  //TODO: Add an audio cue!!
+  SoundManager::current()->play("sounds/skid.wav", get_pos());  // Audio cue: winding up to roll.
   set_action("roll-start", m_dir);
   set_walk_speed(0.f);
   m_physic.set_velocity_x(0.f);
