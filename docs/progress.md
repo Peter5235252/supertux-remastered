@@ -131,7 +131,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Phase 6: Gameplay polish and content (In progress)
 
-- **6a, gameplay polish** (pending)
+- **6a, gameplay polish** (ba5cd71)
   - Line-of-sight raycast: `get_first_line_intersection` walked the tiles of the segment's whole bounding rectangle in 16 px steps, so a diagonal sight line was blocked by solid tiles in the rectangle's other corners (and the 16 px step against 32 px tiles was only correct by accident). It now uses a grid DDA (`src/collision/line_traversal.hpp`, honors the tilemap offset, visits exactly the tiles the segment crosses, nearest hit wins across tilemaps). `collision::intersects_line` (segment vs object box) now clips the segment against the box, so a line that starts, ends or lies entirely inside a box counts as a hit (the old edge test missed that). Signature and callers unchanged. Tests: `tests/unit/line_of_sight_test.cpp` (clear, blocked, diagonal past a corner, start/end inside a solid, offset, segment vs rect).
   - AngryStone: `collision_solid` ignored everything unless frozen; the wall-stop code was disabled in `#if 0` (it also used stale member names and compared the y normal with the wrong sign). So a charging stone kept pushing into the wall for the full second and `m_old_wall_direction` was never set, so the "do not charge into the same wall again" check in `IDLE` never worked. Now a hit in the attack direction (left/right/top/bottom flag matching the charge) returns it to idle, zeroes velocity, re-enables gravity and records the wall. While resting it uses `BadGuy::collision_solid` (zeroes velocity on landing instead of accumulating gravity). Hits from other sides during a charge are ignored.
   - Movement: no terminal fall speed existed for Tux. Added `MAX_FALL_SPEED = 1100` px/s (`player.cpp`, applied at the end of `handle_vertical_input`, so not while swimming or in stone form). With 1000 px/s^2 gravity that speed is reached only after falling about 605 px (19 tiles), far beyond any jump arc, so existing levels do not change; it only caps very long drops (line-of-sight and collision safety at low frame rates). It sits above buttjump (800) and slide (700) speeds. Walking start: the instant 100 px/s (`WALK_SPEED`) is applied in the air as well as on the ground, so a ramp would shorten standing jumps with a direction press and shift jump distances that levels depend on. Left as is. Ice friction not retuned; the factors are now named constants (`ICE_FRICTION_MULTIPLIER`, `ICE_SLIDE_FRICTION_FACTOR`, `ICE_STONE_FRICTION_FACTOR`, `ICE_ACCELERATION_MULTIPLIER`) with identical values.
@@ -171,7 +171,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | b030b2c | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
 | fceb635 | Phase 5c: accessibility (colorblind palettes on all renderers, captions, text scale, high-contrast HUD, assist mode, reduce flashes) |
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
-| pending | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
+| ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
 
 ## Open decisions for the owner
 
