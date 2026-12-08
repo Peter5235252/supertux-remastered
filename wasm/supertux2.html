@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#07111f" />
-  <meta name="description" content="Loading SuperTux Remastered — the classic penguin platformer, rebuilt for the browser." />
-  <title>SuperTux Remastered — WebGL 2 / WASM</title>
+  <meta name="theme-color" content="#0a1530" />
+  <meta name="description" content="SuperTux Remastered, the classic penguin platformer, loading in your browser." />
+  <title>SuperTux Remastered — WebGPU / WebGL 2 / WASM</title>
   <style>
+    /* The game's own menu font (data/fonts/SuperTux-Medium.ttf). If it fails to
+       load, the system rounded fonts below take over; nothing waits for it. */
+    @font-face {
+      font-family: "SuperTux Medium";
+      src: url("../fonts/SuperTux-Medium.ttf") format("truetype");
+      font-display: swap;
+    }
+
     :root {
       color-scheme: dark;
-      --ice: #8de4ff;
-      --ice-bright: #c6f5ff;
-      --text: #f1f8ff;
-      --muted: #a8bfd0;
-      --line: rgba(183, 224, 245, .18);
-      --panel: rgba(7, 18, 31, .78);
+      --night-0: #070f22;
+      --night-1: #0c1a38;
+      --night-2: #14284f;
+      --edge: #5f93c6;
+      --ice: #9fe6ff;
+      --ice-deep: #4fb6e6;
+      --snow: #f3faff;
+      --snow-dim: #b4cde0;
+      --beak: #ffb347;
+      --berry: #ff9a88;
+      --display: "SuperTux Medium", "Varela Round", "Nunito", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+      --body: ui-rounded, "Varela Round", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
 
     * { box-sizing: border-box; }
@@ -23,9 +37,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #07111f;
-      color: var(--text);
-      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--night-0);
+      color: var(--snow);
+      font-family: var(--body);
     }
 
     #canvas {
@@ -34,8 +48,10 @@
       display: block;
       width: 100vw;
       height: 100vh;
-      background: #07111f;
+      background: var(--night-0);
     }
+
+    /* ---- Loading screen ------------------------------------------------ */
 
     .loading-screen {
       position: fixed;
@@ -46,13 +62,11 @@
       overflow-x: hidden;
       overflow-y: auto;
       isolation: isolate;
-      color: var(--text);
-      background:
-        radial-gradient(ellipse at 78% 40%, rgba(35, 123, 166, .22), transparent 38%),
-        linear-gradient(115deg, #07111f 0%, #0b1b2b 54%, #102a3c 100%);
+      color: var(--snow);
+      background: linear-gradient(180deg, var(--night-0), var(--night-1));
       opacity: 1;
       visibility: visible;
-      transition: opacity .55s ease, visibility .55s ease;
+      transition: opacity .5s ease, visibility .5s ease;
     }
 
     .loading-screen.hidden {
@@ -61,440 +75,415 @@
       pointer-events: none;
     }
 
-    .loading-screen__backdrop {
+    .scene {
       position: absolute;
       z-index: -2;
       inset: 0;
       overflow: hidden;
     }
 
-    .loading-screen__backdrop img {
-      position: absolute;
-      inset: 0;
+    .scene img {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      object-position: center 48%;
-      opacity: .26;
-      filter: saturate(.78) contrast(1.08);
-      transform: scale(1.035);
+      object-position: center 40%;
+      opacity: .5;
+      /* the screenshots are 1920x1080 downscaled; keep the sprites crisp-ish */
+      filter: saturate(.85);
     }
 
-    .loading-screen__backdrop::after {
+    .scene::after {
       position: absolute;
       inset: 0;
       content: "";
       background:
-        linear-gradient(90deg, rgba(5, 13, 24, .96) 0%, rgba(5, 13, 24, .86) 42%, rgba(5, 13, 24, .48) 100%),
-        linear-gradient(0deg, rgba(5, 13, 24, .88) 0%, transparent 34%, rgba(5, 13, 24, .32) 100%);
+        linear-gradient(90deg, rgba(7, 15, 34, .94) 0%, rgba(7, 15, 34, .72) 46%, rgba(7, 15, 34, .35) 100%),
+        linear-gradient(0deg, var(--night-0) 0%, rgba(7, 15, 34, 0) 30%);
     }
 
-    .loading-screen::before,
-    .loading-screen::after {
+    /* Square snowflakes that fall in whole-pixel steps, like the game's. */
+    .snow {
       position: absolute;
       z-index: -1;
-      content: "";
-      width: 34rem;
-      height: 34rem;
-      border-radius: 50%;
+      top: 0;
+      left: 0;
+      width: 3px;
+      height: 3px;
       pointer-events: none;
-      filter: blur(90px);
-      opacity: .16;
+      animation: snowfall 22s steps(110) infinite;
+    }
+    .snow--a {
+      box-shadow:
+        42vw 19vh #dff4ff,
+        42vw -81vh #dff4ff,
+        51vw 83vh #dff4ff,
+        51vw -17vh #dff4ff,
+        7vw 9vh #dff4ff,
+        7vw -91vh #dff4ff,
+        69vw 12vh #dff4ff,
+        69vw -88vh #dff4ff,
+        47vw 74vh #dff4ff,
+        47vw -26vh #dff4ff,
+        8vw 64vh #dff4ff,
+        8vw -36vh #dff4ff,
+        28vw 4vh #dff4ff,
+        28vw -96vh #dff4ff,
+        12vw 55vh #dff4ff,
+        12vw -45vh #dff4ff,
+        54vw 8vh #dff4ff,
+        54vw -92vh #dff4ff,
+        31vw 11vh #dff4ff,
+        31vw -89vh #dff4ff,
+        71vw 54vh #dff4ff,
+        71vw -46vh #dff4ff,
+        8vw 72vh #dff4ff,
+        8vw -28vh #dff4ff,
+        16vw 28vh #dff4ff,
+        16vw -72vh #dff4ff,
+        81vw 80vh #dff4ff,
+        81vw -20vh #dff4ff,
+        75vw 7vh #dff4ff,
+        75vw -93vh #dff4ff,
+        74vw 74vh #dff4ff,
+        74vw -26vh #dff4ff,
+        51vw 6vh #dff4ff,
+        51vw -94vh #dff4ff,
+        29vw 5vh #dff4ff,
+        29vw -95vh #dff4ff,
+        72vw 17vh #dff4ff,
+        72vw -83vh #dff4ff,
+        38vw 53vh #dff4ff,
+        38vw -47vh #dff4ff,
+        19vw 69vh #dff4ff,
+        19vw -31vh #dff4ff,
+        16vw 73vh #dff4ff,
+        16vw -27vh #dff4ff,
+        40vw 71vh #dff4ff,
+        40vw -29vh #dff4ff,
+        88vw 23vh #dff4ff,
+        88vw -77vh #dff4ff,
+        14vw 74vh #dff4ff,
+        14vw -26vh #dff4ff,
+        74vw 81vh #dff4ff,
+        74vw -19vh #dff4ff;
+    }
+    .snow--b {
+      width: 5px;
+      height: 5px;
+      animation-duration: 14s;
+      animation-direction: normal;
+      box-shadow:
+        25vw 47vh #ffffff,
+        25vw -53vh #ffffff,
+        13vw 70vh #ffffff,
+        13vw -30vh #ffffff,
+        92vw 8vh #ffffff,
+        92vw -92vh #ffffff,
+        73vw 7vh #ffffff,
+        73vw -93vh #ffffff,
+        80vw 26vh #ffffff,
+        80vw -74vh #ffffff,
+        64vw 87vh #ffffff,
+        64vw -13vh #ffffff,
+        69vw 54vh #ffffff,
+        69vw -46vh #ffffff,
+        41vw 59vh #ffffff,
+        41vw -41vh #ffffff,
+        75vw 58vh #ffffff,
+        75vw -42vh #ffffff,
+        47vw 38vh #ffffff,
+        47vw -62vh #ffffff,
+        32vw 23vh #ffffff,
+        32vw -77vh #ffffff,
+        90vw 99vh #ffffff,
+        90vw -1vh #ffffff;
     }
 
-    .loading-screen::before {
-      top: -22rem;
-      left: 8%;
-      background: #37bde9;
+    @keyframes snowfall {
+      from { transform: translateY(0); }
+      to { transform: translateY(100vh); }
     }
 
-    .loading-screen::after {
-      right: -18rem;
-      bottom: -23rem;
-      background: #227fa9;
-    }
-
-    .loading-topbar,
-    .loading-bottombar {
+    .topbar,
+    .footbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      width: min(1320px, calc(100% - 96px));
+      gap: 16px;
+      width: min(1180px, calc(100% - 48px));
       margin-inline: auto;
     }
 
-    .loading-topbar {
-      min-height: 94px;
-      padding-top: 18px;
-    }
+    .topbar { padding: 22px 0 0; }
 
-    .loading-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 14px;
-      min-width: 0;
-    }
-
-    .loading-brand img {
-      display: block;
-      width: 94px;
-      height: 58px;
-      object-fit: contain;
-    }
-
-    .loading-brand__name {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      font-size: 12px;
-      font-weight: 800;
-      letter-spacing: .19em;
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand img { display: block; width: 84px; height: 52px; object-fit: contain; }
+    .brand span {
+      font-family: var(--display);
+      font-size: 13px;
+      letter-spacing: .12em;
       text-transform: uppercase;
+      color: var(--snow-dim);
     }
 
-    .loading-brand__name span:last-child {
-      color: #8daec4;
-      font-size: 10px;
-      font-weight: 650;
-      letter-spacing: .23em;
-    }
-
-    .loading-build-tag {
+    .chip {
       display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 9px 13px;
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      background: rgba(7, 20, 34, .48);
-      color: #c5e7f6;
-      font-size: 10px;
-      font-weight: 750;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-      backdrop-filter: blur(16px);
-    }
-
-    .loading-build-tag__dot,
-    .loading-kicker__dot {
-      width: 7px;
-      height: 7px;
-      flex: 0 0 auto;
-      border-radius: 50%;
-      background: #7de3ff;
-      box-shadow: 0 0 13px rgba(125, 227, 255, .9);
-    }
-
-    .loading-layout {
-      display: grid;
-      grid-template-columns: minmax(360px, .88fr) minmax(400px, 1.12fr);
-      align-items: center;
-      gap: clamp(42px, 7vw, 112px);
-      width: min(1320px, calc(100% - 96px));
-      flex: 1;
-      margin: 0 auto;
-      padding: 44px 0 54px;
-    }
-
-    .loading-copy {
-      width: 100%;
-      max-width: 560px;
-    }
-
-    .loading-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      margin: 0 0 23px;
-      color: #a9d9ee;
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: .2em;
-      line-height: 1.5;
-      text-transform: uppercase;
-    }
-
-    .loading-kicker__dot { animation: glow 2.2s ease-in-out infinite; }
-
-    .loading-title {
-      margin: 0;
-      font-size: clamp(46px, 5.3vw, 76px);
-      font-weight: 820;
-      letter-spacing: -.065em;
-      line-height: .98;
-      text-wrap: balance;
-    }
-
-    .loading-title span {
-      color: var(--ice);
-      text-shadow: 0 4px 36px rgba(74, 194, 235, .22);
-    }
-
-    .loading-intro {
-      max-width: 470px;
-      margin: 19px 0 30px;
-      color: #c2d3df;
-      font-size: 15px;
-      line-height: 1.7;
-    }
-
-    .loading-panel {
-      max-width: 530px;
-      padding: 22px 23px 19px;
-      border: 1px solid rgba(183, 224, 245, .19);
-      border-radius: 18px;
-      background: linear-gradient(145deg, rgba(10, 28, 45, .88), rgba(7, 19, 32, .78));
-      box-shadow: 0 22px 70px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .045);
-      backdrop-filter: blur(22px);
-    }
-
-    .loading-panel__heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 18px;
-      margin-bottom: 13px;
-    }
-
-    .loading-panel__state {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      min-width: 0;
-    }
-
-    .loading-panel__label {
-      color: #f0f8ff;
-      font-size: 14px;
-      font-weight: 750;
-      letter-spacing: -.015em;
-    }
-
-    .loading-panel__detail {
-      color: #a9bdcc;
-      font-size: 11px;
-      line-height: 1.5;
-    }
-
-    .loading-percent {
-      color: var(--ice-bright);
-      font-variant-numeric: tabular-nums;
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: .02em;
-    }
-
-    .loading-progress {
-      height: 7px;
-      overflow: hidden;
-      border-radius: 99px;
-      background: rgba(132, 179, 204, .18);
-      box-shadow: inset 0 1px 2px rgba(0, 0, 0, .25);
-    }
-
-    .loading-progress__bar {
-      width: 0;
-      height: 100%;
-      border-radius: inherit;
-      background: linear-gradient(90deg, #5ec9ef, #b7f1ff);
-      box-shadow: 0 0 18px rgba(100, 211, 246, .34);
-      transition: width .32s ease;
-    }
-
-    .loading-stages {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 9px;
-      margin-top: 20px;
-    }
-
-    .loading-stage {
-      display: flex;
       align-items: center;
       gap: 8px;
-      min-width: 0;
-      color: #71899b;
-      font-size: 10px;
-      font-weight: 700;
+      padding: 6px 12px 6px 10px;
+      border: 2px solid var(--edge);
+      background: rgba(10, 21, 48, .82);
+      color: var(--snow);
+      font-size: 12px;
       letter-spacing: .04em;
       white-space: nowrap;
     }
+    .chip::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      background: var(--ice);
+      box-shadow: 0 0 0 2px rgba(159, 230, 255, .25);
+    }
 
-    .loading-stage__number {
+    .stage {
       display: grid;
-      width: 22px;
-      height: 22px;
-      flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid rgba(165, 201, 220, .25);
-      border-radius: 50%;
-      color: #92aabd;
-      font-size: 9px;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      align-items: center;
+      gap: clamp(32px, 6vw, 88px);
+      width: min(1180px, calc(100% - 48px));
+      flex: 1;
+      margin: 0 auto;
+      padding: 28px 0 36px;
+    }
+
+    .copy { max-width: 560px; }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: var(--beak);
+      font-family: var(--display);
+      font-size: 14px;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .title {
+      margin: 0;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: clamp(34px, 4.4vw, 56px);
+      line-height: 1.12;
+      letter-spacing: .01em;
+      text-wrap: balance;
+      text-shadow: 0 4px 0 #040a18;
+    }
+    .title span { color: var(--ice); }
+
+    .intro {
+      max-width: 440px;
+      margin: 18px 0 26px;
+      color: var(--snow-dim);
+      font-size: 17px;
+      line-height: 1.55;
+    }
+
+    /* The dialog: a hard-edged panel like the game's menus. */
+    .meter {
+      max-width: 520px;
+      padding: 18px 20px 16px;
+      border: 3px solid var(--edge);
+      background: rgba(10, 21, 48, .92);
+      box-shadow: 0 6px 0 #040a18, inset 0 0 0 2px #0a1530, inset 0 0 0 3px rgba(159, 230, 255, .14);
+    }
+
+    .meter__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 38px;
+    }
+
+    #loading-text {
+      font-family: var(--display);
+      font-size: 20px;
+      letter-spacing: .02em;
+      color: var(--snow);
+    }
+
+    #progress-text {
+      font-family: var(--display);
+      font-size: 20px;
+      color: var(--ice);
       font-variant-numeric: tabular-nums;
     }
 
-    .loading-stage.is-active { color: #e4f7ff; }
-    .loading-stage.is-active .loading-stage__number {
-      border-color: rgba(135, 226, 255, .75);
-      background: rgba(99, 199, 234, .13);
-      color: #c7f4ff;
-      box-shadow: 0 0 16px rgba(91, 197, 231, .14);
-    }
+    /* Track and fill. Tux stands on the leading edge of the fill. */
+    .track-wrap { padding: 0 14px; }
 
-    .loading-stage.is-complete { color: #9fc9d8; }
-    .loading-stage.is-complete .loading-stage__number {
-      border-color: rgba(108, 218, 190, .46);
-      background: rgba(65, 163, 139, .14);
-      color: #8ce4ce;
-    }
-
-    .loading-hint {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin: 17px 0 0;
-      color: #7893a5;
-      font-size: 10px;
-      line-height: 1.5;
-    }
-
-    .loading-hint svg { width: 14px; height: 14px; flex: 0 0 auto; opacity: .85; }
-
-    .loading-gallery {
-      display: grid;
-      min-width: 0;
-      gap: 13px;
-      transform: translateY(4px);
-    }
-
-    .gallery-feature,
-    .gallery-tile {
+    .track {
       position: relative;
-      overflow: hidden;
-      border: 1px solid rgba(218, 240, 250, .2);
-      background: #142b3a;
-      box-shadow: 0 22px 65px rgba(0, 0, 0, .27);
+      height: 20px;
+      border: 3px solid #040a18;
+      background: #0a1530;
+      outline: 2px solid var(--edge);
+      outline-offset: 0;
     }
 
-    .gallery-feature {
-      min-height: 240px;
-      aspect-ratio: 1.72;
-      border-radius: 18px;
+    .fill {
+      position: relative;
+      width: 0;
+      height: 100%;
+      background: var(--ice-deep);
+      box-shadow: inset 0 4px 0 var(--ice), inset 0 -4px 0 #2d86b8;
+      transition: width .32s steps(8);
     }
-
-    .gallery-feature::after,
-    .gallery-tile::after {
+    /* ice-block seams over the fill */
+    .fill::after {
       position: absolute;
       inset: 0;
       content: "";
-      background: linear-gradient(0deg, rgba(3, 12, 22, .82), transparent 54%);
-      pointer-events: none;
+      background: repeating-linear-gradient(90deg, transparent 0 17px, rgba(7, 15, 34, .38) 17px 20px);
     }
 
-    .gallery-feature img,
-    .gallery-tile img {
-      display: block;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      transition: transform .7s ease;
-    }
-
-    .gallery-feature img { position: absolute; inset: 0; }
-    .gallery-caption {
+    .tux {
       position: absolute;
-      z-index: 1;
-      right: 21px;
-      bottom: 19px;
-      left: 21px;
-      display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 20px;
+      right: 0;
+      bottom: calc(100% + 1px);
+      z-index: 2;
+      width: 28px;
+      height: 32px;
+      transform: translateX(50%);
+      image-rendering: pixelated;
+      animation: bob .5s steps(1) infinite;
     }
+    .tux__feet--b { opacity: 0; animation: feet-b .5s steps(1) infinite; }
+    .tux__feet--a { animation: feet-a .5s steps(1) infinite; }
 
-    .gallery-caption__title {
-      display: block;
-      color: white;
+    @keyframes feet-a { 0% { opacity: 1; } 50% { opacity: 0; } }
+    @keyframes feet-b { 0% { opacity: 0; } 50% { opacity: 1; } }
+    @keyframes bob { 0% { margin-bottom: 0; } 50% { margin-bottom: 2px; } }
+
+    #loading-detail {
+      min-height: 2.9em;
+      margin: 16px 0 0;
+      color: var(--snow-dim);
       font-size: 14px;
-      font-weight: 800;
-      letter-spacing: .12em;
-      text-transform: uppercase;
+      line-height: 1.45;
     }
 
-    .gallery-caption__meta {
-      display: block;
-      margin-top: 5px;
-      color: rgba(235, 247, 255, .76);
-      font-size: 10px;
-      letter-spacing: .08em;
-      text-transform: uppercase;
+    .fetch-note {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      border-left: 4px solid var(--beak);
+      background: rgba(255, 179, 71, .1);
+      color: var(--snow);
+      font-size: 13px;
+      line-height: 1.45;
     }
+    .fetch-note[hidden] { display: none; }
 
-    .gallery-caption__mark {
+    .steps {
       display: grid;
-      width: 35px;
-      height: 35px;
-      flex: 0 0 auto;
-      place-items: center;
-      border: 1px solid rgba(255, 255, 255, .36);
-      border-radius: 50%;
-      color: white;
-      font-size: 17px;
-      backdrop-filter: blur(12px);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin: 14px 0 0;
+      padding: 14px 0 0;
+      list-style: none;
+      border-top: 2px dashed rgba(95, 147, 198, .45);
     }
 
-    .gallery-pair {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 13px;
-    }
-
-    .gallery-tile {
-      min-height: 112px;
-      aspect-ratio: 1.75;
-      border-radius: 13px;
-    }
-
-    .gallery-tile img { position: absolute; inset: 0; }
-    .gallery-tile span {
-      position: absolute;
-      z-index: 1;
-      right: 13px;
-      bottom: 12px;
-      left: 13px;
-      color: #f2f9ff;
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: .13em;
-      text-transform: uppercase;
-    }
-
-    .gallery-footnote {
+    .step {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 15px;
-      color: #86a6b9;
-      font-size: 9px;
-      font-weight: 750;
-      letter-spacing: .17em;
-      text-transform: uppercase;
+      gap: 9px;
+      color: #8aa6bf;
+      font-size: 13px;
     }
 
-    .loading-bottombar {
-      min-height: 54px;
-      border-top: 1px solid rgba(183, 224, 245, .12);
-      color: #7792a5;
-      font-size: 10px;
-      letter-spacing: .1em;
-      text-transform: uppercase;
+    .step__box {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      flex: 0 0 auto;
+      border: 2px solid #4b6d91;
+      background: #0a1530;
     }
 
-    .loading-bottombar strong {
-      color: #b5d9e9;
-      font-weight: 750;
+    .step.is-active { color: var(--snow); }
+    .step.is-active .step__box { border-color: var(--ice); animation: blink 1s steps(1) infinite; }
+    .step.is-complete { color: var(--snow-dim); }
+    .step.is-complete .step__box { border-color: var(--ice); background: var(--ice); }
+    .step.is-complete .step__box::after {
+      position: absolute;
+      left: 2px;
+      top: -1px;
+      width: 4px;
+      height: 7px;
+      content: "";
+      border: solid #0a1530;
+      border-width: 0 2px 2px 0;
+      transform: rotate(40deg);
     }
+
+    @keyframes blink { 50% { background: rgba(159, 230, 255, .35); } }
+
+    .tip {
+      margin: 14px 0 0;
+      color: #8aa6bf;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    /* Fetching more of the world: the bar sweeps instead of claiming a percentage. */
+    .loading-screen.is-fetching #progress-text { visibility: hidden; }
+    .loading-screen.is-fetching .fill {
+      background: repeating-linear-gradient(90deg, var(--ice-deep) 0 20px, #3a9fd0 20px 40px);
+      animation: march .8s steps(8) infinite;
+    }
+    @keyframes march { to { background-position: 40px 0; } }
+
+    /* ---- Screenshots (captured in game) ------------------------------- */
+
+    .shots { display: grid; gap: 14px; min-width: 0; }
+
+    .shot {
+      position: relative;
+      margin: 0;
+      overflow: hidden;
+      border: 3px solid var(--snow);
+      background: var(--night-2);
+      box-shadow: 0 6px 0 #040a18;
+    }
+    .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .shot figcaption {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      padding: 5px 10px 4px;
+      background: rgba(7, 15, 34, .88);
+      border-top: 3px solid var(--snow);
+      border-right: 3px solid var(--snow);
+      color: var(--snow);
+      font-family: var(--display);
+      font-size: 13px;
+      letter-spacing: .06em;
+    }
+    .shot--main { aspect-ratio: 16 / 9; }
+    .shot-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .shot-row .shot { aspect-ratio: 16 / 9; }
+    .shot-row figcaption { font-size: 11px; padding: 4px 8px 3px; }
+
+    .footbar {
+      min-height: 52px;
+      border-top: 2px solid rgba(95, 147, 198, .3);
+      color: #7f9cb6;
+      font-size: 12px;
+      letter-spacing: .03em;
+    }
+
+    /* ---- Error screen -------------------------------------------------- */
 
     .error-screen {
       position: fixed;
@@ -504,146 +493,104 @@
       align-items: center;
       justify-content: center;
       overflow: auto;
-      padding: 28px;
+      padding: 24px;
       background:
-        linear-gradient(rgba(5, 13, 24, .78), rgba(5, 13, 24, .94)),
+        linear-gradient(rgba(7, 15, 34, .8), rgba(7, 15, 34, .94)),
         url("../shots/ancient-ruin.webp") center / cover no-repeat,
-        #07111f;
-      color: var(--text);
+        var(--night-0);
+      color: var(--snow);
     }
 
     .error-card {
-      width: min(590px, 100%);
-      padding: clamp(25px, 5vw, 42px);
-      border: 1px solid rgba(183, 224, 245, .22);
-      border-radius: 20px;
-      background: rgba(7, 19, 32, .9);
-      box-shadow: 0 26px 90px rgba(0, 0, 0, .42);
-      backdrop-filter: blur(22px);
+      width: min(580px, 100%);
+      padding: clamp(22px, 5vw, 36px);
+      border: 3px solid var(--berry);
+      background: rgba(10, 21, 48, .96);
+      box-shadow: 0 6px 0 #040a18;
     }
-
-    .error-card__symbol {
-      display: grid;
-      width: 43px;
-      height: 43px;
-      place-items: center;
-      margin-bottom: 22px;
-      border: 1px solid rgba(255, 172, 150, .45);
-      border-radius: 13px;
-      background: rgba(190, 82, 64, .15);
-      color: #ffc2b5;
-      font-size: 22px;
-      font-weight: 800;
-    }
-
+    .error-card .eyebrow { color: var(--berry); }
     .error-card h2 {
       margin: 0 0 12px;
-      font-size: clamp(28px, 5vw, 42px);
-      letter-spacing: -.045em;
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: clamp(26px, 5vw, 36px);
+      line-height: 1.15;
     }
 
     #error-msg {
       max-height: 25vh;
+      margin: 0;
       overflow: auto;
-      color: #c5d5df;
-      font-size: 12px;
-      line-height: 1.65;
+      color: var(--snow-dim);
+      font-size: 13px;
+      line-height: 1.6;
       overflow-wrap: anywhere;
       white-space: pre-wrap;
     }
 
     .error-card__help {
-      margin: 17px 0 0;
-      color: #8faabd;
-      font-size: 12px;
-      line-height: 1.6;
+      margin: 16px 0 0;
+      color: #9bb6cc;
+      font-size: 14px;
+      line-height: 1.55;
     }
 
     .retry-button {
-      margin-top: 24px;
-      padding: 12px 20px;
-      border: 1px solid rgba(189, 239, 255, .62);
-      border-radius: 10px;
-      background: linear-gradient(135deg, #b8efff, #72d1ef);
-      color: #082033;
-      font: inherit;
-      font-size: 12px;
-      font-weight: 850;
+      margin-top: 22px;
+      padding: 11px 20px 10px;
+      border: 3px solid #040a18;
+      background: var(--beak);
+      box-shadow: inset 0 -4px 0 #d98a1f, 0 4px 0 #040a18;
+      color: #1b1204;
+      font-family: var(--display);
+      font-size: 16px;
+      letter-spacing: .04em;
       cursor: pointer;
-      transition: transform .18s ease, filter .18s ease;
     }
+    .retry-button:hover { filter: brightness(1.07); }
+    .retry-button:active { transform: translateY(2px); box-shadow: inset 0 -2px 0 #d98a1f, 0 2px 0 #040a18; }
+    .retry-button:focus-visible { outline: 3px solid var(--snow); outline-offset: 3px; }
 
-    .retry-button:hover { transform: translateY(-2px); filter: brightness(1.06); }
-    .retry-button:focus-visible { outline: 3px solid white; outline-offset: 3px; }
+    /* ---- Small screens ------------------------------------------------- */
 
-    @keyframes glow {
-      0%, 100% { opacity: .65; }
-      50% { opacity: 1; }
-    }
-
-    @media (max-width: 980px) {
-      .loading-layout {
-        grid-template-columns: minmax(320px, .92fr) minmax(300px, 1.08fr);
-        gap: 34px;
-        width: min(100% - 56px, 850px);
+    @media (max-width: 900px) {
+      .stage { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 18px; }
+      .copy, .meter { max-width: none; }
+      .scene::after {
+        background:
+          linear-gradient(180deg, rgba(7, 15, 34, .8) 0%, rgba(7, 15, 34, .9) 100%);
       }
-      .loading-topbar, .loading-bottombar { width: calc(100% - 56px); }
-      .loading-title { font-size: clamp(43px, 6vw, 62px); }
-      .loading-panel { padding: 18px; }
-      .loading-gallery { gap: 10px; }
-      .gallery-pair { gap: 10px; }
+      .shots { grid-template-columns: 1.3fr 1fr; align-items: stretch; }
+      .shots .shot--main { aspect-ratio: auto; height: 100%; min-height: 120px; }
+      .shot-row { grid-template-columns: 1fr; gap: 10px; }
+      .shot-row .shot { aspect-ratio: 16 / 7; }
     }
 
     @media (max-width: 700px) {
       html, body { overflow: auto; }
       .loading-screen { min-height: 100%; }
-      .loading-topbar, .loading-bottombar { width: calc(100% - 36px); }
-      .loading-topbar { min-height: 78px; padding-top: 8px; }
-      .loading-brand img { width: 74px; height: 48px; }
-      .loading-brand__name { font-size: 10px; }
-      .loading-brand__name span:last-child { font-size: 9px; }
-      .loading-build-tag { padding: 8px 10px; font-size: 8px; letter-spacing: .1em; }
-      .loading-layout {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-        justify-content: center;
-        gap: 25px;
-        width: calc(100% - 36px);
-        padding: 35px 0 28px;
-      }
-      .loading-copy { max-width: none; }
-      .loading-kicker { margin-bottom: 17px; font-size: 9px; }
-      .loading-title { font-size: clamp(44px, 11vw, 64px); }
-      .loading-intro { margin: 15px 0 22px; font-size: 13px; }
-      .loading-panel { max-width: none; padding: 17px; }
-      .loading-stages { gap: 5px; }
-      .loading-stage { gap: 5px; font-size: 9px; }
-      .loading-stage__number { width: 20px; height: 20px; }
-      .loading-gallery { display: grid; grid-template-columns: 1.15fr 1fr; align-items: stretch; gap: 9px; }
-      .gallery-feature { min-height: 125px; height: 100%; aspect-ratio: auto; }
-      .gallery-caption { right: 10px; bottom: 10px; left: 10px; }
-      .gallery-caption__title { font-size: 10px; }
-      .gallery-caption__meta, .gallery-caption__mark { display: none; }
-      .gallery-pair { grid-template-columns: 1fr; gap: 9px; }
-      .gallery-tile { min-height: 58px; aspect-ratio: 2.2; }
-      .gallery-tile span { right: 8px; bottom: 7px; left: 8px; font-size: 7px; }
-      .gallery-footnote { display: none; }
-      .loading-bottombar { min-height: 48px; font-size: 8px; }
+      .topbar, .footbar, .stage { width: calc(100% - 32px); }
+      .topbar { padding-top: 14px; }
+      .brand img { width: 68px; height: 42px; }
+      .brand span { display: none; }
+      .intro { margin: 12px 0 18px; font-size: 15px; }
+      .meter { padding: 14px 14px 12px; }
+      .steps { gap: 4px; }
+      .step { gap: 6px; font-size: 12px; }
+      #loading-text, #progress-text { font-size: 17px; }
+      .meter__head { margin-bottom: 36px; }
+      .shot figcaption { font-size: 9px; padding: 3px 6px 2px; border-width: 2px; white-space: nowrap; }
+      .footbar { min-height: 44px; font-size: 11px; }
     }
 
     @media (max-width: 380px) {
-      .loading-build-tag { max-width: 132px; font-size: 7px; }
-      .loading-stage { font-size: 8px; }
-      .loading-panel__detail { font-size: 10px; }
-      .loading-bottombar span:last-child { display: none; }
+      .chip { font-size: 11px; padding: 5px 8px; }
+      .footbar span:last-child { display: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after {
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
-        scroll-behavior: auto !important;
+        animation: none !important;
         transition-duration: .01ms !important;
       }
     }
@@ -654,121 +601,92 @@
   <input id="file-upload" type="file" multiple hidden />
 
   <div id="loading" class="loading-screen" role="status" aria-live="polite">
-    <div class="loading-screen__backdrop" aria-hidden="true">
+    <div class="scene" aria-hidden="true">
       <img src="../shots/night-chill.webp" alt="" />
     </div>
+    <div class="snow snow--a" aria-hidden="true"></div>
+    <div class="snow snow--b" aria-hidden="true"></div>
 
-    <header class="loading-topbar">
-      <div class="loading-brand">
+    <header class="topbar">
+      <div class="brand">
         <img src="../brand/supertux-logo.png" alt="SuperTux" />
-        <div class="loading-brand__name">
-          <span>SuperTux</span>
-          <span>Remastered</span>
-        </div>
+        <span>Remastered</span>
       </div>
-      <div class="loading-build-tag">
-        <span class="loading-build-tag__dot" aria-hidden="true"></span>
-        WebGL 2 · Browser edition
-      </div>
+      <div class="chip" data-renderer-label>Browser edition</div>
     </header>
 
-    <main class="loading-layout">
-      <section class="loading-copy" aria-label="Game loading progress">
-        <p class="loading-kicker">
-          <span class="loading-kicker__dot" aria-hidden="true"></span>
-          A little patience, then adventure
-        </p>
-        <h1 class="loading-title">The world is<br /><span>waking up.</span></h1>
-        <p class="loading-intro">
-          The snow is settling, the lights are coming on, and Tux is getting ready.
-          SuperTux Remastered is loading in your browser.
-        </p>
+    <main class="stage">
+      <section class="copy" aria-label="Game loading progress">
+        <p class="eyebrow">Now loading</p>
+        <h1 class="title">The world is <span>waking up.</span></h1>
+        <p class="intro">Tux is shaking the snow off. Hang tight while the game loads.</p>
 
-        <div class="loading-panel">
-          <div class="loading-panel__heading">
-            <div class="loading-panel__state">
-              <span id="loading-text" class="loading-panel__label">Preparing the world…</span>
-              <span id="loading-detail" class="loading-panel__detail">Gathering the game files for your adventure.</span>
-            </div>
-            <span id="progress-text" class="loading-percent">0%</span>
+        <div class="meter">
+          <div class="meter__head">
+            <span id="loading-text">Preparing the world…</span>
+            <span id="progress-text">0%</span>
           </div>
-          <div
-            class="loading-progress"
-            role="progressbar"
-            aria-label="Game loading progress"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            aria-valuenow="0"
-            id="progress-track"
-          >
-            <div class="loading-progress__bar" id="progress-bar"></div>
-          </div>
-          <div class="loading-stages" aria-hidden="true">
-            <div class="loading-stage is-active" data-stage="data">
-              <span class="loading-stage__number">01</span><span>Game data</span>
-            </div>
-            <div class="loading-stage" data-stage="engine">
-              <span class="loading-stage__number">02</span><span>Engine</span>
-            </div>
-            <div class="loading-stage" data-stage="renderer">
-              <span class="loading-stage__number">03</span><span>Renderer</span>
+          <div class="track-wrap">
+            <div
+              class="track"
+              role="progressbar"
+              aria-label="Game loading progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              aria-valuenow="0"
+              id="progress-track"
+            >
+              <div class="fill" id="progress-bar"><svg class="tux" viewBox="0 0 14 16" width="28" height="32" shape-rendering="crispEdges" aria-hidden="true"><g><rect x="4" y="0" width="6" height="1" fill="#101a2e"/><rect x="3" y="1" width="8" height="1" fill="#101a2e"/><rect x="2" y="2" width="10" height="1" fill="#101a2e"/><rect x="2" y="3" width="2" height="1" fill="#101a2e"/><rect x="4" y="3" width="2" height="1" fill="#f6fbff"/><rect x="6" y="3" width="2" height="1" fill="#101a2e"/><rect x="8" y="3" width="2" height="1" fill="#f6fbff"/><rect x="10" y="3" width="2" height="1" fill="#101a2e"/><rect x="2" y="4" width="2" height="1" fill="#101a2e"/><rect x="4" y="4" width="1" height="1" fill="#f6fbff"/><rect x="5" y="4" width="4" height="1" fill="#101a2e"/><rect x="9" y="4" width="1" height="1" fill="#f6fbff"/><rect x="10" y="4" width="2" height="1" fill="#101a2e"/><rect x="2" y="5" width="4" height="1" fill="#101a2e"/><rect x="6" y="5" width="2" height="1" fill="#ffa63c"/><rect x="8" y="5" width="4" height="1" fill="#101a2e"/><rect x="2" y="6" width="3" height="1" fill="#101a2e"/><rect x="5" y="6" width="4" height="1" fill="#ffa63c"/><rect x="9" y="6" width="3" height="1" fill="#101a2e"/><rect x="1" y="7" width="12" height="1" fill="#101a2e"/><rect x="1" y="8" width="3" height="1" fill="#101a2e"/><rect x="4" y="8" width="6" height="1" fill="#f6fbff"/><rect x="10" y="8" width="3" height="1" fill="#101a2e"/><rect x="0" y="9" width="3" height="1" fill="#101a2e"/><rect x="3" y="9" width="8" height="1" fill="#f6fbff"/><rect x="11" y="9" width="3" height="1" fill="#101a2e"/><rect x="0" y="10" width="3" height="1" fill="#101a2e"/><rect x="3" y="10" width="8" height="1" fill="#f6fbff"/><rect x="11" y="10" width="3" height="1" fill="#101a2e"/><rect x="0" y="11" width="3" height="1" fill="#101a2e"/><rect x="3" y="11" width="8" height="1" fill="#f6fbff"/><rect x="11" y="11" width="3" height="1" fill="#101a2e"/><rect x="1" y="12" width="2" height="1" fill="#101a2e"/><rect x="3" y="12" width="8" height="1" fill="#f6fbff"/><rect x="11" y="12" width="2" height="1" fill="#101a2e"/><rect x="2" y="13" width="2" height="1" fill="#101a2e"/><rect x="4" y="13" width="6" height="1" fill="#f6fbff"/><rect x="10" y="13" width="2" height="1" fill="#101a2e"/></g><g class="tux__feet tux__feet--a"><rect x="2" y="14" width="3" height="1" fill="#ffa63c"/><rect x="9" y="14" width="3" height="1" fill="#ffa63c"/><rect x="1" y="15" width="4" height="1" fill="#ffa63c"/><rect x="9" y="15" width="4" height="1" fill="#ffa63c"/></g><g class="tux__feet tux__feet--b"><rect x="3" y="14" width="3" height="1" fill="#ffa63c"/><rect x="8" y="14" width="3" height="1" fill="#ffa63c"/><rect x="2" y="15" width="4" height="1" fill="#ffa63c"/><rect x="8" y="15" width="4" height="1" fill="#ffa63c"/></g></svg></div>
             </div>
           </div>
-          <p class="loading-hint">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <path d="M12 3v18M3 12h18M5.64 5.64l12.72 12.72M18.36 5.64 5.64 18.36" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-            </svg>
-            First launch may take a little longer while the browser prepares the game.
-          </p>
+          <p id="loading-detail">Gathering the game files.</p>
+          <p id="fetch-note" class="fetch-note" hidden>The game asked for something that hasn't arrived yet. It picks up right where it left off.</p>
+          <ol class="steps" aria-hidden="true">
+            <li class="step is-active" data-stage="data"><span class="step__box"></span>Game data</li>
+            <li class="step" data-stage="engine"><span class="step__box"></span>Engine</li>
+            <li class="step" data-stage="renderer"><span class="step__box"></span>Renderer</li>
+          </ol>
+          <p class="tip">The first visit downloads the game. After that it starts from your browser's cache.</p>
         </div>
       </section>
 
-      <aside class="loading-gallery" aria-label="Scenes from SuperTux Remastered">
-        <div class="gallery-feature">
-          <img src="../shots/night-chill.webp" alt="A moonlit snowy level from SuperTux Remastered" />
-          <div class="gallery-caption">
-            <div>
-              <span class="gallery-caption__title">Icy Island</span>
-              <span class="gallery-caption__meta">A chilly world awaits</span>
-            </div>
-            <span class="gallery-caption__mark" aria-hidden="true">✦</span>
-          </div>
-        </div>
-        <div class="gallery-pair">
-          <div class="gallery-tile">
-            <img src="../shots/crystal-mine.webp" alt="The Crystal Mine level" loading="eager" />
-            <span>Crystal Mine</span>
-          </div>
-          <div class="gallery-tile">
-            <img src="../shots/journey-begins.webp" alt="The beginning of Tux's journey" loading="eager" />
-            <span>The journey begins</span>
-          </div>
-        </div>
-        <div class="gallery-footnote">
-          <span>Captured in-game</span>
-          <span>Free · Open source</span>
+      <aside class="shots" aria-label="Screenshots from the game">
+        <figure class="shot shot--main">
+          <img src="../shots/night-chill.webp" alt="Tux on a snowy ledge under a moonlit sky in the level Night Chill" />
+          <figcaption>Night Chill</figcaption>
+        </figure>
+        <div class="shot-row">
+          <figure class="shot">
+            <img src="../shots/crystal-mine.webp" alt="Tux on a small ice floe at dusk in the level The Crystal Mine" loading="eager" />
+            <figcaption>The Crystal Mine</figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="../shots/journey-begins.webp" alt="Tux at the start of the level The Journey Begins, with snowy trees ahead" loading="eager" />
+            <figcaption>The Journey Begins</figcaption>
+          </figure>
         </div>
       </aside>
     </main>
 
-    <footer class="loading-bottombar">
-      <span><strong>SuperTux Remastered</strong> · Browser build</span>
-      <span>No account. No launcher. Just play.</span>
+    <footer class="footbar">
+      <span>SuperTux Remastered, browser build</span>
+      <span>Free and open source. Screenshots are from the game.</span>
     </footer>
   </div>
 
   <div id="error" class="error-screen" role="alert">
     <section class="error-card">
-      <div class="error-card__symbol" aria-hidden="true">!</div>
-      <p class="loading-kicker"><span class="loading-kicker__dot"></span> A snowdrift in the way</p>
+      <p class="eyebrow">Snowed in</p>
       <h2 id="error-title">Game startup failed</h2>
       <p id="error-msg"></p>
-      <p class="error-card__help">Make sure your browser supports WebGL 2 (OpenGL ES 3.0), then try loading the game again.</p>
+      <p class="error-card__help">Your browser needs WebGL 2 or WebGPU to run the game. Check that it's turned on, then try again.</p>
       <button class="retry-button" onclick="location.reload()">Try again</button>
     </section>
   </div>
 
   <script type="module">
+    import { AssetStore, formatBytes } from './supertux-assets.e022b3f423.js';
+
     const progressBar = document.getElementById('progress-bar');
     const progressText = document.getElementById('progress-text');
     const progressTrack = document.getElementById('progress-track');
@@ -795,73 +713,40 @@
       if (detail) loadingDetail.textContent = detail;
     }
 
-    setProgress(2, 'Preparing the world…', 'Gathering the game files for your adventure.');
+    setProgress(2, 'Preparing the world…', 'Gathering the game files.');
 
-    async function fetchDataBlob() {
-      const manifestUrl = new URL('supertux2.data.parts', document.baseURI);
-      const manifestResponse = await fetch(manifestUrl);
-      if (!manifestResponse.ok) {
-        throw new Error('HTTP ' + manifestResponse.status + ' while downloading game-data manifest');
-      }
-
-      const chunkCount = Number((await manifestResponse.text()).trim());
-      if (!Number.isSafeInteger(chunkCount) || chunkCount < 1 || chunkCount > 100) {
-        throw new Error('Invalid game-data chunk count in deployment manifest.');
-      }
-
-      const chunks = [];
-      for (let i = 0; i < chunkCount; i++) {
-        const suffix = String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26));
-        const url = new URL('supertux2.data.part' + suffix, document.baseURI);
-        const label = 'Downloading world data';
-        const detail = 'Fetching game files · chunk ' + (i + 1) + ' of ' + chunkCount;
-        const start = 4 + (i / chunkCount) * 31;
-        setProgress(start, label, detail);
-
-        const resp = await fetch(url);
-        if (!resp.ok) {
-          throw new Error('HTTP ' + resp.status + ' while downloading ' + url.pathname);
-        }
-
-        let blob;
-        if (resp.body && resp.body.getReader) {
-          const reader = resp.body.getReader();
-          const parts = [];
-          const total = Number(resp.headers.get('content-length')) || 0;
-          let loaded = 0;
-          while (true) {
-            const result = await reader.read();
-            if (result.done) break;
-            parts.push(result.value);
-            loaded += result.value.byteLength;
-            if (total > 0) {
-              const fraction = Math.min(1, loaded / total);
-              setProgress(4 + ((i + fraction) / chunkCount) * 31, label,
-                detail + ' · ' + Math.round(fraction * 100) + '%');
-            }
-          }
-          blob = new Blob(parts, { type: 'application/octet-stream' });
+    // Game data: tools/web-assets.py splits it into a core pack (downloaded here,
+    // before the game starts), a bulk pack (fetched after the first frame) and
+    // single lazy files (music, translations, large images). supertux-assets.js
+    // downloads, caches and unpacks them; see docs/web-assets.md.
+    const assetStore = new AssetStore({
+      base: document.baseURI,
+      dataRoot: '/data',
+      getFS: () => window.FS,
+      log: (message) => console.log('[superTux] ' + message),
+      onProgress: ({ loaded, total, fromCache }) => {
+        const fraction = total > 0 ? Math.min(1, loaded / total) : 0;
+        setProgress(4 + fraction * 56,
+          fromCache ? 'Loading from your cache' : 'Downloading the game',
+          formatBytes(loaded) + ' of ' + formatBytes(total) + (fromCache ? ', already on this device' : ''));
+      },
+      onBlocked: (what) => {
+        // The game waits for a file that has not arrived yet (it is suspended
+        // meanwhile): bring the loading screen back instead of freezing the canvas.
+        const loading = document.getElementById('loading');
+        if (!loading || !gameStarted) return;
+        // is-fetching: the bar sweeps instead of showing a percentage, and the
+        // note explaining the pause is shown.
+        loading.classList.toggle('is-fetching', Boolean(what));
+        document.getElementById('fetch-note').hidden = !what;
+        if (what) {
+          loading.classList.remove('hidden');
+          setProgress(100, 'Fetching more of the world', 'Downloading the files the next area needs…');
         } else {
-          blob = await resp.blob();
+          loading.classList.add('hidden');
         }
-
-        if (blob.size === 0) {
-          throw new Error('Empty game data chunk: ' + url.pathname);
-        }
-
-        chunks.push(blob);
-        setProgress(4 + ((i + 1) / chunkCount) * 31, label,
-          'Game files received · ' + (i + 1) + ' of ' + chunkCount + ' chunks');
-        console.log('[superTux] Fetched chunk ' + suffix.toUpperCase() + ' (' + blob.size + ' bytes)');
-      }
-
-      const fullBlob = new Blob(chunks, { type: 'application/octet-stream' });
-      const blobUrl = URL.createObjectURL(fullBlob);
-      console.log('[superTux] Reassembled .data: ' + fullBlob.size + ' bytes from ' + chunks.length + ' chunks');
-      return blobUrl;
-    }
-
-    let DATA_BLOB_URL = null;
+      },
+    });
 
     // Browser APIs normally supplied by mk/emscripten/template.html.in.
     // The custom shell must provide the same hooks used by the C++ Emscripten build.
@@ -904,7 +789,11 @@
       // first safe point to resize: video, GPU and menu systems are initialized.
       if (!firstFramePresented) {
         firstFramePresented = true;
-        setProgress(100, 'Adventure ready', 'The world is yours. Have fun!');
+        gameStarted = true;
+        // Now that the player sees the game, fetch the rest of the data in the
+        // background, then drop cached files from older releases.
+        assetStore.startBulk().then(() => assetStore.pruneCache()).catch(() => {});
+        setProgress(100, 'Ready', 'Have fun!');
         setStage('finished');
         requestAnimationFrame(() => {
           canResize = true;
@@ -1068,18 +957,173 @@
       errorElement.style.display = 'flex';
     }
 
+
+    // ---- Renderer selection (WebGPU with WebGL 2 fallback; docs/webgpu.md) ----
+    // The C++ side reads window.__supertuxRenderer ("webgpu" | "webgl2") when it
+    // creates the video system. URL parameter ?renderer=auto|webgpu|webgl2
+    // (default auto) forces either path for testing.
+    const WEBGPU_LOST_KEY = 'supertux_webgpu_lost';
+    const requestedRenderer = (() => {
+      const value = (new URLSearchParams(window.location.search).get('renderer') || 'auto').toLowerCase();
+      return ['auto', 'webgpu', 'webgl2'].includes(value) ? value : 'auto';
+    })();
+    window.__supertuxGpuErrors = [];
+    window.__supertuxGpuPending = [];
+    let gpuHooksActive = true;
+    let gameStarted = false;
+
+    // A canvas of this tiny pipeline proves the browser can really compile WGSL
+    // and build a render pipeline, not just hand out an adapter.
+    const PROBE_WGSL = `
+      @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+        var p = array<vec2<f32>, 3>(vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+        return vec4<f32>(p[i], 0.0, 1.0);
+      }
+      @fragment fn fs() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }`;
+
+    function withTimeout(promise, ms, what) {
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(what + ' timed out')), ms)),
+      ]);
+    }
+
+    async function probeWebGPU() {
+      if (!navigator.gpu) return { ok: false, reason: 'navigator.gpu is not available' };
+      let device = null;
+      try {
+        const adapter = await withTimeout(navigator.gpu.requestAdapter(), 8000, 'requestAdapter');
+        if (!adapter) return { ok: false, reason: 'no WebGPU adapter' };
+        device = await withTimeout(adapter.requestDevice(), 8000, 'requestDevice');
+        device.pushErrorScope('validation');
+        const module = device.createShaderModule({ code: PROBE_WGSL });
+        device.createRenderPipeline({
+          layout: 'auto',
+          vertex: { module, entryPoint: 'vs' },
+          fragment: { module, entryPoint: 'fs', targets: [{ format: navigator.gpu.getPreferredCanvasFormat() }] },
+        });
+        const error = await device.popErrorScope();
+        if (error) return { ok: false, reason: 'probe pipeline rejected: ' + error.message };
+        return { ok: true, reason: '' };
+      } catch (error) {
+        return { ok: false, reason: String(error && error.message || error) };
+      } finally {
+        if (device) device.destroy(); // release the probe device before the game creates its own
+      }
+    }
+
+    // Records shader/pipeline validation errors while the renderer starts up
+    // (the C++ side awaits window.__supertuxGpuPending), and reacts to a lost
+    // device afterwards. Installed only once the probe has passed.
+    function installWebGPUHooks() {
+      const requestDevice = GPUAdapter.prototype.requestDevice;
+      GPUAdapter.prototype.requestDevice = async function (...args) {
+        const device = await requestDevice.apply(this, args);
+        for (const name of ['createShaderModule', 'createRenderPipeline']) {
+          const original = device[name].bind(device);
+          device[name] = (...callArgs) => {
+            if (!gpuHooksActive) return original(...callArgs);
+            device.pushErrorScope('validation');
+            const result = original(...callArgs);
+            window.__supertuxGpuPending.push(device.popErrorScope().then((error) => {
+              if (error) window.__supertuxGpuErrors.push(name + ': ' + error.message);
+              else if (window.__supertuxTestFailWebGPU && name === 'createRenderPipeline')
+                window.__supertuxGpuErrors.push(name + ': injected test failure');
+            }));
+            return result;
+          };
+        }
+        device.lost.then((info) => {
+          if (info.reason === 'destroyed') return;
+          console.error('[superTux] WebGPU device lost (' + info.reason + '): ' + info.message);
+          if (gameStarted && requestedRenderer === 'auto') {
+            // The game cannot draw any more: restart on WebGL 2.
+            try { sessionStorage.setItem(WEBGPU_LOST_KEY, '1'); } catch (e) { /* ignore */ }
+            window.supertux_saveFiles();
+            window.location.reload();
+          }
+        });
+        return device;
+      };
+    }
+
+    async function selectRenderer() {
+      let choice = 'webgl2';
+      let reason = '';
+      let lostBefore = false;
+      try { lostBefore = sessionStorage.getItem(WEBGPU_LOST_KEY) === '1'; } catch (e) { /* ignore */ }
+
+      if (requestedRenderer === 'webgl2') {
+        reason = 'forced by ?renderer=webgl2';
+      } else if (requestedRenderer === 'auto' && lostBefore) {
+        reason = 'WebGPU device was lost earlier in this session';
+      } else {
+        const probe = await probeWebGPU();
+        if (probe.ok) {
+          choice = 'webgpu';
+          installWebGPUHooks();
+        } else {
+          reason = probe.reason;
+        }
+      }
+      window.__supertuxRenderer = choice;
+      window.__supertuxRendererReason = reason;
+      console.log('[superTux][renderer] selected ' + choice + (reason ? ' (' + reason + ')' : '')
+        + '; requested ' + requestedRenderer);
+      return choice;
+    }
+
+    // Called from C++ once the video system exists (VideoSystem::create).
+    window.supertux_rendererActive = (name, reason) => {
+      gpuHooksActive = false;
+      window.__supertuxGpuPending.length = 0;
+      document.title = 'SuperTux Remastered — ' + (name === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' / WASM';
+      const label = document.querySelector('[data-renderer-label]');
+      if (label) label.textContent = (name === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' renderer';
+    };
+
+    // Test hook: web/run-wasm-smoke.mjs defines window.__supertuxTest before
+    // this script runs to pass game arguments and stage files. Absent in
+    // normal use.
+    const testHooks = window.__supertuxTest || {};
+
+    // Filled in by init(): the compiled engine and the unpacked core data.
+    let wasmModulePromise = null;
+    let corePackPromise = null;
+
+    // Runs before main(): the game cannot start until the core pack is in the
+    // file system (the run dependency holds it back).
+    function installCorePack() {
+      Module.addRunDependency('supertux-core-pack');
+      corePackPromise.then((bytes) => {
+        setStage('engine');
+        setProgress(62, 'Unpacking the game', 'Setting up the game files…');
+        const started = performance.now();
+        const count = assetStore.installPack(bytes);
+        console.log('[superTux] Core data installed: ' + count + ' files in ' + Math.round(performance.now() - started) + ' ms');
+        window.supertuxAssets = assetStore.facade();
+        Module.removeRunDependency('supertux-core-pack');
+      }).catch((error) => showError('Game data failed to load', error));
+    }
+
     window.Module = {
       canvas: document.getElementById('canvas'),
+      arguments: Array.isArray(testHooks.arguments) ? testHooks.arguments : [],
+      preRun: [installCorePack].concat(typeof testHooks.preRun === 'function' ? [testHooks.preRun] : []),
       print: (text) => { console.log('[superTux]', text); },
       printErr: (text) => { console.warn('[superTux]', text); },
       noInitialRun: false,
       noExitRuntime: true,
 
-      locateFile: (path) => {
-        if (path.endsWith('.data')) {
-          return DATA_BLOB_URL;
-        }
+      // The WebAssembly module is compiled while it downloads (see init()).
+      instantiateWasm: (imports, receiveInstance) => {
+        wasmModulePromise.then((module) => WebAssembly.instantiate(module, imports))
+          .then((instance) => receiveInstance(instance, undefined))
+          .catch((error) => showError('Could not start the game engine', error));
+        return {};
+      },
 
+      locateFile: (path) => {
         // Resolve runtime assets beside this HTTPS page, never against a
         // build-machine file:/// URL embedded in Emscripten's script prefix.
         const assetPath = /^file:\/\//i.test(path)
@@ -1095,7 +1139,7 @@
       onRuntimeInitialized: () => {
         console.log('[superTux] Runtime initialized');
         setStage('renderer');
-        setProgress(68, 'Compiling shaders', 'Starting the WebGL 2 renderer and compiling its shaders…');
+        setProgress(68, 'Compiling shaders', 'Starting the ' + (window.__supertuxRenderer === 'webgpu' ? 'WebGPU' : 'WebGL 2') + ' renderer and compiling its shaders…');
         try {
           setResolution = Module.cwrap('set_resolution', 'void', ['number', 'number']);
           onDownloadProgress = Module.cwrap('onDownloadProgress', 'void',
@@ -1110,15 +1154,10 @@
       },
 
       setStatus: (status) => {
+        // Emscripten reports "Preparing... (n/m)" while run dependencies are
+        // pending; the real byte progress comes from AssetStore.onProgress.
         const statusText = String(status || '');
-        const match = statusText.match(/\((\d+)\/(\d+)\)/);
-        if (match) {
-          const loaded = Number(match[1]);
-          const total = Number(match[2]);
-          const pct = total > 0 ? Math.round((loaded / total) * 100) : 0;
-          setStage('engine');
-          setProgress(36 + Math.round(pct * .28), 'Loading game engine', 'Preparing packaged game resources · ' + pct + '%');
-        } else if (statusText) {
+        if (statusText && !/\(\d+\/\d+\)/.test(statusText)) {
           loadingDetail.textContent = statusText;
         }
       },
@@ -1135,7 +1174,7 @@
     window.supertux_onready = () => {
       console.log('[superTux] C++ entry point reached');
       setStage('renderer');
-      setProgress(84, 'Finishing the warm-up', 'Loading the title screen and preparing your first frame…');
+      setProgress(84, 'Almost there', 'Loading the title screen and drawing the first frame…');
       if (Module.onReady) Module.onReady();
     };
 
@@ -1158,19 +1197,28 @@
     });
 
     async function init() {
-      DATA_BLOB_URL = await fetchDataBlob();
-      setStage('engine');
-      setProgress(37, 'Starting the engine', 'The world data is ready. Loading the WebAssembly runtime…');
+      await selectRenderer();
+      setProgress(3, 'Preparing the world…', 'Checking for the latest game files…');
+      const manifest = await assetStore.loadManifest();
+
+      // Everything that blocks the first frame downloads at the same time: the
+      // game engine (compiled as it arrives) and the core data. The cache is
+      // keyed by content hash, so a returning visitor downloads nothing.
+      setStage('data');
+      wasmModulePromise = assetStore.compileWasm();
+      corePackPromise = assetStore.fetchCore();
+      wasmModulePromise.catch(() => {});
+      corePackPromise.catch(() => {});
+      assetStore.prefetchLocale(navigator.languages || [navigator.language]);
 
       return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'supertux2.js';
+        script.src = manifest.js.url;
         script.onload = () => {
-          console.log('[superTux] supertux2.js loaded');
-          setProgress(43, 'Starting the engine', 'Loading the game runtime…');
+          console.log('[superTux] game runtime script loaded');
           resolve();
         };
-        script.onerror = () => reject(new Error('Failed to load supertux2.js'));
+        script.onerror = () => reject(new Error('Failed to load ' + manifest.js.url));
         document.head.appendChild(script);
       });
     }
@@ -1186,7 +1234,7 @@
           errEl.style.display = 'flex';
           document.getElementById('error-title').textContent = 'Game failed to start';
           document.getElementById('error-msg').textContent =
-            'The game did not initialize within 30 seconds. This may be a WebGL 2 compatibility issue. Check the browser console (F12) for details.';
+            'The game did not initialize within 30 seconds. This may be a WebGPU or WebGL 2 compatibility issue. Adding ?renderer=webgl2 to the address forces the WebGL 2 renderer. Check the browser console (F12) for details.';
         }
       }, 30000);
     }).catch((err) => {

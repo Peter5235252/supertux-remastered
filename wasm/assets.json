@@ -1,0 +1,935 @@
+{
+ "build": "db8e8d1d258d",
+ "bulk": {
+  "files": 4560,
+  "rawSize": 85662642,
+  "size": 63503965,
+  "url": "bulk.7f9ebdb693.pack.gz"
+ },
+ "core": {
+  "files": 239,
+  "rawSize": 11453477,
+  "size": 9776412,
+  "url": "core.9ea19aec16.pack.gz"
+ },
+ "js": {
+  "size": 351916,
+  "url": "supertux2.4e322dc907.js"
+ },
+ "lazy": {
+  "fonts/MapoBackpacking.ttf": {
+   "size": 1922412,
+   "url": "lazy/fonts/MapoBackpacking.89a5d89985.ttf"
+  },
+  "fonts/NotoSans-Regular.ttf": {
+   "size": 556216,
+   "url": "lazy/fonts/NotoSans-Regular.2ec33f8460.ttf"
+  },
+  "fonts/NotoSansCJKjp-Medium.otf": {
+   "size": 16504512,
+   "url": "lazy/fonts/NotoSansCJKjp-Medium.bcda0bcc22.otf"
+  },
+  "images/background/antarctic/arcticmountains.png": {
+   "size": 332368,
+   "url": "lazy/images/background/antarctic/arcticmountains.7681c14536.png"
+  },
+  "images/background/antarctic/ice_mountains.png": {
+   "size": 437134,
+   "url": "lazy/images/background/antarctic/ice_mountains.594c9fddc3.png"
+  },
+  "images/background/antarctic/misty_snowhills_small.deprecated.png": {
+   "size": 1809598,
+   "url": "lazy/images/background/antarctic/misty_snowhills_small.deprecated.d6fb223c6d.png"
+  },
+  "images/background/antarctic/snowmountain_panorama.png": {
+   "size": 395580,
+   "url": "lazy/images/background/antarctic/snowmountain_panorama.445433403e.png"
+  },
+  "images/background/arcticskies/arcticskies1.deprecated.png": {
+   "size": 378984,
+   "url": "lazy/images/background/arcticskies/arcticskies1.deprecated.82f830b5bf.png"
+  },
+  "images/background/block_snow/block-snow-background.deprecated.png": {
+   "size": 707824,
+   "url": "lazy/images/background/block_snow/block-snow-background.deprecated.c882978707.png"
+  },
+  "images/background/block_snow/block-snow-top.deprecated.png": {
+   "size": 417852,
+   "url": "lazy/images/background/block_snow/block-snow-top.deprecated.c064e4ec84.png"
+  },
+  "images/background/cloud_mountains/cloud-mountains-background.deprecated.png": {
+   "size": 1144202,
+   "url": "lazy/images/background/cloud_mountains/cloud-mountains-background.deprecated.ae6a45d378.png"
+  },
+  "images/background/cloud_mountains/cloud-mountains-bottom.deprecated.png": {
+   "size": 430459,
+   "url": "lazy/images/background/cloud_mountains/cloud-mountains-bottom.deprecated.73246d7813.png"
+  },
+  "images/background/cloud_mountains/cloud-mountains-midground.deprecated.png": {
+   "size": 1466907,
+   "url": "lazy/images/background/cloud_mountains/cloud-mountains-midground.deprecated.6f9605db36.png"
+  },
+  "images/background/corrupted_cave/corrupt_cave_front.png": {
+   "size": 594842,
+   "url": "lazy/images/background/corrupted_cave/corrupt_cave_front.c97e523330.png"
+  },
+  "images/background/corrupted_cave/corrupt_cave_middle.png": {
+   "size": 279000,
+   "url": "lazy/images/background/corrupted_cave/corrupt_cave_middle.965a3d86d0.png"
+  },
+  "images/background/corrupted_forest/corrupttrees.png": {
+   "size": 587712,
+   "url": "lazy/images/background/corrupted_forest/corrupttrees.56c0346ddb.png"
+  },
+  "images/background/corrupted_forest/corrupttrees_bottom.png": {
+   "size": 825325,
+   "url": "lazy/images/background/corrupted_forest/corrupttrees_bottom.4b2b2a0173.png"
+  },
+  "images/background/corrupted_forest/corruptwoodland.png": {
+   "size": 735242,
+   "url": "lazy/images/background/corrupted_forest/corruptwoodland.772fd54e40.png"
+  },
+  "images/background/corrupted_forest/gh_forest_bottom.png": {
+   "size": 1203346,
+   "url": "lazy/images/background/corrupted_forest/gh_forest_bottom.013fdf1f07.png"
+  },
+  "images/background/corrupted_forest/gh_tree_back.png": {
+   "size": 634429,
+   "url": "lazy/images/background/corrupted_forest/gh_tree_back.de373ea1c3.png"
+  },
+  "images/background/corrupted_forest/gh_tree_front.png": {
+   "size": 539843,
+   "url": "lazy/images/background/corrupted_forest/gh_tree_front.9b83958122.png"
+  },
+  "images/background/forest/dawn_hill_para_blur.deprecated.png": {
+   "size": 361237,
+   "url": "lazy/images/background/forest/dawn_hill_para_blur.deprecated.b080b732fd.png"
+  },
+  "images/background/forest/forest2_para.deprecated.png": {
+   "size": 319992,
+   "url": "lazy/images/background/forest/forest2_para.deprecated.4d282e463c.png"
+  },
+  "images/background/forest/forest_bottom.png": {
+   "size": 1342937,
+   "url": "lazy/images/background/forest/forest_bottom.162d26dec5.png"
+  },
+  "images/background/forest/mountain.png": {
+   "size": 630257,
+   "url": "lazy/images/background/forest/mountain.a3f0d16b96.png"
+  },
+  "images/background/forest/mountain_trees.png": {
+   "size": 565857,
+   "url": "lazy/images/background/forest/mountain_trees.bdc7245755.png"
+  },
+  "images/background/forest/nighthills.deprecated.png": {
+   "size": 1144211,
+   "url": "lazy/images/background/forest/nighthills.deprecated.100e91d9c6.png"
+  },
+  "images/background/forest/tree_back.png": {
+   "size": 807215,
+   "url": "lazy/images/background/forest/tree_back.d4406a6123.png"
+  },
+  "images/background/forest/tree_front.png": {
+   "size": 730047,
+   "url": "lazy/images/background/forest/tree_front.5f4997f5e8.png"
+  },
+  "images/background/forest/trees_back.png": {
+   "size": 723835,
+   "url": "lazy/images/background/forest/trees_back.1dcf315e5d.png"
+  },
+  "images/background/forest/trees_bottom.png": {
+   "size": 1150935,
+   "url": "lazy/images/background/forest/trees_bottom.b8b9e1e8ca.png"
+  },
+  "images/background/forest/woodland.png": {
+   "size": 725670,
+   "url": "lazy/images/background/forest/woodland.2e7ef9629b.png"
+  },
+  "images/background/forest_cave/forest_cave_backwall.png": {
+   "size": 284237,
+   "url": "lazy/images/background/forest_cave/forest_cave_backwall.92f3a96c06.png"
+  },
+  "images/background/forest_cave/forest_cave_front.png": {
+   "size": 516045,
+   "url": "lazy/images/background/forest_cave/forest_cave_front.8381d33487.png"
+  },
+  "images/background/forest_cave/forest_cave_middle.png": {
+   "size": 262665,
+   "url": "lazy/images/background/forest_cave/forest_cave_middle.6a1fac7757.png"
+  },
+  "images/background/ghostforest/ghostforest_grave.deprecated.png": {
+   "size": 340367,
+   "url": "lazy/images/background/ghostforest/ghostforest_grave.deprecated.0c740ced62.png"
+  },
+  "images/background/ghostforest/ghostforest_para.deprecated.png": {
+   "size": 462130,
+   "url": "lazy/images/background/ghostforest/ghostforest_para.deprecated.99bb909ed9.png"
+  },
+  "images/background/halloween/sky.png": {
+   "size": 860104,
+   "url": "lazy/images/background/halloween/sky.af1a87f285.png"
+  },
+  "images/background/ice_cave/darkcave-background.deprecated.png": {
+   "size": 842114,
+   "url": "lazy/images/background/ice_cave/darkcave-background.deprecated.d5868be810.png"
+  },
+  "images/background/ice_cave/darkcave-middle.deprecated.png": {
+   "size": 632133,
+   "url": "lazy/images/background/ice_cave/darkcave-middle.deprecated.8776498b5d.png"
+  },
+  "images/background/ice_cave/darkcave-preview.deprecated.png": {
+   "size": 1085060,
+   "url": "lazy/images/background/ice_cave/darkcave-preview.deprecated.aa49a69365.png"
+  },
+  "images/background/ice_cave/darkcave-top_and_bottom.deprecated.png": {
+   "size": 1010395,
+   "url": "lazy/images/background/ice_cave/darkcave-top_and_bottom.deprecated.b29d369a82.png"
+  },
+  "images/background/ice_cave/darkcavemidground-middle.deprecated.png": {
+   "size": 1249496,
+   "url": "lazy/images/background/ice_cave/darkcavemidground-middle.deprecated.b2c32ff36c.png"
+  },
+  "images/background/ice_cave/darkcavemidground-top_and_bottom.deprecated.png": {
+   "size": 401454,
+   "url": "lazy/images/background/ice_cave/darkcavemidground-top_and_bottom.deprecated.e14d0db146.png"
+  },
+  "images/background/misc/distortion/source/distortion_disp_big.png": {
+   "size": 379407,
+   "url": "lazy/images/background/misc/distortion/source/distortion_disp_big.1a5915e5f4.png"
+  },
+  "images/background/misc/moon_glow.png": {
+   "size": 424351,
+   "url": "lazy/images/background/misc/moon_glow.82b7fcfb2a.png"
+  },
+  "images/background/misc/oiltux.png": {
+   "size": 1367847,
+   "url": "lazy/images/background/misc/oiltux.5e1640f85d.png"
+  },
+  "images/background/misc/skybox_storm.png": {
+   "size": 336117,
+   "url": "lazy/images/background/misc/skybox_storm.8ccbd82247.png"
+  },
+  "images/background/nightsky/nightsky_bottom.deprecated.png": {
+   "size": 326656,
+   "url": "lazy/images/background/nightsky/nightsky_bottom.deprecated.c69f837c18.png"
+  },
+  "images/background/nightsky/nightsky_middle.deprecated.png": {
+   "size": 270970,
+   "url": "lazy/images/background/nightsky/nightsky_middle.deprecated.244dd3cb0c.png"
+  },
+  "images/background/retro/cave_wall.png": {
+   "size": 347606,
+   "url": "lazy/images/background/retro/cave_wall.29d9622cc3.png"
+  },
+  "images/creatures/ghosttree/charge-0.png": {
+   "size": 397125,
+   "url": "lazy/images/creatures/ghosttree/charge-0.f9d3c91ae2.png"
+  },
+  "images/creatures/ghosttree/idle-0.png": {
+   "size": 394737,
+   "url": "lazy/images/creatures/ghosttree/idle-0.f2e232f228.png"
+  },
+  "images/creatures/ghosttree/scream-0.png": {
+   "size": 396721,
+   "url": "lazy/images/creatures/ghosttree/scream-0.9c19088ae3.png"
+  },
+  "images/decal/halloween/spookytree1.png": {
+   "size": 752764,
+   "url": "lazy/images/decal/halloween/spookytree1.b2a7eac060.png"
+  },
+  "images/decal/halloween/spookytree2.png": {
+   "size": 454111,
+   "url": "lazy/images/decal/halloween/spookytree2.50b331117c.png"
+  },
+  "images/decal/halloween/spookytree3.png": {
+   "size": 446187,
+   "url": "lazy/images/decal/halloween/spookytree3.4502fe18c9.png"
+  },
+  "images/engine/fonts/zh/shadow-big.png": {
+   "size": 374826,
+   "url": "lazy/images/engine/fonts/zh/shadow-big.c0c4ebdea4.png"
+  },
+  "images/engine/fonts/zh/shadow-small.png": {
+   "size": 374583,
+   "url": "lazy/images/engine/fonts/zh/shadow-small.2a021da502.png"
+  },
+  "images/engine/fonts/zh/shadow.png": {
+   "size": 281851,
+   "url": "lazy/images/engine/fonts/zh/shadow.b17001677c.png"
+  },
+  "images/engine/fonts/zh/white-big.png": {
+   "size": 977594,
+   "url": "lazy/images/engine/fonts/zh/white-big.b5966736a1.png"
+  },
+  "images/engine/menu/bg_editor.png": {
+   "size": 386541,
+   "url": "lazy/images/engine/menu/bg_editor.e6cd77cc48.png"
+  },
+  "images/tiles/crystalcave/deprecated/ground.png": {
+   "size": 591155,
+   "url": "lazy/images/tiles/crystalcave/deprecated/ground.af3cb144d5.png"
+  },
+  "images/tiles/forest/deprecated/rock3.png": {
+   "size": 431681,
+   "url": "lazy/images/tiles/forest/deprecated/rock3.efcb9d7395.png"
+  },
+  "images/worlds/icon/mountainpeak.png": {
+   "size": 270668,
+   "url": "lazy/images/worlds/icon/mountainpeak.07a3f127e4.png"
+  },
+  "levels/bonus1/area_42.stl": {
+   "size": 440606,
+   "url": "lazy/levels/bonus1/area_42.1975c64110.stl"
+  },
+  "levels/bonus1/cave_of_mirrors.stl": {
+   "size": 288192,
+   "url": "lazy/levels/bonus1/cave_of_mirrors.371d7983b7.stl"
+  },
+  "levels/bonus1/end_of_ice_age.stl": {
+   "size": 367806,
+   "url": "lazy/levels/bonus1/end_of_ice_age.89d020709d.stl"
+  },
+  "levels/bonus1/ice_test.stl": {
+   "size": 365661,
+   "url": "lazy/levels/bonus1/ice_test.5b1487c150.stl"
+  },
+  "levels/bonus1/noloks_party_pit.stl": {
+   "size": 475140,
+   "url": "lazy/levels/bonus1/noloks_party_pit.679bedd5e2.stl"
+  },
+  "levels/bonus1/penguins_cant_fly.stl": {
+   "size": 848399,
+   "url": "lazy/levels/bonus1/penguins_cant_fly.0dc074b577.stl"
+  },
+  "levels/world1/crystal_mine.stl": {
+   "size": 564540,
+   "url": "lazy/levels/world1/crystal_mine.b233487143.stl"
+  },
+  "levels/world1/deep_dive_chill.stl": {
+   "size": 330231,
+   "url": "lazy/levels/world1/deep_dive_chill.71d811e2ef.stl"
+  },
+  "levels/world1/slippery_slide.stl": {
+   "size": 293422,
+   "url": "lazy/levels/world1/slippery_slide.8d59d47420.stl"
+  },
+  "levels/world2/ancient_ruin.stl": {
+   "size": 516066,
+   "url": "lazy/levels/world2/ancient_ruin.9b1af56602.stl"
+  },
+  "levels/world2/collapse_imminent.stl": {
+   "size": 315068,
+   "url": "lazy/levels/world2/collapse_imminent.1f6679298c.stl"
+  },
+  "levels/world2/drop_ball.stl": {
+   "size": 388128,
+   "url": "lazy/levels/world2/drop_ball.ff40978993.stl"
+  },
+  "levels/world2/flooded_chambers.stl": {
+   "size": 449461,
+   "url": "lazy/levels/world2/flooded_chambers.837c6b9317.stl"
+  },
+  "levels/world2/floral_blossom.stl": {
+   "size": 509167,
+   "url": "lazy/levels/world2/floral_blossom.9ed96bb65a.stl"
+  },
+  "levels/world2/granito_village.stl": {
+   "size": 364146,
+   "url": "lazy/levels/world2/granito_village.1cefaab098.stl"
+  },
+  "levels/world2/hollow_earth.stl": {
+   "size": 378474,
+   "url": "lazy/levels/world2/hollow_earth.852a2867f0.stl"
+  },
+  "levels/world2/home_dead_home.stl": {
+   "size": 262877,
+   "url": "lazy/levels/world2/home_dead_home.dcaff4a7b4.stl"
+  },
+  "levels/world2/lost_sanctuary.stl": {
+   "size": 449692,
+   "url": "lazy/levels/world2/lost_sanctuary.149e858b96.stl"
+  },
+  "levels/world2/root_for_you.stl": {
+   "size": 279055,
+   "url": "lazy/levels/world2/root_for_you.1dfb24686d.stl"
+  },
+  "levels/world2/rooted_tower.stl": {
+   "size": 313381,
+   "url": "lazy/levels/world2/rooted_tower.f56af984dd.stl"
+  },
+  "levels/world2/sticks_stones.stl": {
+   "size": 302719,
+   "url": "lazy/levels/world2/sticks_stones.c4b5943e23.stl"
+  },
+  "levels/world2/striking_wood.stl": {
+   "size": 418503,
+   "url": "lazy/levels/world2/striking_wood.8ecc237187.stl"
+  },
+  "locale/af_ZA.po": {
+   "size": 68268,
+   "url": "lazy/locale/af_ZA.28d267e8aa.po"
+  },
+  "locale/ar.po": {
+   "size": 108497,
+   "url": "lazy/locale/ar.5f25332e6f.po"
+  },
+  "locale/az.po": {
+   "size": 102136,
+   "url": "lazy/locale/az.bd805c5cdd.po"
+  },
+  "locale/be.po": {
+   "size": 62881,
+   "url": "lazy/locale/be.be9f0a9b31.po"
+  },
+  "locale/bg.po": {
+   "size": 193492,
+   "url": "lazy/locale/bg.d733ae8043.po"
+  },
+  "locale/br.po": {
+   "size": 69672,
+   "url": "lazy/locale/br.7e311bdc2a.po"
+  },
+  "locale/bs.po": {
+   "size": 160191,
+   "url": "lazy/locale/bs.6a6119aa5e.po"
+  },
+  "locale/ca.po": {
+   "size": 101369,
+   "url": "lazy/locale/ca.af33948c15.po"
+  },
+  "locale/cmn.po": {
+   "size": 57567,
+   "url": "lazy/locale/cmn.6499c76eef.po"
+  },
+  "locale/cs.po": {
+   "size": 161150,
+   "url": "lazy/locale/cs.bb89d4e5d7.po"
+  },
+  "locale/da.po": {
+   "size": 152521,
+   "url": "lazy/locale/da.c6a45b8d9c.po"
+  },
+  "locale/de.po": {
+   "size": 162666,
+   "url": "lazy/locale/de.788a1554a3.po"
+  },
+  "locale/el.po": {
+   "size": 118170,
+   "url": "lazy/locale/el.af7eba4e73.po"
+  },
+  "locale/eo.po": {
+   "size": 99072,
+   "url": "lazy/locale/eo.0ec6c2d416.po"
+  },
+  "locale/es.po": {
+   "size": 163706,
+   "url": "lazy/locale/es.c6257314b5.po"
+  },
+  "locale/es_AR.po": {
+   "size": 157237,
+   "url": "lazy/locale/es_AR.50fcabeb7d.po"
+  },
+  "locale/et.po": {
+   "size": 157731,
+   "url": "lazy/locale/et.d4e47621a2.po"
+  },
+  "locale/eu.po": {
+   "size": 100537,
+   "url": "lazy/locale/eu.070845465c.po"
+  },
+  "locale/fi.po": {
+   "size": 159712,
+   "url": "lazy/locale/fi.e6faf78c3d.po"
+  },
+  "locale/fr.po": {
+   "size": 164692,
+   "url": "lazy/locale/fr.27c7710053.po"
+  },
+  "locale/fr_CA.po": {
+   "size": 164075,
+   "url": "lazy/locale/fr_CA.1fe15d34e5.po"
+  },
+  "locale/gd.po": {
+   "size": 98867,
+   "url": "lazy/locale/gd.98eb203b1d.po"
+  },
+  "locale/gl.po": {
+   "size": 162588,
+   "url": "lazy/locale/gl.28174c419d.po"
+  },
+  "locale/he.po": {
+   "size": 106578,
+   "url": "lazy/locale/he.9562f1375e.po"
+  },
+  "locale/hi_IN.po": {
+   "size": 55763,
+   "url": "lazy/locale/hi_IN.e24a7c1ed1.po"
+  },
+  "locale/hr.po": {
+   "size": 160349,
+   "url": "lazy/locale/hr.8fee4c4eab.po"
+  },
+  "locale/hu.po": {
+   "size": 74061,
+   "url": "lazy/locale/hu.83bff52389.po"
+  },
+  "locale/hy.po": {
+   "size": 115887,
+   "url": "lazy/locale/hy.533d9e0944.po"
+  },
+  "locale/id.po": {
+   "size": 99124,
+   "url": "lazy/locale/id.23a56924ef.po"
+  },
+  "locale/is.po": {
+   "size": 99293,
+   "url": "lazy/locale/is.cfe0e37791.po"
+  },
+  "locale/it.po": {
+   "size": 163491,
+   "url": "lazy/locale/it.64fb677fd3.po"
+  },
+  "locale/ja.po": {
+   "size": 149919,
+   "url": "lazy/locale/ja.41b27f1d68.po"
+  },
+  "locale/ko.po": {
+   "size": 163333,
+   "url": "lazy/locale/ko.5751109fbb.po"
+  },
+  "locale/la.po": {
+   "size": 75593,
+   "url": "lazy/locale/la.0cf5a2a56b.po"
+  },
+  "locale/lt.po": {
+   "size": 57562,
+   "url": "lazy/locale/lt.1cbbad8344.po"
+  },
+  "locale/ml.po": {
+   "size": 55737,
+   "url": "lazy/locale/ml.dcadcde299.po"
+  },
+  "locale/ms_MY.po": {
+   "size": 69239,
+   "url": "lazy/locale/ms_MY.8acf3f1d7b.po"
+  },
+  "locale/nb.po": {
+   "size": 98603,
+   "url": "lazy/locale/nb.f044e441d6.po"
+  },
+  "locale/nds.po": {
+   "size": 70162,
+   "url": "lazy/locale/nds.054b92399f.po"
+  },
+  "locale/ne.po": {
+   "size": 60070,
+   "url": "lazy/locale/ne.ba9e293b73.po"
+  },
+  "locale/nl.po": {
+   "size": 160871,
+   "url": "lazy/locale/nl.38e18c42e4.po"
+  },
+  "locale/nn.po": {
+   "size": 157229,
+   "url": "lazy/locale/nn.be737cc7d5.po"
+  },
+  "locale/pl.po": {
+   "size": 154917,
+   "url": "lazy/locale/pl.924417dc4a.po"
+  },
+  "locale/pt.po": {
+   "size": 156357,
+   "url": "lazy/locale/pt.4e58942e9a.po"
+  },
+  "locale/pt_BR.po": {
+   "size": 162235,
+   "url": "lazy/locale/pt_BR.1132a3a71d.po"
+  },
+  "locale/ro.po": {
+   "size": 153671,
+   "url": "lazy/locale/ro.0e5fe4734b.po"
+  },
+  "locale/ru.po": {
+   "size": 188567,
+   "url": "lazy/locale/ru.fab260f8e2.po"
+  },
+  "locale/sk.po": {
+   "size": 101142,
+   "url": "lazy/locale/sk.a643368ac1.po"
+  },
+  "locale/sl.po": {
+   "size": 158871,
+   "url": "lazy/locale/sl.1b7e494aa7.po"
+  },
+  "locale/sq.po": {
+   "size": 101794,
+   "url": "lazy/locale/sq.5f544c23f7.po"
+  },
+  "locale/sr.po": {
+   "size": 184018,
+   "url": "lazy/locale/sr.0e515dc427.po"
+  },
+  "locale/sv.po": {
+   "size": 159460,
+   "url": "lazy/locale/sv.79d0789c98.po"
+  },
+  "locale/tr.po": {
+   "size": 138461,
+   "url": "lazy/locale/tr.ceb97e5d5a.po"
+  },
+  "locale/tt.po": {
+   "size": 141079,
+   "url": "lazy/locale/tt.b98e63195f.po"
+  },
+  "locale/uk.po": {
+   "size": 115182,
+   "url": "lazy/locale/uk.e5900c3e4e.po"
+  },
+  "locale/uz.po": {
+   "size": 101103,
+   "url": "lazy/locale/uz.fce62db393.po"
+  },
+  "locale/vi.po": {
+   "size": 58088,
+   "url": "lazy/locale/vi.d8dbdcc170.po"
+  },
+  "locale/zh_CN.po": {
+   "size": 154429,
+   "url": "lazy/locale/zh_CN.066f506884.po"
+  },
+  "locale/zh_TW.po": {
+   "size": 58982,
+   "url": "lazy/locale/zh_TW.7c7d67cfb3.po"
+  },
+  "music/antarctic/airship_2.ogg": {
+   "size": 2235851,
+   "url": "lazy/music/antarctic/airship_2.e5bb188769.ogg"
+  },
+  "music/antarctic/airship_remix.ogg": {
+   "size": 2213808,
+   "url": "lazy/music/antarctic/airship_remix.b917671a3d.ogg"
+  },
+  "music/antarctic/arctic_breeze.ogg": {
+   "size": 2418470,
+   "url": "lazy/music/antarctic/arctic_breeze.47bf6db29a.ogg"
+  },
+  "music/antarctic/arctic_cave.ogg": {
+   "size": 3163904,
+   "url": "lazy/music/antarctic/arctic_cave.b9b9d89ef1.ogg"
+  },
+  "music/antarctic/bossattack.ogg": {
+   "size": 1430234,
+   "url": "lazy/music/antarctic/bossattack.727507bf32.ogg"
+  },
+  "music/antarctic/cave.ogg": {
+   "size": 1432546,
+   "url": "lazy/music/antarctic/cave.8f5c2704bb.ogg"
+  },
+  "music/antarctic/cavetheme.ogg": {
+   "size": 2049074,
+   "url": "lazy/music/antarctic/cavetheme.fa34e74514.ogg"
+  },
+  "music/antarctic/cavetheme_alt.ogg": {
+   "size": 2642686,
+   "url": "lazy/music/antarctic/cavetheme_alt.a90024cae7.ogg"
+  },
+  "music/antarctic/chipdisko.ogg": {
+   "size": 1973227,
+   "url": "lazy/music/antarctic/chipdisko.bccc3e73ff.ogg"
+  },
+  "music/antarctic/crystalmine_intro.ogg": {
+   "size": 1066054,
+   "url": "lazy/music/antarctic/crystalmine_intro.111a89e3ab.ogg"
+  },
+  "music/antarctic/crystalmine_main.ogg": {
+   "size": 3934641,
+   "url": "lazy/music/antarctic/crystalmine_main.a239036381.ogg"
+  },
+  "music/antarctic/glacier.ogg": {
+   "size": 2470489,
+   "url": "lazy/music/antarctic/glacier.f0385b9533.ogg"
+  },
+  "music/antarctic/jewels.ogg": {
+   "size": 2274836,
+   "url": "lazy/music/antarctic/jewels.62ec050b25.ogg"
+  },
+  "music/antarctic/late_sunset.ogg": {
+   "size": 2307623,
+   "url": "lazy/music/antarctic/late_sunset.400840bc5c.ogg"
+  },
+  "music/antarctic/midday.ogg": {
+   "size": 1900641,
+   "url": "lazy/music/antarctic/midday.ab6c57edce.ogg"
+  },
+  "music/antarctic/midday_alt.ogg": {
+   "size": 1623792,
+   "url": "lazy/music/antarctic/midday_alt.ec97833c59.ogg"
+  },
+  "music/antarctic/night.ogg": {
+   "size": 1943992,
+   "url": "lazy/music/antarctic/night.86279ad750.ogg"
+  },
+  "music/antarctic/salcon.ogg": {
+   "size": 1051979,
+   "url": "lazy/music/antarctic/salcon.85a835503c.ogg"
+  },
+  "music/antarctic/skylevel.ogg": {
+   "size": 2196639,
+   "url": "lazy/music/antarctic/skylevel.86efdea66b.ogg"
+  },
+  "music/antarctic/snowfort.ogg": {
+   "size": 2529776,
+   "url": "lazy/music/antarctic/snowfort.eff4433e6d.ogg"
+  },
+  "music/antarctic/sunset.ogg": {
+   "size": 2923768,
+   "url": "lazy/music/antarctic/sunset.2e4020b2f8.ogg"
+  },
+  "music/antarctic/underwater.ogg": {
+   "size": 3079534,
+   "url": "lazy/music/antarctic/underwater.1e754e0cf7.ogg"
+  },
+  "music/antarctic/voc-boss.ogg": {
+   "size": 60807,
+   "url": "lazy/music/antarctic/voc-boss.ccd9f4954f.ogg"
+  },
+  "music/antarctic/voc-dark.ogg": {
+   "size": 281026,
+   "url": "lazy/music/antarctic/voc-dark.7671c505d8.ogg"
+  },
+  "music/antarctic/voc-daytime.ogg": {
+   "size": 1314117,
+   "url": "lazy/music/antarctic/voc-daytime.608a516c6c.ogg"
+  },
+  "music/antarctic/voc-night.ogg": {
+   "size": 1838276,
+   "url": "lazy/music/antarctic/voc-night.8021d5d2d4.ogg"
+  },
+  "music/antarctic/voc_night_alt.ogg": {
+   "size": 2491308,
+   "url": "lazy/music/antarctic/voc_night_alt.8137cad5fa.ogg"
+  },
+  "music/antarctic/worldmap_ice.ogg": {
+   "size": 1005956,
+   "url": "lazy/music/antarctic/worldmap_ice.e305b3244b.ogg"
+  },
+  "music/antarctic/yetiboss.ogg": {
+   "size": 2395081,
+   "url": "lazy/music/antarctic/yetiboss.8c4d8ce538.ogg"
+  },
+  "music/castle/darkforestkeep.ogg": {
+   "size": 2934105,
+   "url": "lazy/music/castle/darkforestkeep.02a3255886.ogg"
+  },
+  "music/castle/fortress.ogg": {
+   "size": 1056140,
+   "url": "lazy/music/castle/fortress.a14a27a27f.ogg"
+  },
+  "music/castle/icecastle.ogg": {
+   "size": 2160225,
+   "url": "lazy/music/castle/icecastle.6508b2d79f.ogg"
+  },
+  "music/forest/beneath_the_rabbit_hole.ogg": {
+   "size": 2211462,
+   "url": "lazy/music/forest/beneath_the_rabbit_hole.af437bc035.ogg"
+  },
+  "music/forest/bright_thunders.ogg": {
+   "size": 1787128,
+   "url": "lazy/music/forest/bright_thunders.1cc0563b0a.ogg"
+  },
+  "music/forest/call_of_the_winding_path.ogg": {
+   "size": 5616816,
+   "url": "lazy/music/forest/call_of_the_winding_path.a3932436a7.ogg"
+  },
+  "music/forest/clavelian_march.ogg": {
+   "size": 2420320,
+   "url": "lazy/music/forest/clavelian_march.6368d249a3.ogg"
+  },
+  "music/forest/counter_current.ogg": {
+   "size": 5726019,
+   "url": "lazy/music/forest/counter_current.a7c985fdfc.ogg"
+  },
+  "music/forest/deeply_rooted.ogg": {
+   "size": 1699616,
+   "url": "lazy/music/forest/deeply_rooted.965e0384a1.ogg"
+  },
+  "music/forest/forest-cave.ogg": {
+   "size": 1781117,
+   "url": "lazy/music/forest/forest-cave.5d3e4b5bed.ogg"
+  },
+  "music/forest/forest-sprint.ogg": {
+   "size": 2439783,
+   "url": "lazy/music/forest/forest-sprint.0d1d48b0d4.ogg"
+  },
+  "music/forest/forest.ogg": {
+   "size": 2316546,
+   "url": "lazy/music/forest/forest.62d9dbc2d3.ogg"
+  },
+  "music/forest/forest2.ogg": {
+   "size": 2356478,
+   "url": "lazy/music/forest/forest2.e203dd0b55.ogg"
+  },
+  "music/forest/forest3.ogg": {
+   "size": 1695624,
+   "url": "lazy/music/forest/forest3.f237876592.ogg"
+  },
+  "music/forest/forest_midday.ogg": {
+   "size": 3026999,
+   "url": "lazy/music/forest/forest_midday.07603f547c.ogg"
+  },
+  "music/forest/forest_midday_alt.ogg": {
+   "size": 3082920,
+   "url": "lazy/music/forest/forest_midday_alt.29262c8c4c.ogg"
+  },
+  "music/forest/forest_theme.ogg": {
+   "size": 2607037,
+   "url": "lazy/music/forest/forest_theme.3f86e2d927.ogg"
+  },
+  "music/forest/ghostforest.ogg": {
+   "size": 1677993,
+   "url": "lazy/music/forest/ghostforest.83f7341456.ogg"
+  },
+  "music/forest/ghostforest2.ogg": {
+   "size": 1152168,
+   "url": "lazy/music/forest/ghostforest2.2e59863d9e.ogg"
+  },
+  "music/forest/ghostforest_map.ogg": {
+   "size": 2809241,
+   "url": "lazy/music/forest/ghostforest_map.a3248852b2.ogg"
+  },
+  "music/forest/greatgigantic.ogg": {
+   "size": 1780654,
+   "url": "lazy/music/forest/greatgigantic.4759d70c1b.ogg"
+  },
+  "music/forest/march_of_the_malevolent.ogg": {
+   "size": 2783356,
+   "url": "lazy/music/forest/march_of_the_malevolent.9dd35b88e4.ogg"
+  },
+  "music/forest/new_forest_map.ogg": {
+   "size": 1257913,
+   "url": "lazy/music/forest/new_forest_map.c1c597ab42.ogg"
+  },
+  "music/forest/shallow-green.ogg": {
+   "size": 3049885,
+   "url": "lazy/music/forest/shallow-green.e40bc60b19.ogg"
+  },
+  "music/forest/treeboss.ogg": {
+   "size": 1693734,
+   "url": "lazy/music/forest/treeboss.690b762499.ogg"
+  },
+  "music/forest/wisphunt.ogg": {
+   "size": 1212687,
+   "url": "lazy/music/forest/wisphunt.3da63196ed.ogg"
+  },
+  "music/misc/battle_theme.ogg": {
+   "size": 3444507,
+   "url": "lazy/music/misc/battle_theme.9f3b12fdca.ogg"
+  },
+  "music/misc/bonuscave.ogg": {
+   "size": 125013,
+   "url": "lazy/music/misc/bonuscave.e1d5a45937.ogg"
+  },
+  "music/misc/calm_ocean.ogg": {
+   "size": 2670161,
+   "url": "lazy/music/misc/calm_ocean.b9a25846e9.ogg"
+  },
+  "music/misc/credits.ogg": {
+   "size": 2662912,
+   "url": "lazy/music/misc/credits.169b13e876.ogg"
+  },
+  "music/misc/halloween_1.ogg": {
+   "size": 2491497,
+   "url": "lazy/music/misc/halloween_1.196cb20bd5.ogg"
+  },
+  "music/misc/intro.ogg": {
+   "size": 545659,
+   "url": "lazy/music/misc/intro.f7f9736afb.ogg"
+  },
+  "music/misc/invincible.ogg": {
+   "size": 268905,
+   "url": "lazy/music/misc/invincible.c9e807731d.ogg"
+  },
+  "music/misc/leveldone.ogg": {
+   "size": 90015,
+   "url": "lazy/music/misc/leveldone.7af836ef36.ogg"
+  },
+  "music/misc/theme.ogg": {
+   "size": 2247873,
+   "url": "lazy/music/misc/theme.055cd25d99.ogg"
+  },
+  "music/retro/cave_old.ogg": {
+   "size": 691263,
+   "url": "lazy/music/retro/cave_old.9b4f91813d.ogg"
+  },
+  "music/retro/classic.ogg": {
+   "size": 1079330,
+   "url": "lazy/music/retro/classic.6db724e0ae.ogg"
+  },
+  "music/retro/fortress_old.ogg": {
+   "size": 418269,
+   "url": "lazy/music/retro/fortress_old.056088dbec.ogg"
+  },
+  "music/retro/ice_music.ogg": {
+   "size": 3323581,
+   "url": "lazy/music/retro/ice_music.b4cae5fbd0.ogg"
+  },
+  "music/retro/theme_old.ogg": {
+   "size": 1232656,
+   "url": "lazy/music/retro/theme_old.360457c7a4.ogg"
+  },
+  "music/retro/worldmap_old.ogg": {
+   "size": 856630,
+   "url": "lazy/music/retro/worldmap_old.df80b9f4ef.ogg"
+  },
+  "music/tropical/saharan_penguin.ogg": {
+   "size": 1942347,
+   "url": "lazy/music/tropical/saharan_penguin.e53ed80e07.ogg"
+  },
+  "music/tropical/tropicalbreeze.ogg": {
+   "size": 963679,
+   "url": "lazy/music/tropical/tropicalbreeze.ab0f63042a.ogg"
+  },
+  "sounds/lava.wav": {
+   "size": 264644,
+   "url": "lazy/sounds/lava.8c4801f3ae.wav"
+  },
+  "sounds/phone.wav": {
+   "size": 440900,
+   "url": "lazy/sounds/phone.99f3df7120.wav"
+  },
+  "sounds/rain.wav": {
+   "size": 2257998,
+   "url": "lazy/sounds/rain.8262b3efe5.wav"
+  },
+  "sounds/thunder.wav": {
+   "size": 336290,
+   "url": "lazy/sounds/thunder.cf603c111d.wav"
+  },
+  "speech/penny_runt_01.ogg": {
+   "size": 17826,
+   "url": "lazy/speech/penny_runt_01.977a722006.ogg"
+  },
+  "speech/tux_hello.ogg": {
+   "size": 68745,
+   "url": "lazy/speech/tux_hello.83e4ff18b4.ogg"
+  },
+  "speech/tux_murp_01.ogg": {
+   "size": 17619,
+   "url": "lazy/speech/tux_murp_01.59aeb99fbe.ogg"
+  },
+  "speech/tux_rap.ogg": {
+   "size": 564575,
+   "url": "lazy/speech/tux_rap.5705167842.ogg"
+  },
+  "speech/tux_upset.ogg": {
+   "size": 128520,
+   "url": "lazy/speech/tux_upset.b9a83dbb85.ogg"
+  }
+ },
+ "version": 1,
+ "wasm": {
+  "rawSize": 13278739,
+  "size": 3523661,
+  "url": "supertux2.093f01a891.wasm.gz"
+ }
+}
