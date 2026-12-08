@@ -202,7 +202,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: CI fixes (Done, not yet proven on CI)
 
-- `pending` Fixed the failing runs on main (48baf39): the WebAssembly, CI and Android workflows.
+- `45b28d8` Fixed the failing runs on main (48baf39): the WebAssembly, CI and Android workflows.
 - vcpkg (WebAssembly Release and Debug, "Set up vcpkg"): `.github/actions/setup-vcpkg` used the runner image's `/usr/local/share/vcpkg`, whose tree is dirty, so `git checkout --detach FETCH_HEAD` aborted. It now always uses a private `$GITHUB_WORKSPACE/vcpkg` (the `root` input still overrides), checks out with `--force` and runs `git clean -fdx`. The binary cache path and key are unchanged.
 - WebAssembly smoke steps "forced WebGL 2" and "no navigator.gpu" (`Cannot find module 'playwright-core'`): fallout only. They run under `!cancelled()`, so they ran after the vcpkg failure had skipped "Install Chromium", the step that does `npm install --prefix build/node playwright-core`. No change needed.
 - CI `linux-test`, "Build unit tests": `tests/unit/level_data_test.cpp` used `std::sort` without `#include <algorithm>`. It only compiled locally because another header pulled it in; the CI GCC does not. Added the include.
@@ -247,7 +247,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 10833df | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
 | 56a93b6 | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
-| pending | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
+| 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 
 ## Open decisions for the owner
 
