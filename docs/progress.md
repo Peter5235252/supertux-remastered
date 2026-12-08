@@ -181,6 +181,7 @@ Session handoff: [session-summary.md](session-summary.md).
   - Details, pass layout per mode and backend: `docs/webgpu.md`, section "FSR 1.0: world-only upscale". Options menu help text says that menus, text and the HUD stay at full resolution.
   - Tests: 11 new unit tests (`tests/unit/fsr_test.cpp`): scale and rect math, phase classification, compositor order with FSR off (unchanged) and on, each request drawn once. FSR-off output matches HEAD pixel for pixel on native (level and editor scenes).
   - Not verified: real GPUs, HDR with the split frame (no HDR display here), Safari, Firefox.
+  - Log fix: the WebGL 2 `prepare_fsr()` ended in an unbraced `if (...) log_warning << ...; else log_info << "WebGL 2: FSR ready"`. `log_warning` expands to a bare `if`, so the `else` bound to it and the info line could never print (FSR itself was working: with `fsr_mode` 4 in the saved config, a headless WebGL 2 run now logs the line at startup and renders the world visibly softer with the intro card text crisp). Braces added; no behavior change. The SDL_GPU backend reads `g_config->fsr_mode` every frame and has no such startup step.
 
 ## Commit log
 
@@ -215,6 +216,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
 | 5b74a6d | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
 | 5038a0a | Post-Phase 7: FSR world-only upscale (UI at native resolution), FSR on WebGL 2 |
+| pending | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
 
 ## Open decisions for the owner
 

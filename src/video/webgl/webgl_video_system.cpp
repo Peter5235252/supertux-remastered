@@ -1737,11 +1737,17 @@ WebGLVideoSystem::prepare_fsr()
     m_fsr_half_float = probe.get_framebuffer() != 0;
   }
   m_fsr_ready = true;
+  // Braces matter: log_warning expands to a bare `if`, so an unbraced `else`
+  // would bind to that inner `if` and the info line would never print.
   if (!m_fsr_half_float)
+  {
     log_warning << "WebGL 2: no half-float render target (EXT_color_buffer_float); "
                    "FSR upscaling is unavailable, Sharpen Only still works" << std::endl;
+  }
   else
+  {
     log_info << "WebGL 2: FSR ready" << std::endl;
+  }
 }
 
 bool
