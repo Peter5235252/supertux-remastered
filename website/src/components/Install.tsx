@@ -1,327 +1,256 @@
 import { useState } from 'react'
-import {
-  ArrowUpRight,
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  FileArchive,
-  FolderOpen,
-  HardDrive,
-  Play,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-} from 'lucide-react'
-import { CLI, DOWNLOADS, PLATFORM_META, RELEASE, RELEASES_URL, type Platform } from '../data'
+import { ArrowUpRight, Check, Copy, Download, Play, ShieldCheck, Smartphone, Terminal, Usb } from 'lucide-react'
+import { CLI, DOWNLOADS, PLATFORM_META, PLAY_URL, RELEASE, RELEASES_URL, type Platform } from '../data'
 import { useCopy, usePlatform } from '../hooks'
-import { asset, cn } from '../lib'
-import { PlatformGlyph, Reveal, SectionHeading } from './ui'
+import { cn, detectAndroid } from '../lib'
+import { AndroidUsbInstaller } from './AndroidUsbInstaller'
+import { PlatformGlyph, SectionHeading } from './ui'
 
-const STEPS = [
-  {
-    icon: Download,
-    title: 'Download the setup',
-    body: 'One small, self-contained executable. No package manager, no terminal, no sudo.',
-  },
-  {
-    icon: FolderOpen,
-    title: 'Choose where it lives',
-    body: 'Install for your user by default, or pick any folder. The installer shows the exact path first.',
-  },
-  {
-    icon: Play,
-    title: 'Press play',
-    body: 'It fetches the game, verifies the release digest, adds a desktop shortcut and launches Tux.',
-  },
+type Tab = Platform | 'android' | 'web'
+
+const TABS: Array<{ id: Tab; label: string }> = [
+  { id: 'linux', label: 'Linux' },
+  { id: 'windows', label: 'Windows' },
+  { id: 'macos', label: 'macOS' },
+  { id: 'android', label: 'Android' },
+  { id: 'web', label: 'Browser' },
 ]
 
-const CHECKS = [
-  'SHA-256 digest verification against the GitHub release',
-  'Installs to your home folder — no administrator prompt',
-  'Adds a desktop entry, icon and uninstaller',
-  'Bundles SDL3_image/SDL3_ttf for a clean first launch',
-  'Never bundles ads, launchers, telemetry or an account',
+const REQUIREMENTS = [
+  ['RAM', '4 GB minimum, 8 GB recommended'],
+  ['Linux', 'Vulkan driver, SDL3, SDL3_image, SDL3_ttf, OpenAL'],
+  ['Windows', 'Direct3D 12 (or a Vulkan driver)'],
+  ['macOS', 'Metal; universal app for Apple Silicon and Intel'],
+  ['Browser', 'WebGL 2 or WebGPU, on https or localhost'],
 ]
 
-const PLATFORM_TABS: Platform[] = ['linux', 'windows', 'macos']
+function TabIcon({ id }: { id: Tab }) {
+  if (id === 'android') return <Smartphone size={16} aria-hidden="true" />
+  if (id === 'web') return <Play size={16} aria-hidden="true" />
+  return <PlatformGlyph platform={id} />
+}
 
-function CliBlock({ platform }: { platform: Platform }) {
+function CommandLine({ platform }: { platform: Platform }) {
   const { copied, copy } = useCopy()
   const command = CLI[platform]
   return (
-    <div className="cli">
-      <div className="cli__bar">
-        <span><Terminal size={14} /> Advanced install</span>
-        <button type="button" className="cli__copy" onClick={() => copy(command)}>
-          {copied ? <Check size={14} /> : <Copy size={14} />}
-          {copied ? 'Copied' : 'Copy command'}
+    <details className="cli">
+      <summary>
+        <Terminal size={15} aria-hidden="true" /> Prefer the command line?
+      </summary>
+      <div className="cli__body">
+        <pre tabIndex={0}><code>{command}</code></pre>
+        <button type="button" className="button button--small button--outline" onClick={() => copy(command)}>
+          {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+          {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre className="cli__code"><code>{command}</code></pre>
-      <p className="cli__note">
-        The same release files, one command. Keep this if you prefer a terminal, scripted
-        installs or a portable folder you can move yourself.
+    </details>
+  )
+}
+
+function DownloadButton({
+  href,
+  label,
+  size,
+  primary,
+  download = true,
+}: {
+  href: string
+  label: string
+  size?: string
+  primary?: boolean
+  download?: boolean
+}) {
+  return (
+    <a className={cn('button', primary ? 'button--primary' : 'button--outline')} href={href} {...(download ? { download: true } : {})}>
+      <Download size={17} aria-hidden="true" />
+      {label}
+      {size && <span className="button__meta">{size}</span>}
+    </a>
+  )
+}
+
+// The USB installer pulls its ADB libraries from a CDN, so it only mounts once opened.
+function UsbInstall() {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="cli" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>
+        <Usb size={15} aria-hidden="true" /> Install over USB from this page
+      </summary>
+      {open && <AndroidUsbInstaller />}
+    </details>
+  )
+}
+
+function Panel({ tab }: { tab: Tab }) {
+  if (tab === 'linux') {
+    return (
+      <>
+        <h3>Linux (x86_64)</h3>
+        <p>
+          The graphical installer downloads the current test build from GitHub, checks its SHA-256
+          digest, installs it in your home folder and adds a desktop shortcut. No admin rights needed.
+        </p>
+        <div className="panel__actions">
+          <DownloadButton primary href={RELEASE.linuxInstaller} label="Download installer" size={DOWNLOADS.linuxInstallerSize} />
+          <DownloadButton href={RELEASE.linuxPortable} label="Portable .tar.gz" size={DOWNLOADS.linuxPortableSize} />
+        </div>
+        <p className="panel__hint">
+          If your browser drops the executable bit, make the file executable in its properties.{' '}
+          <a href={RELEASE.linuxInstallerSums} target="_blank" rel="noreferrer">Checksums <ArrowUpRight size={12} aria-hidden="true" /></a>
+        </p>
+        <CommandLine platform="linux" />
+      </>
+    )
+  }
+  if (tab === 'windows') {
+    return (
+      <>
+        <h3>Windows</h3>
+        <p>A portable build: unzip it and run supertux2.exe. It uses Direct3D 12 and falls back to Vulkan. There’s no installer yet.</p>
+        <div className="panel__actions">
+          <DownloadButton primary href={RELEASE.windowsPortable} label="Download portable build" size={DOWNLOADS.windowsPortableSize} />
+          <a className="button button--outline" href={RELEASES_URL} target="_blank" rel="noreferrer">
+            All release files <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <p className="panel__hint">The build is unsigned. If SmartScreen complains, choose More info, then Run anyway.</p>
+        <CommandLine platform="windows" />
+      </>
+    )
+  }
+  if (tab === 'macos') {
+    return (
+      <>
+        <h3>macOS</h3>
+        <p>A universal app for Apple Silicon and Intel Macs. It renders through Metal.</p>
+        <div className="panel__actions">
+          <DownloadButton primary href={RELEASE.macosUniversal} label="Download universal app" size={DOWNLOADS.macosPortableSize} />
+          <a className="button button--outline" href={RELEASES_URL} target="_blank" rel="noreferrer">
+            All release files <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </div>
+        <p className="panel__hint">The build is unsigned. Right-click the app and choose Open the first time.</p>
+        <CommandLine platform="macos" />
+      </>
+    )
+  }
+  if (tab === 'android') {
+    return (
+      <>
+        <h3>Android</h3>
+        <p>
+          Download the APK for your phone’s CPU, or install straight from this page over USB.
+          Most phones want arm64-v8a.
+        </p>
+        <div className="panel__actions">
+          <DownloadButton primary href={RELEASE.androidArm64} label="arm64-v8a APK" />
+          <DownloadButton href={RELEASE.androidArmv7} label="armeabi-v7a" />
+          <DownloadButton href={RELEASE.androidX64} label="x86_64" />
+          <DownloadButton href={RELEASE.androidX86} label="x86" />
+        </div>
+        <p className="panel__hint">
+          APKs only show up on the release once the maintainer’s signing key is set up. If a link
+          404s, that’s why.
+        </p>
+        <UsbInstall />
+      </>
+    )
+  }
+  return (
+    <>
+      <h3>In your browser</h3>
+      <p>
+        The game runs as WebAssembly. It uses WebGPU where the browser has it and WebGL 2 otherwise.
+        The first visit downloads about 13 MB to get to the title screen and fetches the rest in the
+        background. After that it starts from your browser’s cache.
       </p>
-    </div>
+      <div className="panel__actions">
+        <a className="button button--primary" href={PLAY_URL}>
+          <Play size={17} aria-hidden="true" /> Play now
+        </a>
+        <a className="button button--outline" href={`${PLAY_URL}?renderer=webgl2`}>
+          Force WebGL 2
+        </a>
+      </div>
+      <p className="panel__hint">
+        Only tested in headless Chromium so far. Safari, Firefox and phone browsers are unverified.
+      </p>
+    </>
   )
 }
 
 export function Install() {
   const detected = usePlatform()
-  const [platform, setPlatform] = useState<Platform>(detected)
-  const [advanced, setAdvanced] = useState(false)
-  const meta = PLATFORM_META[platform]
+  const [tab, setTab] = useState<Tab>(detectAndroid() ? 'android' : detected)
+  const cliPlatform: Platform = tab === 'windows' || tab === 'macos' ? tab : 'linux'
 
   return (
-    <section className="section install" id="install">
-      <div className="install__aurora" aria-hidden="true" />
+    <section className="section section--band" id="install">
       <div className="container">
         <SectionHeading
           kicker="Get the game"
-          title={
-            <>
-              No terminal.
-              <br />
-              No treasure hunt.
-            </>
-          }
-          lede="A real graphical installer: choose a folder, get a desktop shortcut, launch Tux. The command line is still here for the people who want it — tucked away where it belongs."
-          align="center"
-          className="install__heading"
+          title="Install it, or just play"
+          lede={`Rolling test builds from the main branch, published as the “${RELEASE.tag}” release on GitHub. No account, no launcher, no telemetry.`}
         />
 
-        <Reveal className="install-shell">
-          <div className="install-panel">
-            <div className="install-panel__top">
-              <div className="platform-tabs" role="tablist" aria-label="Choose your platform">
-                {PLATFORM_TABS.map((key) => (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={platform === key}
-                    className={cn('platform-tab', platform === key && 'is-active')}
-                    onClick={() => setPlatform(key)}
-                  >
-                    <PlatformGlyph platform={key} />
-                    <span>{PLATFORM_META[key].name}</span>
-                    {detected === key && <span className="platform-tab__dot" aria-label="Detected system" />}
-                  </button>
-                ))}
-              </div>
-              <span className="install-panel__release">
-                {RELEASE.label} · {RELEASE.date}
-              </span>
-            </div>
-
-            <div className="install-main">
-              <div className="install-main__copy">
-                <span className="mono-label">
-                  {platform === 'linux'
-                    ? 'Recommended for your system'
-                    : `${meta.name} · native ${meta.backend}`}
-                </span>
-                <h3>
-                  {platform === 'linux' && 'SuperTux Remastered Setup'}
-                  {platform === 'windows' && 'SuperTux Remastered for Windows'}
-                  {platform === 'macos' && 'SuperTux Remastered for macOS'}
-                </h3>
-                <p>
-                  {platform === 'linux' &&
-                    'A standalone graphical installer for 64-bit x86_64 Linux. It fetches the current test build from GitHub, checks the official SHA-256 digest, installs the game and creates a launcher.'}
-                  {platform === 'windows' &&
-                    'The portable Windows build, ready to unzip and run. Rendering uses native Direct3D 12 with a Vulkan fallback. A signed setup is on the way; the portable build is the same game today.'}
-                  {platform === 'macos' &&
-                    'A universal .app for Apple Silicon and Intel Macs, rendering natively through Metal. Unzip, drag SuperTux to Applications, and right-click → Open the first time.'}
-                </p>
-
-                <div className="download-actions">
-                  {platform === 'linux' ? (
-                    <>
-                      <a
-                        className="button button--primary button--wide"
-                        href={RELEASE.linuxInstaller}
-                        download={DOWNLOADS.linuxInstallerName}
-                      >
-                        <Download size={18} />
-                        Download installer
-                        <span className="download-actions__size">{DOWNLOADS.linuxInstallerSize}</span>
-                      </a>
-                      <a
-                        className="button button--outline button--wide"
-                        href={RELEASE.linuxPortable}
-                        download
-                      >
-                        <FileArchive size={17} />
-                        Portable .tar.gz
-                        <span className="download-actions__size">{DOWNLOADS.linuxPortableSize}</span>
-                      </a>
-                    </>
-                  ) : platform === 'windows' ? (
-                    <>
-                      <a className="button button--primary button--wide" href={RELEASE.windowsPortable} download>
-                        <Download size={18} />
-                        Download portable build
-                        <span className="download-actions__size">{DOWNLOADS.windowsPortableSize}</span>
-                      </a>
-                      <a className="button button--outline button--wide" href={RELEASES_URL} target="_blank" rel="noreferrer">
-                        <ArrowUpRight size={17} />
-                        All release files
-                      </a>
-                    </>
-                  ) : (
-                    <>
-                      <a className="button button--primary button--wide" href={RELEASE.macosUniversal} download>
-                        <Download size={18} />
-                        Download universal .app
-                        <span className="download-actions__size">{DOWNLOADS.macosPortableSize}</span>
-                      </a>
-                      <a className="button button--outline button--wide" href={RELEASES_URL} target="_blank" rel="noreferrer">
-                        <ArrowUpRight size={17} />
-                        All release files
-                      </a>
-                    </>
-                  )}
-                </div>
-
-                {platform === 'linux' && (
-                  <div className="install-alt">
-                    <div className="install-alt__item">
-                      <span className="install-alt__icon"><ShieldCheck size={16} /></span>
-                      <div>
-                        <strong>Checksum published</strong>
-                        <a href={RELEASE.linuxInstallerSums} target="_blank" rel="noreferrer">
-                          Verify the installer <ArrowUpRight size={12} />
-                        </a>
-                      </div>
-                    </div>
-                    <div className="install-alt__item">
-                      <span className="install-alt__icon"><HardDrive size={16} /></span>
-                      <div>
-                        <strong>Any modern distro</strong>
-                        <a href={RELEASES_URL} target="_blank" rel="noreferrer">
-                          Inspect the release <ArrowUpRight size={12} />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <p className="install-hint">
-                  <Sparkles size={14} />
-                  {platform === 'linux' &&
-                    'Download, open, install. If your browser strips the executable bit, right-click the file → Properties → Permissions → allow executing.'}
-                  {platform === 'windows' &&
-                    'Unsigned test build. SmartScreen may ask: More info → Run anyway. The zip contains the full game and data.'}
-                  {platform === 'macos' &&
-                    'Unsigned test build. macOS may block the first launch; right-click the app → Open. No installer or admin password required.'}
-                </p>
-              </div>
-
-              <div className="install-window" aria-label="SuperTux Remastered installer preview">
-                <div className="install-window__bar">
-                  <span /><span /><span />
-                  <em>SuperTux Remastered Setup</em>
-                </div>
-                <div className="install-window__body">
-                  <div className="install-window__brand">
-                    <img src={asset('/brand/tux.webp')} alt="" />
-                    <div>
-                      <strong>SuperTux</strong>
-                      <span>Remastered · Setup</span>
-                    </div>
-                  </div>
-                  <div className="install-window__status">
-                    <span className="status-dot" aria-hidden="true" />
-                    Ready to install
-                    <em>Linux x86_64</em>
-                  </div>
-                  <div className="install-window__path">
-                    <FolderOpen size={14} />
-                    <span>~/.local/share/SuperTux Remastered</span>
-                  </div>
-                  <div className="install-window__progress">
-                    <span style={{ width: '100%' }} />
-                  </div>
-                  <div className="install-window__row">
-                    <span>Download</span><span>275 MB</span>
-                  </div>
-                  <div className="install-window__row">
-                    <span>Digest</span><span className="install-window__ok"><Check size={12} /> verified</span>
-                  </div>
-                  <div className="install-window__row">
-                    <span>Desktop shortcut</span><span>enabled</span>
-                  </div>
-                  <div className="install-window__cta">
-                    <span>Install &amp; play</span>
-                    <Play size={13} />
-                  </div>
-                </div>
-                <div className="install-window__glow" aria-hidden="true" />
-              </div>
-            </div>
-
-            <div className="install-checks">
-              {CHECKS.map((check) => (
-                <span key={check}><Check size={13} /> {check}</span>
+        <div className="install">
+          <div className="install__panel">
+            <div className="tabs" role="tablist" aria-label="Choose your platform">
+              {TABS.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  id={`tab-${item.id}`}
+                  aria-selected={tab === item.id}
+                  aria-controls="install-panel"
+                  className="tab"
+                  onClick={() => setTab(item.id)}
+                  onKeyDown={(event) => {
+                    const keys = ['ArrowRight', 'ArrowLeft']
+                    if (!keys.includes(event.key)) return
+                    const index = TABS.findIndex((entry) => entry.id === item.id)
+                    const next = TABS[(index + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length]
+                    setTab(next.id)
+                    document.getElementById(`tab-${next.id}`)?.focus()
+                  }}
+                  tabIndex={tab === item.id ? 0 : -1}
+                >
+                  <TabIcon id={item.id} />
+                  {item.label}
+                  {detected === item.id && !detectAndroid() && <span className="tab__you">you</span>}
+                </button>
               ))}
+            </div>
+            <div className="panel" id="install-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} key={`${tab}-${cliPlatform}`}>
+              <Panel tab={tab} />
             </div>
           </div>
 
-          <aside className="install-side">
-            <div className="install-side__card">
-              <span className="mono-label">Three steps, one Tux</span>
-              <ol className="install-steps">
-                {STEPS.map((step, index) => (
-                  <li key={step.title}>
-                    <span className="install-steps__num">0{index + 1}</span>
-                    <span className="install-steps__icon"><step.icon size={17} /></span>
-                    <div>
-                      <strong>{step.title}</strong>
-                      <p>{step.body}</p>
-                    </div>
-                  </li>
+          <aside className="install__side">
+            <div className="side-card">
+              <h3>Requirements</h3>
+              <dl className="specs">
+                {REQUIREMENTS.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
                 ))}
-              </ol>
+              </dl>
             </div>
-            <div className="install-side__note">
-              <ShieldCheck size={18} />
+            <div className="side-card side-card--note">
+              <ShieldCheck size={20} aria-hidden="true" />
               <p>
-                <strong>No account. No telemetry. No extra launcher.</strong>
-                SuperTux Remastered is free software. The installer only contacts GitHub
-                for the release you asked it to download.
+                The Linux installer only talks to GitHub, to fetch the release you asked for. Builds
+                for {PLATFORM_META.windows.name} and {PLATFORM_META.macos.name} are unsigned.
               </p>
             </div>
-            <div className="install-side__system">
-              <span className="mono-label">System requirements</span>
-              <ul>
-                <li><span>OS</span><span>{meta.name} 64-bit</span></li>
-                <li><span>GPU</span><span>{meta.backend} capable</span></li>
-                <li><span>RAM</span><span>4 GB minimum · 8 GB recommended</span></li>
-                <li><span>Disk</span><span>~650 MB installed</span></li>
-                <li><span>Input</span><span>Keyboard + gamepad</span></li>
-              </ul>
-              <div className="install-tested">
-                <span className="status-dot" aria-hidden="true" />
-                Tested on CachyOS · KDE Plasma · GTX 1660 SUPER
-              </div>
-            </div>
           </aside>
-        </Reveal>
-
-        <Reveal delay={100} className="install-advanced">
-          <button
-            type="button"
-            className={cn('advanced-toggle', advanced && 'is-open')}
-            aria-expanded={advanced}
-            onClick={() => setAdvanced((value) => !value)}
-          >
-            <span><Terminal size={16} /> Prefer the command line?</span>
-            <span className="advanced-toggle__meta">Same files. Full control. <ChevronDown size={15} /></span>
-          </button>
-          {advanced && <CliBlock platform={platform} />}
-        </Reveal>
+        </div>
       </div>
     </section>
   )

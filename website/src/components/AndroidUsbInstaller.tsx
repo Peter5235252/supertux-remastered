@@ -401,18 +401,20 @@ export function AndroidUsbInstaller() {
   }
 
   return (
-    <div className="hero__adb-installer">
-      <div className="hero__adb-header">
+    <div className="adb-installer">
+      <div className="adb-header">
         <div>
-          <span className="mono-label">Direct USB · WebUSB + ADB</span>
-          <h3>Install directly to your phone</h3>
-          <p>No terminal or Android SDK needed. The browser communicates with your phone over USB. Android requirements: 4 GB RAM minimum; 8 GB recommended.</p>
+          <h4>Install directly to your phone</h4>
+          <p>
+            No terminal or Android SDK needed. The browser talks to your phone over USB (WebUSB and
+            ADB). Needs 4 GB of RAM on the phone, 8 GB recommended.
+          </p>
         </div>
-        <span className="hero__adb-icon"><Smartphone size={22} /></span>
+        <span className="adb-icon" aria-hidden="true"><Smartphone size={22} /></span>
       </div>
 
       {!browserSupported && (
-        <div className="hero__adb-notice">
+        <div className="adb-notice">
           <AlertCircle size={17} />
           <span>Direct USB installation needs a secure HTTPS page in desktop Chrome or Edge. Firefox and Safari do not support the required WebUSB API.</span>
         </div>
@@ -421,16 +423,16 @@ export function AndroidUsbInstaller() {
       {!deviceName ? (
         <button
           type="button"
-          className="button button--primary hero__adb-connect"
+          className="button button--primary adb-connect"
           onClick={connectDevice}
           disabled={!browserSupported || !modules || connecting || installing}
         >
-          {connecting ? <Loader2 size={17} className="hero__adb-spinner" /> : <Usb size={17} />}
+          {connecting ? <Loader2 size={17} className="adb-spinner" /> : <Usb size={17} />}
           {connecting ? 'Connecting…' : !modules ? 'Loading USB installer…' : 'Connect Android phone'}
         </button>
       ) : (
-        <div className="hero__adb-device">
-          <div className="hero__adb-device-main">
+        <div className="adb-device">
+          <div className="adb-device-main">
             <span className="status-dot" />
             <div>
               <strong>{deviceName}</strong>
@@ -445,7 +447,7 @@ export function AndroidUsbInstaller() {
 
       {deviceName && (
         <>
-          <div className="hero__adb-build">
+          <div className="adb-build">
             <div>
               <strong>{selectedFile ? 'Selected APK' : 'Detected APK build'}</strong>
               <span>
@@ -463,19 +465,19 @@ export function AndroidUsbInstaller() {
             )}
           </div>
 
-          <div className="hero__adb-actions">
+          <div className="adb-actions">
             <button
               type="button"
-              className="button button--primary hero__adb-install"
+              className="button button--primary adb-install"
               onClick={installGame}
               disabled={!canInstall}
             >
-              {installing ? <Loader2 size={17} className="hero__adb-spinner" /> : installed ? <CheckCircle2 size={17} /> : <Download size={17} />}
+              {installing ? <Loader2 size={17} className="adb-spinner" /> : installed ? <CheckCircle2 size={17} /> : <Download size={17} />}
               {installing ? 'Installing…' : installed ? 'Installed' : 'Install SuperTux'}
             </button>
             <button
               type="button"
-              className="button button--outline hero__adb-file"
+              className="button button--outline adb-file"
               onClick={() => localFileRef.current?.click()}
               disabled={installing}
             >
@@ -496,7 +498,7 @@ export function AndroidUsbInstaller() {
           </div>
 
           {(installing || progress > 0) && (
-            <div className="hero__adb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+            <div className="adb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
               <div style={{ width: `${progress}%` }} />
               <span>{progress}%</span>
             </div>
@@ -504,35 +506,36 @@ export function AndroidUsbInstaller() {
         </>
       )}
 
-      <p className="hero__adb-status" aria-live="polite">{phase}</p>
+      <p className="adb-status" aria-live="polite">{phase}</p>
       {modulesError && !modules && (
-        <div className="hero__adb-error" role="alert">
+        <div className="adb-error" role="alert">
           <AlertCircle size={16} />
           <span>Could not load the browser ADB client: {modulesError}</span>
         </div>
       )}
       {error && (
-        <div className="hero__adb-error" role="alert">
+        <div className="adb-error" role="alert">
           <AlertCircle size={16} />
           <span>{error}</span>
         </div>
       )}
       {installed && (
-        <div className="hero__adb-success" role="status">
+        <div className="adb-success" role="status">
           <CheckCircle2 size={16} />
           <span>You can now launch SuperTux from your Android app drawer.</span>
         </div>
       )}
 
-      <ol className="hero__adb-steps">
+      <ol className="adb-steps">
         <li>Enable Developer options and USB debugging on Android.</li>
         <li>Connect the unlocked phone and approve the RSA authorization prompt.</li>
-        <li>Press <strong>Install SuperTux</strong>. The page selects the APK for the phone’s ABI.</li>
+        <li>Press <strong>Install SuperTux</strong>. The page picks the APK that matches your phone.</li>
       </ol>
 
-      <p className="hero__adb-footnote">
-        USB traffic and the APK stay between this browser and your phone. The ADB libraries are loaded from esm.sh;
-        no device data is uploaded to a SuperTux server. <a href={RELEASES_URL} target="_blank" rel="noreferrer">View release files</a>.
+      <p className="adb-footnote">
+        The APK and USB traffic stay between this browser and your phone. The ADB libraries load from
+        esm.sh when you open this panel; nothing from your phone is uploaded anywhere.{' '}
+        <a href={RELEASES_URL} target="_blank" rel="noreferrer">Release files</a>.
       </p>
     </div>
   )

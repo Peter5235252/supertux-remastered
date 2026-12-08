@@ -290,10 +290,11 @@ def package(args):
     manifest["build"] = short_hash(json.dumps(manifest, sort_keys=True).encode("utf-8"), 12)
     write_file(os.path.join(out, "assets.json"), json.dumps(manifest, indent=1, sort_keys=True).encode("utf-8"))
 
-    # Loading-page artwork and the icons the page links.
+    # Loading-page artwork, logo and the game's menu font the page links.
     if args.website:
         for sub, names in (("shots", ["night-chill.webp", "crystal-mine.webp", "journey-begins.webp", "ancient-ruin.webp"]),
-                           ("brand", ["supertux-logo.png"])):
+                           ("brand", ["supertux-logo.png"]),
+                           ("fonts", ["SuperTux-Medium.ttf"])):
             os.makedirs(os.path.join(out, sub), exist_ok=True)
             for name in names:
                 shutil.copyfile(os.path.join(args.website, sub, name), os.path.join(out, sub, name))

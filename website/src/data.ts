@@ -1,6 +1,7 @@
 export const REPO_URL = 'https://github.com/Peter5235252/supertux-remastered'
 export const RELEASES_URL = `${REPO_URL}/releases/tag/test-build`
 export const UPSTREAM_URL = 'https://github.com/SuperTux/supertux'
+export const PLAY_URL = 'wasm/supertux2.html'
 export const ORIGINAL_SITE = 'https://www.supertux.org'
 
 const ANDROID_APK_BASE = 'https://github.com/Peter5235252/supertux-remastered/releases/download/test-build/'
@@ -8,7 +9,6 @@ const ANDROID_APK_BASE = 'https://github.com/Peter5235252/supertux-remastered/re
 export const RELEASE = {
   tag: 'test-build',
   label: 'Rolling test build',
-  date: 'October 2026',
   linuxInstaller:
     'https://github.com/Peter5235252/supertux-remastered/releases/download/test-build/supertux-remastered-setup-linux-x86_64',
   linuxInstallerSums:
@@ -33,11 +33,11 @@ export type Platform = 'linux' | 'windows' | 'macos'
 
 export const PLATFORM_META: Record<
   Platform,
-  { name: string; short: string; backend: string; icon: string }
+  { name: string; short: string; backend: string }
 > = {
-  linux: { name: 'Linux', short: 'Linux', backend: 'Vulkan', icon: 'linux' },
-  windows: { name: 'Windows', short: 'Windows', backend: 'Direct3D 12', icon: 'windows' },
-  macos: { name: 'macOS', short: 'macOS', backend: 'Metal', icon: 'apple' },
+  linux: { name: 'Linux', short: 'Linux', backend: 'Vulkan' },
+  windows: { name: 'Windows', short: 'Windows', backend: 'Direct3D 12' },
+  macos: { name: 'macOS', short: 'macOS', backend: 'Metal' },
 }
 
 export const DOWNLOADS = {
@@ -68,129 +68,105 @@ Expand-Archive "supertux.zip" -DestinationPath "." -Force
 
 export const WORLDS = [
   {
-    id: 'icy-island',
-    index: '01',
     name: 'Icy Island',
-    kicker: 'Where the story begins',
-    description:
-      'Snowdrifts, crumbling bridges and a kidnapped Penny. Thirty-one levels of the original Antarctic adventure, rendered natively at your display’s refresh rate.',
-    image: '/shots/antarctic-outpost.webp',
-    art: '/brand/world-icyisland.webp',
-    levels: '31 levels',
-    tone: 'ice',
+    levels: 31,
+    blurb: 'Where it starts. Snowdrifts, bridges and a kidnapped Penny.',
   },
   {
-    id: 'rooted-forest',
-    index: '02',
     name: 'Rooted Forest',
-    kicker: 'Deeper into the woods',
-    description:
-      'The second story world turns up the heat. Thirty-eight levels of tangled roots, ancient ruins and things that would very much like to bite Tux.',
-    image: '/shots/granito-village.webp',
-    art: '/brand/world-rootedforest.webp',
-    levels: '38 levels',
-    tone: 'forest',
+    levels: 38,
+    blurb: 'Roots, ruins and a curse. Also has a five-level Tropical Paradise detour that nobody has playtested yet.',
   },
   {
-    id: 'bonus-arcade',
-    index: '03',
-    name: 'Bonus Arcade',
-    kicker: 'No story. No mercy.',
-    description:
-      'A whole second campaign of side levels, secret challenges and physics experiments. Thirty levels that assume you already know what you’re doing.',
-    image: '/shots/bonus-arcade.webp',
-    art: '/shots/bonus-arcade.webp',
-    levels: '30 levels',
-    tone: 'gold',
+    name: 'Bonus Island I',
+    levels: 30,
+    blurb: 'Side levels and secret challenges with no story attached.',
   },
   {
-    id: 'revenge-in-redmond',
-    index: '04',
     name: 'Revenge in Redmond',
-    kicker: 'The post-credits problem',
-    description:
-      'Eight extra levels for players who finished the story and decided that was not nearly enough. A community classic, still shipping with the game.',
-    image: '/shots/ancient-ruin.webp',
-    art: '/shots/ancient-ruin.webp',
-    levels: '8 levels',
-    tone: 'dusk',
+    levels: 8,
+    blurb: 'A retro level pack made for SuperTux’s 20th anniversary.',
   },
 ] as const
 
-export const TIMELINE = [
-  {
-    date: 'Oct 31, 2026',
-    title: 'A real installer, not a curl poem',
-    body: 'The project gets a native Linux setup app and this website. The installer fetches the rolling build, checks the published SHA-256, bundles the two SDL3 add-on libraries and leaves a desktop shortcut behind. The terminal fallback stays for the people who want it.',
-    tag: 'Install',
+export type Shot = { file: string; level: string; world: string; alt: string }
+
+export const SHOTS: Record<string, Shot> = {
+  nightChill: {
+    file: '/shots/night-chill.webp',
+    level: 'Night Chill',
+    world: 'Icy Island',
+    alt: 'Tux on a snowy ledge under a moonlit sky in the level Night Chill',
   },
-  {
-    date: 'Oct 23, 2026',
-    title: 'Graphics smoke test in CI',
-    body: 'Linux CI now launches a real level under Xvfb with Mesa lavapipe, renders through SDL_GPU/Vulkan and verifies the saved screenshot. The stale OpenGL options are gone.',
-    tag: 'CI',
+  outpost: {
+    file: '/shots/antarctic-outpost.webp',
+    level: 'Antarctic Outpost',
+    world: 'Icy Island',
+    alt: 'Tux crossing a steel bridge in front of snowy mountains in Antarctic Outpost',
   },
-  {
-    date: 'Oct 16, 2026',
-    title: 'SuperTux HD becomes SuperTux Remastered',
-    body: 'The project gets its proper name, a rolling test-build release and a clear identity: an independent hobbyist remaster of the SuperTux 2 / Milestone 2 generation. Not a sequel, not an official release.',
-    tag: 'Project',
+  crystalMine: {
+    file: '/shots/crystal-mine.webp',
+    level: 'The Crystal Mine',
+    world: 'Icy Island',
+    alt: 'Tux on a small ice floe at dusk in The Crystal Mine',
   },
-  {
-    date: 'Oct 16, 2026',
-    title: 'The AI-upscaled textures are removed',
-    body: 'The 4K texture set and its whole pipeline are deleted. It caused opaque rectangles over transparency and mis-scaled sprites. Current builds ship the original SuperTux artwork, unmodified.',
-    tag: 'Assets',
+  journey: {
+    file: '/shots/journey-begins.webp',
+    level: 'The Journey Begins',
+    world: 'Icy Island',
+    alt: 'Tux at the start of The Journey Begins, with snowy trees ahead',
   },
-  {
-    date: 'Oct 14, 2026',
-    title: 'Native renderers on every OS',
-    body: 'SDL_GPU takes over: Vulkan on Linux, Direct3D 12 on Windows with a Vulkan fallback, Metal on macOS. MoltenVK, KosmicKrisp and the OpenGL backend are deleted. No translation layers.',
-    tag: 'Renderer',
+  granito: {
+    file: '/shots/granito-village.webp',
+    level: 'Granito Village',
+    world: 'Rooted Forest',
+    alt: 'Tux walking through a pine forest in Granito Village',
   },
-  {
-    date: 'Oct 11, 2026',
-    title: 'The remaster begins',
-    body: 'An upstream 0.7.0-era tree, a CachyOS desktop with an i5-8500 and GTX 1660 SUPER, and a plan to rebuild the renderer around SDL_GPU. The first playable baseline boots the same day.',
-    tag: 'Origin',
+  ruin: {
+    file: '/shots/ancient-ruin.webp',
+    level: 'Ancient Ruin',
+    world: 'Rooted Forest',
+    alt: 'Tux next to a mossy stone pillar in Ancient Ruin',
   },
-]
+  bonus: {
+    file: '/shots/bonus-arcade.webp',
+    level: 'A bonus level',
+    world: 'Bonus Island I',
+    alt: 'Tux on a hill of ice blocks with bonus blocks overhead in a Bonus Island level',
+  },
+}
 
 export const FAQS = [
   {
-    q: 'Is this an official SuperTux game?',
-    a: 'No. SuperTux Remastered is an independent, hobbyist remaster of SuperTux 2 (the Milestone 2 / supertux2 engine generation). It is not a sequel and not an official SuperTux Team release. The original game, art, music and levels are © 2003–2026 The SuperTux Team; see the attribution in the footer.',
+    q: 'Is this an official SuperTux release?',
+    a: 'No. It’s an independent hobbyist remaster of SuperTux 2 (the Milestone 2 engine generation), not a sequel and not made by the SuperTux Team. The game, art, music and levels are © 2003–2026 The SuperTux Team and contributors.',
   },
   {
-    q: 'Does it really need no OpenGL or translation layers?',
-    a: 'Correct. The old SDL and OpenGL backends were deleted. Rendering goes through SDL_GPU directly to Vulkan on Linux, Direct3D 12 on Windows (with Vulkan as a fallback) and Metal on macOS. Shaders ship as SPIR-V, DXIL and MSL, built from the same source.',
+    q: 'What do I need to run it?',
+    a: 'At least 4 GB of RAM (8 GB is better) on desktop and Android. Linux needs a Vulkan driver plus SDL3, SDL3_image, SDL3_ttf and OpenAL (the installer tells you what’s missing). Windows needs Direct3D 12 or a Vulkan driver, and macOS needs Metal. There’s no OpenGL path on desktop.',
   },
   {
-    q: 'Why is the build unsigned, and why does Windows warn me?',
-    a: 'These are rolling, unsigned test builds made by a single hobbyist. Windows SmartScreen may show a warning — choose “More info” then “Run anyway” only if you trust the source. The macOS build may need a right-click → Open the first time. Every asset is downloadable from the GitHub release, so you can inspect it before running.',
+    q: 'Why does Windows or macOS warn me?',
+    a: 'These are rolling, unsigned test builds from one person. Windows SmartScreen: choose More info, then Run anyway. macOS: right-click the app and choose Open the first time. Everything is on the GitHub release, so you can inspect it first.',
   },
   {
-    q: 'What are the desktop and Android system requirements?',
-    a: 'Both desktop and Android builds need at least 4 GB of RAM. 8 GB of RAM is recommended.',
+    q: 'How well is it tested?',
+    a: 'The Linux build runs in CI under a software Vulkan driver and on real hardware. macOS was checked on an Intel Mac. The Direct3D 12 path and the browser’s WebGPU renderer have only run headlessly so far, and Safari, Firefox and phone browsers are untested. Expect glitches, and please report them.',
   },
   {
-    q: 'What are the Linux requirements?',
-    a: 'A 64-bit x86_64 Linux desktop with a Vulkan-capable GPU and driver, plus SDL3, SDL3_image, SDL3_ttf and OpenAL system libraries. On Arch and CachyOS those are sdl3, sdl3_image, sdl3_ttf and openal. The installer checks for the common pieces and tells you what is missing before it starts.',
+    q: 'Where does the Linux installer put things?',
+    a: 'In ~/.local/share/SuperTux Remastered by default, with a desktop entry and an uninstaller. Saves live in ~/.local/share/supertux2, so they survive updates. It only touches system directories if you pick a system-wide prefix.',
   },
   {
-    q: 'Where does the installer put my files?',
-    a: 'By default, everything goes into ~/.local/share/SuperTux Remastered. The game reads and writes saves under ~/.local/share/supertux2, so your progress survives updates. The installer adds a desktop entry and a small uninstaller; it never touches system directories unless you explicitly choose a system-wide prefix.',
+    q: 'Are the HD textures still there?',
+    a: 'No. An earlier AI-upscaled texture set caused glitches (opaque rectangles where transparency should be, mis-scaled sprites), so it was removed. The game ships the original artwork. FSR 1.0 upscaling of the game world is still available in the options.',
   },
   {
-    q: 'Are the HD textures still included?',
-    a: 'No. The AI-upscaled 4K set was removed because it produced visual glitches that could not be reliably fixed. Current builds ship the original SuperTux artwork only. The renderer itself is still native, with FSR 1.0 upscaling and HDR groundwork available in the engine.',
-  },
-  {
-    q: 'Can I use a controller?',
-    a: 'Yes. Keyboard, gamepad and joystick input are supported, and every control can be rebound under Options → Controls. The game also has a built-in level editor, add-on support, and the original community level packs.',
+    q: 'Can I use a controller or make levels?',
+    a: 'Yes to both. Keyboard, gamepad and joystick work and every control can be rebound. The level editor and add-on support from SuperTux are still in.',
   },
   {
     q: 'How do I report a bug?',
-    a: 'Open an issue on GitHub with a screenshot, the level name and the commit hash shown in the window title. The renderer is fresh, so graphical glitches and platform-specific reports are especially useful.',
+    a: 'Open a GitHub issue with a screenshot, the level name and the output of supertux2 --version (it includes the commit hash).',
   },
 ]

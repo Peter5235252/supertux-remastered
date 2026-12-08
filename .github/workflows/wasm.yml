@@ -218,8 +218,8 @@ jobs:
           # GitHub Pages' 100 MiB limit (the largest is the background pack), so
           # nothing is split. keep_files below does keep files of older
           # releases; the step after publishing deletes them.
-          # (shots/ and brand/ are the loading-page artwork; on the site the page finds them in the website's own folders.)
-          rsync -a --exclude shots --exclude brand build/dist/ publish/wasm/
+          # (shots/, brand/ and fonts/ are the loading-page artwork; on the site the page finds them in the website's own folders.)
+          rsync -a --exclude shots --exclude brand --exclude fonts build/dist/ publish/wasm/
           test -f publish/wasm/assets.json
           test -f publish/wasm/supertux2.html
           echo "=== Largest published files ==="

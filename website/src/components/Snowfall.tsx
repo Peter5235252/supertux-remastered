@@ -1,139 +1,84 @@
 import { useEffect, useRef } from 'react'
 
-type Flake = {
-  x: number
-  y: number
-  radius: number
-  speed: number
-  drift: number
-  phase: number
-  alpha: number
-  star: boolean
-}
+type Flake = { x: number; y: number; size: number; speed: number; drift: number; phase: number; alpha: number }
 
+/** Square pixel flakes, like the ones in the game. Static when the user prefers reduced motion. */
 export function Snowfall({ className }: { className?: string }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas) return
-    const context = canvas.getContext('2d')
-    if (!context) return
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
 
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const reducedQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     let width = 0
     let height = 0
-    let dpr = 1
     let flakes: Flake[] = []
     let frame = 0
-    let running = true
+    let running = false
 
-    const makeFlake = (initial = false): Flake => {
-      const star = Math.random() > 0.72
-      return {
-        x: Math.random() * width,
-        y: initial ? Math.random() * height : -20 - Math.random() * 80,
-        radius: star ? 3 + Math.random() * 4 : 0.7 + Math.random() * 1.8,
-        speed: 0.15 + Math.random() * 0.55,
-        drift: (Math.random() - 0.5) * 0.3,
-        phase: Math.random() * Math.PI * 2,
-        alpha: 0.25 + Math.random() * 0.6,
-        star,
-      }
-    }
+    const make = (initial: boolean): Flake => ({
+      x: Math.random() * width,
+      y: initial ? Math.random() * height : -8,
+      size: Math.random() > 0.8 ? 4 : 2,
+      speed: 0.25 + Math.random() * 0.5,
+      drift: (Math.random() - 0.5) * 0.25,
+      phase: Math.random() * Math.PI * 2,
+      alpha: 0.35 + Math.random() * 0.55,
+    })
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
-      dpr = Math.min(window.devicePixelRatio || 1, 2)
-      width = rect.width
-      height = rect.height
-      canvas.width = Math.floor(width * dpr)
-      canvas.height = Math.floor(height * dpr)
-      context.setTransform(dpr, 0, 0, dpr, 0, 0)
-      const count = Math.min(150, Math.round((width * height) / 14000))
-      flakes = Array.from({ length: count }, () => makeFlake(true))
-    }
-
-    const drawStar = (flake: Flake) => {
-      context.save()
-      context.translate(flake.x, flake.y)
-      context.rotate(flake.phase)
-      context.strokeStyle = `rgba(214, 244, 255, ${flake.alpha})`
-      context.lineWidth = 0.8
-      context.beginPath()
-      for (let arm = 0; arm < 6; arm += 1) {
-        const angle = (arm * Math.PI) / 3
-        const dx = Math.cos(angle) * flake.radius
-        const dy = Math.sin(angle) * flake.radius
-        context.moveTo(0, 0)
-        context.lineTo(dx, dy)
-        context.moveTo(dx * 0.55, dy * 0.55)
-        context.lineTo(
-          dx * 0.55 + Math.cos(angle + 0.9) * flake.radius * 0.3,
-          dy * 0.55 + Math.sin(angle + 0.9) * flake.radius * 0.3,
-        )
-        context.moveTo(dx * 0.55, dy * 0.55)
-        context.lineTo(
-          dx * 0.55 + Math.cos(angle - 0.9) * flake.radius * 0.3,
-          dy * 0.55 + Math.sin(angle - 0.9) * flake.radius * 0.3,
-        )
-      }
-      context.stroke()
-      context.restore()
+      width = Math.max(1, Math.round(rect.width))
+      height = Math.max(1, Math.round(rect.height))
+      canvas.width = width
+      canvas.height = height
+      const count = Math.min(90, Math.round((width * height) / 14000))
+      flakes = Array.from({ length: count }, () => make(true))
     }
 
     const draw = (time: number) => {
       context.clearRect(0, 0, width, height)
-      const seconds = time / 1000
       for (const flake of flakes) {
-        if (!reduced) {
+        if (!reducedQuery.matches) {
           flake.y += flake.speed
-          flake.x += flake.drift + Math.sin(seconds * 0.5 + flake.phase) * 0.16
-          if (flake.y > height + 12) {
-            const replacement = makeFlake()
-            Object.assign(flake, replacement)
-          }
-          if (flake.x < -20) flake.x = width + 20
-          if (flake.x > width + 20) flake.x = -20
+          flake.x += flake.drift + Math.sin(time / 1600 + flake.phase) * 0.12
+          if (flake.y > height + 8) Object.assign(flake, make(false))
         }
-        if (flake.star) {
-          drawStar(flake)
-        } else {
-          context.beginPath()
-          context.fillStyle = `rgba(225, 247, 255, ${flake.alpha})`
-          context.arc(flake.x, flake.y, flake.radius, 0, Math.PI * 2)
-          context.fill()
-        }
+        context.fillStyle = `rgba(232, 247, 255, ${flake.alpha})`
+        context.fillRect(Math.round(flake.x), Math.round(flake.y), flake.size, flake.size)
       }
-      if (running && !reduced) frame = window.requestAnimationFrame(draw)
+      if (running && !reducedQuery.matches) frame = window.requestAnimationFrame(draw)
+    }
+
+    const start = () => {
+      if (running) return
+      running = true
+      frame = window.requestAnimationFrame(draw)
+    }
+    const stop = () => {
+      running = false
+      window.cancelAnimationFrame(frame)
     }
 
     resize()
-    frame = window.requestAnimationFrame(draw)
-
+    draw(0)
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) start()
+      else stop()
+    })
+    observer.observe(canvas)
     const onResize = () => {
       resize()
-      if (reduced) draw(0)
+      draw(0)
     }
     window.addEventListener('resize', onResize)
 
-    const observer = new IntersectionObserver((entries) => {
-      const visible = entries.some((entry) => entry.isIntersecting)
-      if (visible && !running) {
-        running = true
-        frame = window.requestAnimationFrame(draw)
-      } else if (!visible) {
-        running = false
-        window.cancelAnimationFrame(frame)
-      }
-    })
-    observer.observe(canvas)
-
     return () => {
-      running = false
-      window.cancelAnimationFrame(frame)
-      window.removeEventListener('resize', onResize)
+      stop()
       observer.disconnect()
+      window.removeEventListener('resize', onResize)
     }
   }, [])
 

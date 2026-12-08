@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7, the post-Phase 7 FSR world-only upscale and the post-Phase 7 faster loading are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading and the post-Phase 7 page redesign are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -19,6 +19,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 6 | Gameplay polish and content | Done (6a, 6b). Deferred: World 4 levels, ice friction retune, `ispy` placement, human playtest of World 3 |
 | 7 | Docs truth pass | Done |
 | Post-7 | FSR world-only upscale (UI at native resolution), FSR on WebGL 2 | Done |
+| Post-7 | Page redesign (loading page and GitHub Pages site) | Done |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -192,6 +193,13 @@ Session handoff: [session-summary.md](session-summary.md).
   - Tests: `LazyAssetsTest` (6), `tests/web/test_web_assets.py` (16), `tests/web/assets.test.mjs` (9), all in ctest. Verified in the browser: title, a level with large lazy backgrounds, the editor, music decode.
   - Not verified: CI, GitHub Pages, a real network, real GPUs (native batching only on lavapipe), Safari and Firefox.
 
+## Post-Phase 7: page redesign (Done)
+
+- `pending` Redesigned `web/supertux-shell.html` (the "The world is waking up" page) and the `website/` landing page around one wintry pixel-platformer look: night-blue surfaces, snow-white text, ice-blue accents, Tux's beak orange for actions, hard-edged 3px panels, and the game's own menu font (`SuperTux-Medium.ttf`, copied to `website/public/fonts/` with Varela Round; the shell links `../fonts/`, so `tools/web-assets.py` and `wasm.yml` handle a `fonts/` folder like `shots/` and `brand/`).
+- Shell: every ID, hook and contract is unchanged (`#loading`, `#progress-bar`, `#progress-text`, `#loading-text`, `#loading-detail`, `#progress-track`, `data-stage`, `data-renderer-label`, `#error*`, `#canvas`, `#file-upload`). Progress is a pixel ice bar with a walking Tux on its edge. "Fetching more of the world" now adds `is-fetching` (sweeping bar, no percentage, short explanation). Same three screenshots on the loading page.
+- Site: one visual system, no fade-in animations, no ticker, timeline, fake terminal, fake installer window or closing call to action. Install is one tabbed panel (Linux, Windows, macOS, Android, Browser); the Android USB installer is inside the Android tab and only loads its CDN libraries once opened. The renderer section is a table. All seven screenshots stay, with correct level captions (the old "Revenge in Redmond" card showed a World 2 level). Dropped the Fontsource packages.
+- Copy fixes: 110 levels is now 107 (31 + 38 + 30 + 8; World 3 is called out as unplaytested), removed "a signed Windows setup is on the way", the unverified "650 MB installed" and the stale "main 9f0504a" and "Oct 2026" labels, and added honest test coverage and Android APK availability notes.
+
 ## Commit log
 
 | Commit | What |
@@ -227,6 +235,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 5038a0a | Post-Phase 7: FSR world-only upscale (UI at native resolution), FSR on WebGL 2 |
 | 10833df | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
 | 56a93b6 | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
+| pending | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
 
 ## Open decisions for the owner
 

@@ -39,7 +39,7 @@ The included GitHub Actions workflow does this automatically.
   test build at 1920×1080, with the game's magnification set to 2×.
 - `public/brand/*` — official SuperTux logo and Tux sprite, plus the world
   illustrations from the game data.
-- Colors and type: Bricolage Grotesque / Inter / JetBrains Mono via Fontsource.
+- Colors and type: night-blue palette with one beak-orange action color; headings use the game's own menu font (SuperTux Medium) and body text uses Varela Round, both served from `public/fonts/`.
 
 SuperTux artwork, music and levels are © 2003–2026 The SuperTux Team and are
 CC-BY-SA. The site copy and layout are part of this fork. See
