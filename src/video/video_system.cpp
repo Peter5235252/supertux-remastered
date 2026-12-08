@@ -21,6 +21,7 @@
 #include <config.h>
 #include <iomanip>
 #include <physfs.h>
+#include <fmt/format.h>
 #include <sstream>
 
 #include "util/file_system.hpp"
@@ -229,12 +230,12 @@ VideoSystem::get_available_video_systems()
 #ifdef __EMSCRIPTEN__
   const std::string backend = web_backend_display_name();
   output.push_back({ VIDEO_GPU, backend,
-    _("Hardware-accelerated browser renderer. Active backend: ") + backend + "." });
+    fmt::format(fmt::runtime(_("Hardware-accelerated browser renderer. Active backend: {}.")), backend) });
 #else
   // Display the real native backend. The stored value remains VIDEO_GPU.
   const std::string backend = gpu_backend_display_name();
   output.push_back({ VIDEO_GPU, backend,
-    _("Hardware-accelerated native SDL_GPU renderer with mipmapped texture filtering. Active backend: ") + backend + "." });
+    fmt::format(fmt::runtime(_("Hardware-accelerated native SDL_GPU renderer with mipmapped texture filtering. Active backend: {}.")), backend) });
 #endif
   return output;
 }

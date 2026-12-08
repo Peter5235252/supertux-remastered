@@ -14,6 +14,7 @@
 #include "control/control_names.hpp"
 
 #include <cstdlib>
+#include <fmt/format.h>
 #include <sstream>
 
 #include "util/gettext.hpp"
@@ -170,14 +171,12 @@ get_joystick_button_name(int button)
   if (button < 0)
     return _("None");
 
-  std::ostringstream name;
-  name << _("Button ") << button;
-
   const SDL_GamepadButton gamepad_button = find_gamepad_button(button);
   if (gamepad_button != SDL_GAMEPAD_BUTTON_INVALID)
-    name << " (" << get_gamepad_button_name(gamepad_button) << ")";
+    return fmt::format(fmt::runtime(_("Button {} ({})")), button,
+                       get_gamepad_button_name(gamepad_button));
 
-  return name.str();
+  return fmt::format(fmt::runtime(_("Button {}")), button);
 }
 
 std::string
@@ -186,19 +185,17 @@ get_joystick_axis_name(int axis)
   if (axis == 0)
     return _("None");
 
-  std::ostringstream name;
-  name << _("Axis ");
-  name << (axis < 0 ? _("-") : _("+"));
-
+  // The sign and axis letters are symbols, not words, so they are not translated.
+  std::string label = (axis < 0) ? "-" : "+";
   switch (std::abs(axis))
   {
-    case 1: name << _("X"); break;
-    case 2: name << _("Y"); break;
-    case 3: name << _("X2"); break;
-    case 4: name << _("Y2"); break;
-    default: name << std::abs(axis); break;
+    case 1: label += "X"; break;
+    case 2: label += "Y"; break;
+    case 3: label += "X2"; break;
+    case 4: label += "Y2"; break;
+    default: label += std::to_string(std::abs(axis)); break;
   }
-  return name.str();
+  return fmt::format(fmt::runtime(_("Axis {}")), label);
 }
 
 std::string

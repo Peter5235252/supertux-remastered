@@ -22,6 +22,7 @@ extern "C" {
 #include <findlocale.h>
 }
 #include "gui/item_action.hpp"
+#include "gui/item_toggle.hpp"
 #include "gui/menu_item.hpp"
 #include "gui/menu_manager.hpp"
 #include "supertux/gameconfig.hpp"
@@ -32,43 +33,136 @@ extern "C" {
 #include "util/gettext.hpp"
 #include "video/ttf_font.hpp"
 
+#include <fmt/format.h>
+#include <map>
+
+#include "supertux/menu/language_stats.hpp"
+
 enum {
   MNID_LANGUAGE_AUTO_DETECT = 0,
   MNID_LANGUAGE_ENGLISH     = 1,
+  MNID_LANGUAGE_SHOW_ALL    = 2,
   MNID_LANGUAGE_NEXT        = 10
 };
 
-LanguageMenu::LanguageMenu()
+namespace {
+
+/** Whether the "Show all languages" toggle is on. Kept for the run, not saved. */
+bool s_show_all_languages = false;
+
+/** Loaded language-specific fonts, shared by every language (and every menu opening) that
+ *  uses the same font file, e.g. cmn, ja and zh. */
+std::map<std::string, FontPtr>&
+font_cache()
 {
+  // Intentionally never destroyed: static destructors run after SDL_ttf has shut down.
+  static auto* cache = new std::map<std::string, FontPtr>;
+  return *cache;
+}
+
+/** A font that is only loaded from disk the first time text is measured or drawn with it. */
+class LazyFont final : public Font
+{
+public:
+  explicit LazyFont(std::string path) : m_path(std::move(path)) {}
+
+  float get_height() const override { return get().get_height(); }
+  float get_text_width(const std::string& text) const override { return get().get_text_width(text); }
+  float get_text_height(const std::string& text) const override { return get().get_text_height(text); }
+  std::string wrap_to_width(const std::string& text, float width, std::string* overflow) override
+  {
+    return get().wrap_to_width(text, width, overflow);
+  }
+  Rectf draw_text(Canvas& canvas, const std::string& text, const Vector& pos,
+                  FontAlignment alignment, int layer, const Color& color) override
+  {
+    return get().draw_text(canvas, text, pos, alignment, layer, color);
+  }
+
+private:
+  Font& get() const
+  {
+    if (!m_font)
+    {
+      auto& cache = font_cache();
+      auto it = cache.find(m_path);
+      if (it == cache.end())
+        it = cache.emplace(m_path, std::make_shared<TTFFont>(m_path, 18, 1.25f, 2, 1)).first;
+      m_font = it->second;
+    }
+    return *m_font;
+  }
+
+  std::string m_path;
+  mutable FontPtr m_font;
+};
+
+} // namespace
+
+LanguageMenu::LanguageMenu() :
+  m_languages()
+{
+  // Sorted set, so the order (and the ids below) is stable.
+  for (const auto& lang : g_dictionary_manager->get_languages())
+    m_languages.push_back(lang);
+
+  rebuild();
+}
+
+void
+LanguageMenu::rebuild(int keep_active_id)
+{
+  clear();
+
   add_label(_("Language"));
   add_hl();
   add_entry(MNID_LANGUAGE_AUTO_DETECT, _("<auto-detect>"));
   add_entry(MNID_LANGUAGE_ENGLISH, "English");
 
-  // XXX: This is _really_ slow, more so on Android, because it has to do that
-  // obnoxious .zip lookup for each .po file
-  // see `static const LanguageSpec languages[]`
-  int mnid = MNID_LANGUAGE_NEXT;
-  auto languages = g_dictionary_manager->get_languages();
-  for (auto& lang : languages)
+  const tinygettext::Language current = g_dictionary_manager->get_language();
+  // Percentages come from a per-run cache, so the .po files are read once, on the first opening.
+  int hidden = 0;
+  for (size_t i = 0; i < m_languages.size(); ++i)
   {
-    auto& item = add_entry(mnid++, lang.get_localized_name());
-    auto font = Resources::default_font;
-    if(Resources::needs_custom_font(lang))
+    const auto& lang = m_languages[i];
+    const int percent = language_stats::get_completion(lang.str()).percent();
+    if (!language_stats::is_visible(percent, lang == current, s_show_all_languages))
     {
-      auto font_path = Resources::get_font_for_locale(lang);
-      font = std::make_shared<TTFFont>(font_path, 18, 1.25f, 2, 1);
+      ++hidden;
+      continue;
     }
-    item.set_font(font);
+
+    // "{language name} ({percent}%)" with the percent as a number placeholder.
+    auto& item = add_entry(MNID_LANGUAGE_NEXT + static_cast<int>(i),
+                           fmt::format(fmt::runtime(_("{name} ({percent}%)")),
+                                       fmt::arg("name", lang.get_localized_name()),
+                                       fmt::arg("percent", percent)));
+    if (Resources::needs_custom_font(lang))
+      item.set_font(std::make_shared<LazyFont>(Resources::get_font_for_locale(lang)));
+    else
+      item.set_font(Resources::default_font);
   }
 
   add_hl();
+  if (hidden > 0 || s_show_all_languages)
+    add_toggle(MNID_LANGUAGE_SHOW_ALL, _("Show all languages"), &s_show_all_languages)
+      .set_help(fmt::format(fmt::runtime(_("Languages with less than {percent}% of the game translated are hidden by default")),
+                            fmt::arg("percent", language_stats::HIDE_THRESHOLD_PERCENT)));
   add_back(_("Back"));
+
+  if (keep_active_id >= 0)
+    set_active_item_id(keep_active_id);
 }
 
 void
 LanguageMenu::menu_action(MenuItem& item)
 {
+  if (item.get_id() == MNID_LANGUAGE_SHOW_ALL)
+  {
+    rebuild(MNID_LANGUAGE_SHOW_ALL);
+    return;
+  }
+
   if (item.get_id() == MNID_LANGUAGE_AUTO_DETECT) // auto detect
   {
     FL_Locale *locale;
@@ -90,18 +184,13 @@ LanguageMenu::menu_action(MenuItem& item)
   }
   else
   {
-    int mnid = MNID_LANGUAGE_NEXT;
-    std::set<tinygettext::Language> languages = g_dictionary_manager->get_languages();
-
-    for (auto& lang : languages)
+    const size_t index = static_cast<size_t>(item.get_id() - MNID_LANGUAGE_NEXT);
+    if (index < m_languages.size())
     {
-      if (item.get_id() == mnid++)
-      {
-        g_config->locale = lang.str();
-        g_dictionary_manager->set_language(lang);
-        g_config->save();
-        break;
-      }
+      const auto& lang = m_languages[index];
+      g_config->locale = lang.str();
+      g_dictionary_manager->set_language(lang);
+      g_config->save();
     }
   }
 

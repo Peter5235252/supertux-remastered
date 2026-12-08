@@ -17,6 +17,10 @@
 
 #pragma once
 
+#include <vector>
+
+#include <tinygettext/language.hpp>
+
 #include "gui/menu.hpp"
 
 class LanguageMenu final : public Menu
@@ -25,4 +29,11 @@ public:
   LanguageMenu();
 
   void menu_action(MenuItem& item) override;
+
+private:
+  /** (Re)creates all items; called on opening and when "Show all languages" changes. */
+  void rebuild(int keep_active_id = -1);
+
+private:
+  std::vector<tinygettext::Language> m_languages; //< entry id MNID_LANGUAGE_NEXT + index
 };

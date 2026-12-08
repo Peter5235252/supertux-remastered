@@ -199,7 +199,7 @@ EditorMenu::menu_action(MenuItem& item)
         _("Ctrl+PLUS or Ctrl+Scroll Up = Zoom In") + "\n" +
         _("Ctrl+MINUS or Ctrl+Scroll Down = Zoom Out") + "\n" +
         "Ctrl+D = " + _("Reset Zoom") + "\n\n" +
-        _("Scripting Shortcuts") + " (" + _("while editing a script line") + "):\n" +
+        _("Scripting Shortcuts (while editing a script line):") + "\n" +
         _("Home = Go to beginning of line") + "\n" +
         _("End = Go to end of line") + "\n" +
         _("Left arrow = Go back in text") + "\n" +
