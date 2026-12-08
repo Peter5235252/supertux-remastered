@@ -216,7 +216,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
 | 5b74a6d | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
 | 5038a0a | Post-Phase 7: FSR world-only upscale (UI at native resolution), FSR on WebGL 2 |
-| pending | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
+| 10833df | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
 
 ## Open decisions for the owner
 
