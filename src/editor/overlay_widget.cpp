@@ -20,6 +20,7 @@
 
 #include "editor/editor.hpp"
 #include "editor/node_marker.hpp"
+#include "editor/object_clipboard.hpp"
 #include "editor/object_info.hpp"
 #include "editor/object_menu.hpp"
 #include "editor/object_option.hpp"
@@ -31,6 +32,7 @@
 #include "math/bezier.hpp"
 #include "object/camera.hpp"
 #include "object/path_gameobject.hpp"
+#include "object/path_object.hpp"
 #include "object/spawnpoint.hpp"
 #include "object/tilemap.hpp"
 #include "supertux/autotile.hpp"
@@ -50,6 +52,9 @@
 namespace {
 
 const int snap_grid_sizes[4] = {4, 8, 16, 32};
+
+// Editor-internal copy of the last copied object text (see ObjectClipboard). Survives level changes.
+std::string s_object_clipboard;
 
 const int MAX_FILL_STACK_SIZE = 1000000;
 
@@ -734,6 +739,89 @@ EditorOverlayWidget::clone_object()
 }
 
 void
+EditorOverlayWidget::copy_object()
+{
+  // Prefer the object selected in the sidebar (it has a visible selection frame),
+  // otherwise take the one under the mouse.
+  GameObject* object = m_editor.get_selected_object();
+  if (!object || !object->is_valid())
+    object = m_hovered_object.get();
+  if (!object || !object->is_valid())
+    return;
+
+  std::string text = ObjectClipboard::serialize({object});
+  if (text.empty())
+    return;
+
+  s_object_clipboard = text;
+  // Also offer the text to other applications. Failure (no clipboard backend) is harmless,
+  // the editor keeps its own copy.
+  SDL_SetClipboardText(text.c_str());
+}
+
+void
+EditorOverlayWidget::paste_objects()
+{
+  std::string text;
+  if (char* sdl_text = SDL_GetClipboardText())
+  {
+    text = sdl_text;
+    SDL_free(sdl_text);
+  }
+  if (!ObjectClipboard::is_clipboard_text(text))
+    text = s_object_clipboard;
+
+  auto pasted = ObjectClipboard::deserialize(text);
+  if (pasted.empty())
+    return;
+
+  // Bounding box of the whole group; worldmap objects are positioned in tiles.
+  bool in_tiles = false;
+  std::optional<Rectf> bounds;
+  for (const auto& entry : pasted)
+  {
+    if (auto* mo = dynamic_cast<MovingObject*>(entry.object.get()))
+    {
+      in_tiles = in_tiles || dynamic_cast<worldmap::WorldMapObject*>(mo);
+      bounds = bounds ? Rectf(std::min(bounds->get_left(), mo->get_bbox().get_left()),
+                              std::min(bounds->get_top(), mo->get_bbox().get_top()),
+                              std::max(bounds->get_right(), mo->get_bbox().get_right()),
+                              std::max(bounds->get_bottom(), mo->get_bbox().get_bottom()))
+                      : mo->get_bbox();
+    }
+  }
+
+  const float unit = in_tiles ? 32.0f : 1.0f;
+  Vector offset(0.0f, 0.0f);
+  if (bounds)
+  {
+    float snap = 0.0f;
+    if (g_config->editor_snap_to_grid)
+      snap = static_cast<float>(snap_grid_sizes[g_config->editor_selected_snap_grid_size]) / unit;
+
+    offset = ObjectClipboard::paste_offset(*bounds, m_sector_pos / unit, snap);
+  }
+
+  delete_markers();
+
+  GameObject* last = nullptr;
+  for (auto& entry : pasted)
+  {
+    if (auto* mo = dynamic_cast<MovingObject*>(entry.object.get()))
+      mo->move(offset);
+
+    if (auto* path_object = dynamic_cast<PathObject*>(entry.object.get()))
+      path_object->editor_add_path(std::move(entry.path));
+
+    last = &m_editor.get_sector()->add_object(std::move(entry.object));
+    last->after_editor_set();
+  }
+
+  m_dragged_object = nullptr;
+  m_editor.select_object(last);
+}
+
+void
 EditorOverlayWidget::show_object_menu(GameObject& object)
 {
   MenuManager::instance().push_menu(std::make_unique<ObjectMenu>(&object));
@@ -1254,6 +1342,19 @@ EditorOverlayWidget::on_key_down(const SDL_KeyboardEvent& key)
   {
     g_config->editor_autotile_mode = !g_config->editor_autotile_mode;
     m_autotile_mode = g_config->editor_autotile_mode;
+  }
+  else if (m_editor.m_ctrl_pressed && (sym == SDLK_C || sym == SDLK_V) &&
+           !(mod & (SDL_KMOD_ALT | SDL_KMOD_SHIFT)))
+  {
+    // Object copy and paste. Tiles are copied through the tile selection instead.
+    const InputType input_type = m_editor.get_tileselect_input_type();
+    if (input_type == InputType::OBJECT || input_type == InputType::NONE)
+    {
+      if (sym == SDLK_C)
+        copy_object();
+      else
+        paste_objects();
+    }
   }
   else if (m_editor.m_ctrl_pressed)
   {

@@ -97,6 +97,8 @@ private:
   void grab_object();
   void move_object();
   void clone_object();
+  void copy_object();
+  void paste_objects();
   void hover_object();
   void show_object_menu(GameObject& object);
   void select_object();

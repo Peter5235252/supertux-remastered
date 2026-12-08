@@ -15,9 +15,11 @@
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "editor/editor.hpp"
+
 #include "gui/notification.hpp"
 #include "math/rectf.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <functional>
 #include <sstream>
@@ -361,6 +363,10 @@ Editor::draw(Compositor& compositor)
 void
 Editor::update(float dt_sec, const Controller& controller)
 {
+  // The editor owns the light rendering state while it is shown (not while testing a level).
+  if (!m_leveltested)
+    Compositor::s_render_lighting = g_config->editor_render_lighting;
+
   // Auto-save (interval).
   if (m_level && !m_temp_level) {
     m_time_since_last_save += dt_sec;
@@ -1231,11 +1237,18 @@ Editor::event(const SDL_Event& ev)
 
         if (ev.key.key == SDLK_F6)
         {
-          Compositor::s_render_lighting = !Compositor::s_render_lighting;
+          // Stored in the config so the choice persists across editor sessions.
+          g_config->editor_render_lighting = !g_config->editor_render_lighting;
+          Compositor::s_render_lighting = g_config->editor_render_lighting;
           return;
         }
         else if (m_ctrl_pressed)
         {
+          // A focused text box in the properties sidebar owns text editing keys;
+          // do not also trigger editor shortcuts that are meant for the level view.
+          const bool text_focused = std::any_of(m_controls.begin(), m_controls.end(),
+            [](const std::unique_ptr<InterfaceControl>& control) { return control->has_focus(); });
+
           switch (ev.key.key)
           {
             case SDLK_T:
@@ -1262,11 +1275,13 @@ Editor::event(const SDL_Event& ev)
               redo();
               break;
             case SDLK_H:
+              if (text_focused) break;
               m_show_draggables = !m_show_draggables;
               if (!m_show_draggables)
                 m_show_draggables_hint.start(6.7f);
               break;
             case SDLK_X:
+              if (text_focused) break;
               m_toolbar_widget->toggle_tile_object_mode();
               break;
             case SDLK_PAGEUP:
@@ -1287,6 +1302,7 @@ Editor::event(const SDL_Event& ev)
               m_new_scale = m_sector->get_camera().get_current_scale() - CAMERA_ZOOM_SENSITIVITY;
               break;
             case SDLK_D: // Reset zoom
+              if (text_focused) break;
               m_new_scale = 1.f;
               break;
             default:

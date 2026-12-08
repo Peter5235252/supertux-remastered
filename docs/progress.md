@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** Phase 5a (script errors in console, key remap, pause-menu Edit Level, script debugger removal) is done; next is the rest of Phase 5 (editor, accessibility, language picker).
+**Last updated:** 2026-12-08. **Working on now:** Phase 5a (script errors, key remap, pause-menu Edit Level, script debugger) and 5b (editor: object copy/paste, shortcut help, Close Level, persistent Render Light) are done; next is the rest of Phase 5 (accessibility, language picker).
 
 ## Overview
 
@@ -15,7 +15,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
 | 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
-| 5 | UX, editor, accessibility, localization | In progress (5a done) |
+| 5 | UX, editor, accessibility, localization | In progress (5a, 5b done) |
 | 6 | Gameplay polish and content | Not started |
 | 7 | Docs truth pass | Not started |
 
@@ -101,7 +101,14 @@ Session handoff: [session-summary.md](session-summary.md).
   - Config: rebound keys now survive save and load (all keys of a control are restored, e.g. arrows plus WASD; unbound controls stay unbound; old configs load). Joystick bindings are now stored and looked up independent of the SDL device id, which previously made saved and default manual bindings never match.
   - Pause-menu "Edit Level" removed: `Level.edit()` only toggles an already open editor, and the old path popped worldmap screens by hand.
   - Removed the inert script debugger (`--debug-scripts`, `enable_script_debugger`, `ENABLE_SQDBG`; its sources were never in the tree).
-  - Not done: the default (SDL gamepad) mode still has fixed, non-rebindable buttons; editor, accessibility and language-picker items of Phase 5 are still open.
+  - Not done: the default (SDL gamepad) mode still has fixed, non-rebindable buttons; accessibility and language-picker items of Phase 5 are still open.
+
+- **5b, level editor** (pending): Done, tested headless only (93 unit tests, native and WASM smoke); the editor UI was not driven interactively, so paste placement, the help dialog layout and the settings toggle have not been seen on screen.
+  - Object copy/paste: Ctrl+C copies the object selected in the properties sidebar, else the one under the mouse; Ctrl+V pastes at the mouse (grid-snapped when snapping is on) as a new object, with undo. The object is stored as the same S-expression used in level files (`(supertux-objects (class ...))`, new `editor/object_clipboard.*`), kept in the editor and also put on the system clipboard. Objects with a path paste with their own copy of the path. Only single objects: the editor has no multi-select (the format and paste code already handle several). Tile copy/paste does not exist and is unchanged. No toolbar or menu entry: the toolbar is a fixed icon set and the editor menu is a file menu; the shortcuts are in the help dialog.
+  - Shortcut help: "Ctrl+H" was documented as "Hide Triggers" but toggles draggable regions (ambient sound, wind, particle zone, invisible wall, comments), now "Show/Hide Draggable Regions". Ctrl+X (tool toggle) and Ctrl+D (reset zoom) match their code; the repeats in the script section are a different context (script text field, separate menu), so that heading now says "while editing a script line". Real double binding fixed: with a sidebar text box focused, Ctrl+X, Ctrl+D and Ctrl+H also fired the editor action while typing; they are now ignored there. Added Ctrl+C, Ctrl+V and Ctrl+Page Up/Down to the help.
+  - Menu entry "Reset level" is now "Close Level" (same action as the existing entry; it closes the level and opens a blank one).
+  - Render Light persists: the menu toggle and F6 now write `g_config->editor_render_lighting` (already in the config file, but unused and defaulting to off); the editor applies it while shown, and tests/leaving the editor still force lighting on. Default is on, as before.
+  - Tests: `object_clipboard_test.cpp` (round trip, several objects, bad text, paste offset) and `editor_config_test.cpp` (save/load of the setting through PhysFS).
 
 ## Phase 6 to 7
 
@@ -133,6 +140,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `04a6958` | Phase 4b: WebGPU parity checks, non-blocking frame loop, blur fix |
 | ced9aed | Phase 4c: CI renderer smoke runs, link-order check in CI, docs |
 | c27a581 | Phase 5a: script errors in console, key remap (pause, reset, conflicts, names), hide pause-menu Edit Level, remove script debugger |
+| pending | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
 
 ## Open decisions for the owner
 

@@ -53,6 +53,8 @@ public:
   bool has_valid_path() const { return get_walker() && get_path() && get_path()->is_valid(); }
 
   void editor_clone_path(PathGameObject* path_object);
+  /** Adds the given path (a PathGameObject) to the editor's sector, under a new unique name, and uses it as this object's path. */
+  void editor_add_path(std::unique_ptr<GameObject> path_object);
 
   std::string get_path_ref() const;
   void editor_set_path_by_ref(const std::string& new_ref);

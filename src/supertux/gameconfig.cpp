@@ -127,7 +127,7 @@ Config::Config() :
   editor_snap_to_grid(true),
   editor_render_background(true),
   editor_render_animations(true),
-  editor_render_lighting(false),
+  editor_render_lighting(true),
   editor_invert_shift_scroll(true),
   editor_autotile_mode(false),
   editor_autotile_help(true),

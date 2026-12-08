@@ -163,8 +163,17 @@ PathObject::editor_clone_path(PathGameObject* path_object)
   if (!path_object)
     return;
 
-  auto new_path_obj = GameObjectFactory::instance().create(path_object->get_class_name(), path_object->save());
-  auto& new_path = static_cast<PathGameObject&>(Editor::current()->get_sector()->add_object(std::move(new_path_obj)));
+  editor_add_path(GameObjectFactory::instance().create(path_object->get_class_name(), path_object->save()));
+}
+
+void
+PathObject::editor_add_path(std::unique_ptr<GameObject> path_object)
+{
+  auto* new_path_obj = dynamic_cast<PathGameObject*>(path_object.get());
+  if (!new_path_obj)
+    return;
+
+  auto& new_path = static_cast<PathGameObject&>(Editor::current()->get_sector()->add_object(std::move(path_object)));
   new_path.regenerate_name();
   m_path_uid = new_path.get_uid();
 }

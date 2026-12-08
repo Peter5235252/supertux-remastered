@@ -156,6 +156,9 @@ public:
 
   inline bool get_draggables_visible() { return m_show_draggables; }
 
+  /** The object currently selected through the properties sidebar, or null. */
+  inline GameObject* get_selected_object() const { return m_selected_object.get(); }
+
   inline void disable_testing() { m_testing_disabled = true; }
   inline void request_test() { m_test_request = true; }
 

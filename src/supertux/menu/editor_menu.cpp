@@ -106,10 +106,8 @@ EditorMenu::refresh()
   add_entry(MNID_HELP, _("Keyboard Shortcuts"));
 
   add_hl();
-  if (!Editor::current()->is_temp_level())
+  if (!Editor::current()->is_temp_level() || Editor::current()->has_unsaved_changes())
     add_entry(MNID_CLOSELEVEL, _("Close Level"));
-  else if (Editor::current()->has_unsaved_changes())
-    add_entry(MNID_CLOSELEVEL, _("Reset level"));
   add_entry(MNID_QUITEDITOR, _("Exit Level Editor"));
 }
 
@@ -193,12 +191,15 @@ EditorMenu::menu_action(MenuItem& item)
         "F6 = " + _("Render Light") + "\n" +
         "F7 = " + _("Grid Snapping") + "\n" +
         "F8 = " + _("Show Grid") + "\n" +
-        "Ctrl+H = " + _("Hide Triggers") + "\n" +
+        "Ctrl+H = " + _("Show/Hide Draggable Regions") + "\n" +
         "Ctrl+X = " + _("Toggle Between Tileset/Objects Tool") + "\n" +
+        "Ctrl+C = " + _("Copy Object") + "\n" +
+        "Ctrl+V = " + _("Paste Object at Cursor") + "\n" +
+        _("Ctrl+Page Up or Ctrl+Page Down = Previous or Next Object Group") + "\n" +
         _("Ctrl+PLUS or Ctrl+Scroll Up = Zoom In") + "\n" +
         _("Ctrl+MINUS or Ctrl+Scroll Down = Zoom Out") + "\n" +
         "Ctrl+D = " + _("Reset Zoom") + "\n\n" +
-        _("Scripting Shortcuts") + ":\n" +
+        _("Scripting Shortcuts") + " (" + _("while editing a script line") + "):\n" +
         _("Home = Go to beginning of line") + "\n" +
         _("End = Go to end of line") + "\n" +
         _("Left arrow = Go back in text") + "\n" +
