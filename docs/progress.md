@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** Phase 5a (script errors, key remap, pause-menu Edit Level, script debugger) and 5b (editor: object copy/paste, shortcut help, Close Level, persistent Render Light) are done; next is the rest of Phase 5 (accessibility, language picker).
+**Last updated:** 2026-12-08. **Working on now:** Phase 5a (script errors, key remap, pause-menu Edit Level, script debugger), 5b (editor) and 5c (accessibility options) are done; next is the rest of Phase 5 (language picker).
 
 ## Overview
 
@@ -15,7 +15,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
 | 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
-| 5 | UX, editor, accessibility, localization | In progress (5a, 5b done) |
+| 5 | UX, editor, accessibility, localization | In progress (5a to 5c done) |
 | 6 | Gameplay polish and content | Not started |
 | 7 | Docs truth pass | Not started |
 
@@ -110,6 +110,16 @@ Session handoff: [session-summary.md](session-summary.md).
   - Render Light persists: the menu toggle and F6 now write `g_config->editor_render_lighting` (already in the config file, but unused and defaulting to off); the editor applies it while shown, and tests/leaving the editor still force lighting on. Default is on, as before.
   - Tests: `object_clipboard_test.cpp` (round trip, several objects, bad text, paste offset) and `editor_config_test.cpp` (save/load of the setting through PhysFS).
 
+- **5c, accessibility** (pending): Done, tested headless only (112 unit tests; native Vulkan, WebGPU and WebGL 2 screenshots); no interactive play session, so assist gameplay (hit buffer, slow speed) and the flash reductions were not played through. New Options > Accessibility category (own icon); everything off / 100% by default, stored in a new `(accessibility ...)` config section, old configs load unchanged.
+  - Colorblind modes (Off, Protanopia, Deuteranopia, Tritanopia): linear-light 3x3 daltonization matrix (Machado et al. 2009 simulation matrices plus the usual error-redistribution step, `video/color_transform.*`, unit tested). SDL_GPU and WebGPU: in the RCAS post pass (`gpu_fsr_rcas.frag`, UBO extended; all of `.spv/.msl/.dxil/.wgsl` regenerated with the pinned toolchain and `build_shaders.sh --check` is clean). With FSR off the post chain runs at full resolution with sharpening skipped (one extra full-screen pass). WebGL 2: a small end-of-frame pass over a copy of the window (`run_color_transform`). Same pixel values on WebGPU and WebGL 2 in Chromium. Metal and D3D12 shaders were generated but not run. The screenshot key (F12) includes the filter.
+  - Captions: `play_sound("speech/...")` goes through `supertux/captions.*`; five clips (`tux_hello`, `penny_runt_01`, `tux_murp_01`, `tux_rap`, `tux_upset`) have translatable `_()` descriptions such as "[Tux raps to the music]" and a duration. They describe the sound, not quote it: the clips are not intelligible speech and no transcript exists in the repo. Shown bottom-center on a dark box, also in cutscenes.
+  - Text scale 100/125/150%: TTF menu/HUD fonts (normal, small, big) are rebuilt at scaled sizes, menu row height follows, open menus rebuild on the next input pass (`MenuManager::queue_refresh`). Menus wider than the screen are drawn shrunk to fit (panel, items and mouse mapping), and menu help text now wraps to the screen width (it wrapped at a fixed 800 px before, wider than a 640 px window) with extra reserved height. Checked at 640x480 and 150%: main menu, Options, Accessibility, Video (the Video menu needed the shrink) and Extras. Bitmap-font debug mode and the console are not scaled.
+  - High contrast HUD: coin counter, level time, game timer, in-level stats and world map status line get a dark rounded backing and a 2 px black outline (`supertux/hud_text.*`).
+  - Assist mode: this game has no lives (dying costs coins at a checkpoint respawn, nothing else), so "infinite lives" is "Keep Coins on Death". "Hit Buffer": a shield absorbs one ordinary hit (enemies, spikes), keeps the power-up and gives the usual 1.8 s safe time, then recharges after 8 s of game time; pits, crushing and scripted kills are not absorbed. "Game Speed" 100/90/75/50% scales gameplay time only while a level is on top of the screen stack (menus, fades, world map and editor keep real time). Savegames and level records are unaffected and the options live only in the config: levels record coins, secrets, tuxdolls and time in game time, and the game has no achievements, so nothing is skipped or flagged. The existing debug "Game Speed" menu is a separate multiplier (its percent labels are inverted) and is untouched.
+  - Reduce Flashes (new; before there was only the thunderstorm "Flash Intensity" slider, which stays): thunderstorm flash capped at 20% brightness with a 0.25 s fade-in and a gentler background swing, explosion light halved, invincibility sparkle size flicker and Tux/Yeti post-hit blinking slowed to at most 2.5 changes per second (was 20), item-pocket blink slower, candle, fireball and burning hay flicker steady.
+  - Test aid: `SUPERTUX_AUTOTEST_KEYS` injects key presses into the autotest run (see [building-locally.md](building-locally.md)).
+  - Not done: full-screen flash effects scripted inside individual levels, `Effect.fade_*` fades, tile electrify flashes and badguy light flicker other than the ones above; controller rumble; translating the new strings (the `.pot` is regenerated by CI tooling, not here).
+
 ## Phase 6 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
@@ -141,6 +151,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | ced9aed | Phase 4c: CI renderer smoke runs, link-order check in CI, docs |
 | c27a581 | Phase 5a: script errors in console, key remap (pause, reset, conflicts, names), hide pause-menu Edit Level, remove script debugger |
 | b030b2c | Phase 5b: editor object copy/paste, shortcut help fixes, Close Level rename, persistent Render Light |
+| pending | Phase 5c: accessibility (colorblind palettes on all renderers, captions, text scale, high-contrast HUD, assist mode, reduce flashes) |
 
 ## Open decisions for the owner
 

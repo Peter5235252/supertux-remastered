@@ -27,6 +27,8 @@
 #include "object/player.hpp"
 #include "sdk/integration.hpp"
 #include "squirrel/squirrel_virtual_machine.hpp"
+#include "supertux/accessibility.hpp"
+#include "supertux/captions.hpp"
 #include "supertux/console.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/controller_hud.hpp"
@@ -297,6 +299,8 @@ ScreenManager::draw(Compositor& compositor, FPS_Stats& fps_statistics)
   }
 
   Console::current()->draw(context);
+
+  Captions::draw(context, g_real_time);
 
   if (g_config->mobile_controls)
     m_mobile_controller.draw(context);
@@ -651,7 +655,61 @@ ScreenManager::autotest_note_frame_drawn()
   if (wanted <= 0)
     return;
   static int drawn = 0;
-  if (++drawn < wanted)
+  ++drawn;
+
+  // SUPERTUX_AUTOTEST_KEYS="Down,Return,Escape,..." presses one key (SDL key
+  // name) every 15 drawn frames from frame 15 on, so a smoke run can open a
+  // menu before the screenshot. Unset: nothing happens.
+  static const std::vector<std::string> keys = []{
+    std::vector<std::string> result;
+    if (const char* v = std::getenv("SUPERTUX_AUTOTEST_KEYS"))
+    {
+      std::string name;
+      for (const char* c = v;; ++c)
+      {
+        if (*c == ',' || *c == '\0')
+        {
+          if (!name.empty())
+            result.push_back(name);
+          name.clear();
+          if (*c == '\0')
+            break;
+        }
+        else
+          name += *c;
+      }
+    }
+    return result;
+  }();
+  if (!keys.empty() && drawn % 15 == 0 && static_cast<size_t>(drawn / 15) <= keys.size())
+  {
+    const SDL_Keycode key = SDL_GetKeyFromName(keys[static_cast<size_t>(drawn / 15 - 1)].c_str());
+    if (key != SDLK_UNKNOWN)
+    {
+      SDL_Event ev{};
+      ev.type = SDL_EVENT_KEY_DOWN;
+      ev.key.key = key;
+      ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+      ev.key.down = true;
+      SDL_PushEvent(&ev);
+    }
+  }
+  else if (!keys.empty() && drawn % 15 == 3 && drawn / 15 >= 1 && static_cast<size_t>(drawn / 15) <= keys.size())
+  {
+    // Release a few frames later: a press and release in one frame is not seen as a press.
+    const SDL_Keycode key = SDL_GetKeyFromName(keys[static_cast<size_t>(drawn / 15 - 1)].c_str());
+    if (key != SDLK_UNKNOWN)
+    {
+      SDL_Event ev{};
+      ev.type = SDL_EVENT_KEY_UP;
+      ev.key.key = key;
+      ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+      ev.key.down = false;
+      SDL_PushEvent(&ev);
+    }
+  }
+
+  if (drawn < wanted)
     return;
   log_info << "[autotest] " << drawn << " frames drawn; screenshot + quit" << std::endl;
   m_video_system.do_take_screenshot();
@@ -785,6 +843,10 @@ void ScreenManager::loop_iter()
   Integration::update_all();
 
   float speed_multiplier = g_debug.get_game_speed_multiplier();
+  // Assist mode: slow gameplay (levels only; menus, fades and the editor keep real time).
+  // Savegames and level statistics are in game time, so they are unaffected.
+  if (!m_screen_stack.empty() && dynamic_cast<GameSession*>(m_screen_stack.back().get()))
+    speed_multiplier *= accessibility::game_speed_factor(g_config->assist_game_speed);
   int steps = static_cast<int>(std::floor(elapsed_time / seconds_per_step));
 
   // Do not calculate more than a few steps at once

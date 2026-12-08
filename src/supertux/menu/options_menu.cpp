@@ -26,10 +26,12 @@
 #include "gui/item_toggle.hpp"
 #include "gui/menu_item.hpp"
 #include "gui/menu_manager.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/game_session.hpp"
 #include "supertux/globals.hpp"
 #include "supertux/menu/menu_storage.hpp"
+#include "supertux/resources.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/title_screen.hpp"
 #include "util/file_system.hpp"
@@ -76,6 +78,9 @@ OptionsMenu::OptionsMenu(Type type, bool complete) :
   m_sound_volumes(),
   m_music_volumes(),
   m_flash_intensity_values(),
+  m_colorblind_modes(),
+  m_text_scales(),
+  m_game_speeds(),
   m_mobile_control_scales()
 {
   refresh();
@@ -84,6 +89,9 @@ OptionsMenu::OptionsMenu(Type type, bool complete) :
 void
 OptionsMenu::refresh()
 {
+  // Remember the selection: a text scale change rebuilds the menu and the
+  // player should stay on the same row.
+  const int previous_active_item = m_active_item;
   clear();
 
   switch (m_type) // Insert label and menu items, appropriate for the chosen OptionsMenu type
@@ -241,6 +249,36 @@ OptionsMenu::refresh()
       break;
     }
 
+    case ACCESSIBILITY: /** ACCESSIBILITY */
+    {
+      insert_label(_("Accessibility"));
+
+      add_accessibility_selects();
+
+      add_toggle(MNID_CAPTIONS, _("Captions"), &g_config->captions)
+        .set_help(_("Show subtitles for spoken narration"));
+
+      add_toggle(MNID_HIGH_CONTRAST_HUD, _("High Contrast HUD"), &g_config->high_contrast_hud)
+        .set_help(_("Draw HUD text on a dark background with a thick outline"));
+
+      add_toggle(MNID_REDUCE_FLASHES, _("Reduce Flashes"), &g_config->reduce_flashes)
+        .set_help(_("Tone down lightning and explosion flashes and slow rapid blinking"));
+
+      add_hl();
+      add_label(_("Assist Mode"));
+
+      add_toggle(MNID_ASSIST_KEEP_COINS, _("Keep Coins on Death"), &g_config->assist_keep_coins)
+        .set_help(_("Dying costs no coins. SuperTux has no lives, so this is the infinite-lives setting."));
+
+      add_toggle(MNID_ASSIST_HIT_BUFFER, _("Hit Buffer"), &g_config->assist_hit_buffer)
+        .set_help(_("A shield absorbs one hit, keeping your power-up, then recharges. Pits and crushing still hurt."));
+
+      add_string_select(MNID_ASSIST_GAME_SPEED, _("Game Speed"), &m_game_speeds.next, m_game_speeds.list)
+        .set_help(_("Slow the game down while playing a level"));
+
+      break;
+    }
+
     case ADVANCED: /** ADVANCED */
     {
       insert_label(_("Advanced"));
@@ -299,6 +337,10 @@ OptionsMenu::refresh()
   add_back(_("Back"));
 
   on_window_resize();
+
+  if (m_type == ACCESSIBILITY && previous_active_item > 0 &&
+      previous_active_item < static_cast<int>(m_items.size()))
+    set_active_item(previous_active_item);
 }
 
 OptionsMenu::~OptionsMenu()
@@ -669,6 +711,36 @@ OptionsMenu::add_music_volume()
 }
 
 void
+OptionsMenu::add_accessibility_selects()
+{
+  m_colorblind_modes.list = { _("Off"), _("Protanopia"), _("Deuteranopia"), _("Tritanopia") };
+  m_colorblind_modes.next = std::min(std::max(g_config->colorblind_mode, 0),
+                                     static_cast<int>(m_colorblind_modes.list.size()) - 1);
+  add_string_select(MNID_COLORBLIND_MODE, _("Colorblind Mode"), &m_colorblind_modes.next, m_colorblind_modes.list)
+    .set_help(_("Adjust colors for red, green or blue color blindness"));
+
+  m_text_scales.list.clear();
+  m_text_scales.next = 0;
+  for (int value : accessibility::text_scale_values())
+  {
+    if (value == g_config->text_scale)
+      m_text_scales.next = static_cast<int>(m_text_scales.list.size());
+    m_text_scales.list.push_back(std::to_string(value) + "%");
+  }
+  add_string_select(MNID_TEXT_SCALE, _("Text Scale"), &m_text_scales.next, m_text_scales.list)
+    .set_help(_("Make menu and HUD text larger"));
+
+  m_game_speeds.list.clear();
+  m_game_speeds.next = 0;
+  for (int value : accessibility::game_speed_values())
+  {
+    if (value == g_config->assist_game_speed)
+      m_game_speeds.next = static_cast<int>(m_game_speeds.list.size());
+    m_game_speeds.list.push_back(std::to_string(value) + "%");
+  }
+}
+
+void
 OptionsMenu::add_flash_intensity()
 {
   m_flash_intensity_values.list = { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" };
@@ -961,6 +1033,34 @@ OptionsMenu::menu_action(MenuItem& item)
       {
         g_config->save();
       }
+      break;
+
+    case MNID_COLORBLIND_MODE:
+      g_config->colorblind_mode = m_colorblind_modes.next;
+      g_config->check_values();
+      g_config->save();
+      break;
+
+    case MNID_TEXT_SCALE:
+      g_config->text_scale = accessibility::text_scale_values()[static_cast<size_t>(m_text_scales.next)];
+      g_config->save();
+      // New fonts now; the open menus are rebuilt with them on the next input
+      // pass (rebuilding here would delete the item that is calling us).
+      Resources::load(true);
+      MenuManager::instance().queue_refresh();
+      break;
+
+    case MNID_ASSIST_GAME_SPEED:
+      g_config->assist_game_speed = accessibility::game_speed_values()[static_cast<size_t>(m_game_speeds.next)];
+      g_config->save();
+      break;
+
+    case MNID_CAPTIONS:
+    case MNID_HIGH_CONTRAST_HUD:
+    case MNID_REDUCE_FLASHES:
+    case MNID_ASSIST_KEEP_COINS:
+    case MNID_ASSIST_HIT_BUFFER:
+      g_config->save();
       break;
 
     case MNID_CUSTOM_TITLE_LEVELS:

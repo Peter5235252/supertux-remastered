@@ -22,6 +22,8 @@
 #include "object/sprite_particle.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/gameconfig.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/flip_level_transformer.hpp"
 #include "supertux/game_session.hpp"
 #include "supertux/sector.hpp"
@@ -307,7 +309,7 @@ PowerUp::update(float dt_sec)
                   // draw bright sparkles when very close to Tux, dark sparkles when slightly further
                   (disp_x*disp_x + disp_y*disp_y <= 128*128) ?
                     // make every other a longer sparkle to make trail a bit fuzzy
-                    (size_t(g_game_time*20)%2) ? "small" : "medium" : "dark",
+                    accessibility::blink_off_phase(g_game_time, 1.0f / 20.0f, g_config->reduce_flashes) ? "small" : "medium" : "dark",
                   ppos, ANCHOR_MIDDLE, pspeed, paccel, LAYER_OBJECTS+1+5);
           }
         }

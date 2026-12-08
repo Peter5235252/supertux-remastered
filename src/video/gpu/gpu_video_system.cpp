@@ -27,6 +27,7 @@
 #include "supertux/globals.hpp"
 #include "util/log.hpp"
 #include "video/blend.hpp"
+#include "video/color_transform.hpp"
 #include "video/gpu/gpu_pipeline.hpp"
 #include "video/gpu/gpu_renderer.hpp"
 #include "video/gpu/gpu_texture.hpp"
@@ -392,7 +393,10 @@ GPUVideoSystem::fsr_render_scale() const
 bool
 GPUVideoSystem::fsr_post_active() const
 {
-  return g_config && g_config->fsr_mode >= 1 && g_config->fsr_mode <= 5;
+  // The post chain also runs for the colorblind transform alone (fsr_mode 0:
+  // full-resolution scene, RCAS pass with sharpening skipped).
+  return g_config && ((g_config->fsr_mode >= 1 && g_config->fsr_mode <= 5) ||
+                      g_config->colorblind_mode != 0);
 }
 
 bool
@@ -552,7 +556,16 @@ GPUVideoSystem::run_post_pass(bool easu,
     const float hdr_on = (m_hdr_active &&
       swap_fmt == SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM) ? 1.0f : 0.0f;
     const float headroom = g_config ? g_config->hdr_headroom : 2.0f;
-    const float ubo[4] = {stops, hdr_on, headroom, 0.0f};
+    // Colorblind correction (layout: see RcasUBO in gpu_fsr_rcas.frag).
+    const auto cb_mode = color_transform::colorblind_from_int(g_config ? g_config->colorblind_mode : 0);
+    const auto cb = color_transform::correction_matrix(cb_mode);
+    const float sharpen_disabled = (g_config && g_config->fsr_mode >= 1 && g_config->fsr_mode <= 5) ? 0.0f : 1.0f;
+    const float ubo[20] = {
+      stops, hdr_on, headroom, sharpen_disabled,
+      cb_mode != color_transform::Colorblind::OFF ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f,
+      cb[0], cb[1], cb[2], 0.0f,
+      cb[3], cb[4], cb[5], 0.0f,
+      cb[6], cb[7], cb[8], 0.0f};
     SDL_PushGPUFragmentUniformData(m_cmd, 0, ubo, sizeof(ubo));
     ++m_stats.uniform_pushes;
   }

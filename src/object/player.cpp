@@ -41,6 +41,7 @@
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
 #include "supertux/constants.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/game_session.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/resources.hpp"
@@ -212,6 +213,7 @@ Player::Player(PlayerStatus& player_status, const std::string& name_, int player
   m_invincible_timer(),
   m_skidding_timer(),
   m_post_damage_safety_timer(),
+  m_assist_shield_timer(),
   m_temp_safety_timer(),
   m_is_intentionally_safe(false),
   m_kick_timer(),
@@ -795,7 +797,7 @@ Player::update(float dt_sec)
         // dark sparkle when invincibility is about to end
         (m_invincible_timer.get_timeleft() > TUX_INVINCIBLE_TIME_WARNING) ?
         // make every other a longer sparkle to make trail a bit fuzzy
-        (size_t(g_game_time * 20) % 2) ? "small" : "medium"
+        accessibility::blink_off_phase(g_game_time, 1.0f / 20.0f, g_config->reduce_flashes) ? "small" : "medium"
         :
         "dark", ppos, ANCHOR_MIDDLE, pspeed, paccel, LAYER_OBJECTS + 1 + 5);
     }
@@ -2356,7 +2358,8 @@ Player::draw(DrawingContext& context)
   Vector draw_pos = get_pos() + context.get_time_offset() * m_physic.get_velocity();
 
   /* Draw Tux */
-  if (!m_visible || (m_post_damage_safety_timer.started() && size_t(g_game_time * 40) % 2))
+  if (!m_visible || (m_post_damage_safety_timer.started() &&
+                     accessibility::blink_off_phase(g_game_time, 1.0f / 40.0f, g_config->reduce_flashes)))
   {
   }  // don't draw Tux
 
@@ -2565,6 +2568,18 @@ Player::kill(bool completely)
   if (!completely && (m_is_intentionally_safe || m_post_damage_safety_timer.started() || m_temp_safety_timer.started() || m_invincible_timer.started()))
     return;
 
+  // Assist mode "Hit Buffer": a rechargeable shield soaks up one ordinary hit
+  // (enemies, spikes). Pits, crushing and scripted kills use completely=true
+  // and are never absorbed. Tux keeps his power-up and gets the usual
+  // post-damage invulnerability, so he cannot be hit again straight away.
+  if (!completely && g_config->assist_hit_buffer && !m_assist_shield_timer.started())
+  {
+    SoundManager::current()->play("sounds/hurt.wav", get_pos());
+    m_post_damage_safety_timer.start(TUX_SAFE_TIME);
+    m_assist_shield_timer.start(accessibility::HIT_BUFFER_RECHARGE_TIME);
+    return;
+  }
+
   m_growing = false;
 
   if (m_climbing) stop_climbing(*m_climbing);
@@ -2622,7 +2637,8 @@ Player::kill(bool completely)
 
     if (!alive_players)
     {
-      if (m_player_status.respawns_at_checkpoint())
+      // Assist mode "Keep Coins on Death": dying costs nothing (there are no lives).
+      if (m_player_status.respawns_at_checkpoint() && !g_config->assist_keep_coins)
       {
         for (int i = 0; i < 5; i++)
         {

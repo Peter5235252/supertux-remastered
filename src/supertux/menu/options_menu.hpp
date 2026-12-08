@@ -31,7 +31,8 @@ public:
     AUDIO,
     CONTROLS,
     EXTRAS,
-    ADVANCED
+    ADVANCED,
+    ACCESSIBILITY
   };
 
 public:
@@ -57,6 +58,7 @@ private:
   void add_sound_volume();
   void add_music_volume();
   void add_flash_intensity();
+  void add_accessibility_selects();
   void add_mobile_control_scales();
 
 private:
@@ -79,6 +81,14 @@ private:
     MNID_SOUND_VOLUME,
     MNID_MUSIC_VOLUME,
     MNID_FLASH_INTENSITY,
+    MNID_COLORBLIND_MODE,
+    MNID_CAPTIONS,
+    MNID_HIGH_CONTRAST_HUD,
+    MNID_REDUCE_FLASHES,
+    MNID_ASSIST_KEEP_COINS,
+    MNID_ASSIST_HIT_BUFFER,
+    MNID_TEXT_SCALE,
+    MNID_ASSIST_GAME_SPEED,
     MNID_SCREEN_SHAKE_MODE,
     MNID_RUMBLING,
     MNID_DEVELOPER_MODE,
@@ -129,6 +139,9 @@ private:
   StringOption m_sound_volumes;
   StringOption m_music_volumes;
   StringOption m_flash_intensity_values;
+  StringOption m_colorblind_modes;
+  StringOption m_text_scales;
+  StringOption m_game_speeds;
   StringOption m_mobile_control_scales;
 
 private:

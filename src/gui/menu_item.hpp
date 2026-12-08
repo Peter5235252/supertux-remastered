@@ -29,7 +29,9 @@ public:
   inline int get_id() const { return m_id; }
 
   void set_help(const std::string& help_text);
-  inline const std::string& get_help() const { return m_help; }
+  inline bool has_help() const { return !m_help.empty(); }
+  /** Help text, wrapped to fit the screen (cached until the width or font changes). */
+  const std::string& get_help() const;
 
   inline void set_text(const std::string& text) { m_text = text; }
   inline const std::string& get_text() const { return m_text; }
@@ -56,7 +58,8 @@ public:
   virtual int get_width() const;
 
   /** Returns height of menu item. */
-  virtual int get_height() const { return 24; }
+  /** Row height; follows the Accessibility text scale. */
+  virtual int get_height() const;
 
   /** Processes the menu action. */
   virtual void process_action(const MenuAction& action)
@@ -102,7 +105,10 @@ public:
 private:
   int m_id;
   std::string m_text;
-  std::string m_help;
+  std::string m_help; ///< unwrapped
+  mutable std::string m_help_wrapped;
+  mutable float m_help_wrapped_width;
+  mutable const Font* m_help_wrapped_font;
   FontPtr m_font;
   std::optional<Color> m_text_color;
 

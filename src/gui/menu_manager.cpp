@@ -40,6 +40,7 @@ MenuManager::instance()
 
 MenuManager::MenuManager() :
   m_menu_stack(),
+  m_refresh_queued(false),
   m_transition(new MenuTransition),
   m_menu_repeat_time(),
   m_dialog(),
@@ -49,6 +50,17 @@ MenuManager::MenuManager() :
 
 MenuManager::~MenuManager()
 {
+}
+
+Rectf
+MenuManager::fit_to_screen(const Menu& menu, const Rectf& rect)
+{
+  const float scale = menu.get_fit_scale();
+  if (scale >= 1.0f)
+    return rect;
+  const Vector p1 = menu.fit_point(rect.p1());
+  const Vector p2 = menu.fit_point(rect.p2());
+  return Rectf(p1, p2);
 }
 
 void
@@ -78,6 +90,13 @@ MenuManager::check_input_action(Control control, MenuAction action,
 void
 MenuManager::process_input(const Controller& controller)
 {
+  if (m_refresh_queued)
+  {
+    m_refresh_queued = false;
+    refresh();
+    on_window_resize();
+  }
+
   if (m_dialog.current && !m_dialog.current->is_passive())
   {
     m_dialog.current->process_input(controller);

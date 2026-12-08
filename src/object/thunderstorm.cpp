@@ -19,10 +19,13 @@
 #include <simplesquirrel/class.hpp>
 #include <simplesquirrel/vm.hpp>
 
+#include <algorithm>
+
 #include "audio/sound_manager.hpp"
 #include "editor/editor.hpp"
 #include "object/background.hpp"
 #include "object/electrifier.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/level.hpp"
 #include "supertux/sector.hpp"
 #include "supertux/tile_manager.hpp"
@@ -115,6 +118,11 @@ Thunderstorm::update(float )
     }
 
     alpha *= static_cast<float>(g_config->flash_intensity) / 100.0f;
+    if (g_config->reduce_flashes)
+    {
+      // No instant white-out: cap the brightness and fade in over a quarter second.
+      alpha = std::min(alpha, 0.2f) * std::min(1.0f, flash_display_timer.get_timegone() / 0.25f);
+    }
     m_flash_color = Color(alpha, alpha, alpha, 1.0);
   }
 
@@ -201,7 +209,10 @@ Thunderstorm::electrify()
 void
 Thunderstorm::change_background_colors(bool is_lightning, bool is_scripted)
 {
-  auto factor = is_lightning ? (1.0f / 0.7f) : 0.7f;
+  // Reduce Flashes: a gentler brightness swing (the two factors stay reciprocal
+  // so a thunder-then-lightning pair still returns to the original color).
+  const float dim = g_config->reduce_flashes ? 0.87f : 0.7f;
+  auto factor = is_lightning ? (1.0f / dim) : dim;
   auto backgrounds = Sector::current()->get_objects_by_type<Background>();
   for(auto& background : backgrounds)
   {

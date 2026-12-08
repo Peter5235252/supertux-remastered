@@ -99,6 +99,18 @@ public:
   int sound_volume;
   int music_volume;
   int flash_intensity;
+
+  /** Accessibility options (options menu: Accessibility). Everything off / 100% by default. */
+  int colorblind_mode; /**< color_transform::Colorblind as int: 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia */
+  bool captions; /**< show subtitle text for narration */
+  int text_scale; /**< UI text scale in percent: 100, 125 or 150 */
+  bool high_contrast_hud; /**< dark backing and stronger outline behind HUD text */
+  bool reduce_flashes; /**< tone down lightning, blinking and other flashing effects */
+  bool assist_keep_coins; /**< assist: dying does not cost coins */
+  bool assist_hit_buffer; /**< assist: a rechargeable shield absorbs one hit */
+  int assist_game_speed; /**< assist: gameplay speed in percent: 100, 90, 75 or 50 */
+  /** True when any assist option changes how the game plays. */
+  bool assist_active() const { return assist_keep_coins || assist_hit_buffer || assist_game_speed != 100; }
   ScreenShakeMode screen_shake_mode;
   bool precise_scrolling;
   bool invert_wheel_x;

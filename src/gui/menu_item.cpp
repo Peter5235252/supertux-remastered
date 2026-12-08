@@ -17,6 +17,8 @@
 
 #include "gui/menu_item.hpp"
 
+#include <algorithm>
+
 #include "supertux/colorscheme.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
@@ -29,6 +31,9 @@ MenuItem::MenuItem(const std::string& text, int id, const std::optional<Color>& 
   m_id(id),
   m_text(text),
   m_help(),
+  m_help_wrapped(),
+  m_help_wrapped_width(0.0f),
+  m_help_wrapped_font(nullptr),
   m_font(Resources::normal_font),
   m_text_color(text_color)
 {
@@ -41,13 +46,31 @@ MenuItem::~MenuItem()
 void
 MenuItem::set_help(const std::string& help_text)
 {
-  std::string overflow;
-  m_help = m_font->wrap_to_width(help_text, HELP_TEXT_WIDTH, &overflow);
-  while (!overflow.empty())
+  m_help = help_text;
+  m_help_wrapped_font = nullptr; // force re-wrap
+}
+
+const std::string&
+MenuItem::get_help() const
+{
+  if (m_help.empty())
+    return m_help;
+
+  // 800 px at most, but never wider than the screen (a 640 px window or a larger text scale).
+  const float width = std::min(HELP_TEXT_WIDTH, static_cast<float>(SCREEN_WIDTH) - 48.0f);
+  if (m_help_wrapped_font != m_font.get() || m_help_wrapped_width != width)
   {
-    m_help += "\n";
-    m_help += m_font->wrap_to_width(overflow, HELP_TEXT_WIDTH, &overflow);
+    m_help_wrapped_font = m_font.get();
+    m_help_wrapped_width = width;
+    std::string overflow;
+    m_help_wrapped = m_font->wrap_to_width(m_help, width, &overflow);
+    while (!overflow.empty())
+    {
+      m_help_wrapped += "\n";
+      m_help_wrapped += m_font->wrap_to_width(overflow, width, &overflow);
+    }
   }
+  return m_help_wrapped;
 }
 
 void
@@ -57,6 +80,12 @@ MenuItem::draw(DrawingContext& context, const Vector& pos, int menu_width, bool 
                             Vector( pos.x + static_cast<float>(menu_width) / 2.0f,
                                     pos.y - static_cast<float>(m_font->get_height()) / 2.0f ),
                             ALIGN_CENTER, LAYER_GUI, active ? g_config->activetextcolor : get_color());
+}
+
+int
+MenuItem::get_height() const
+{
+  return 24 * (g_config ? g_config->text_scale : 100) / 100;
 }
 
 Color

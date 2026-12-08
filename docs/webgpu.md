@@ -167,6 +167,11 @@ MagicBlock level, shrink-fade, level editor) match apart from moving objects.
 - FSR 1.0 (Quality and Sharpen Only) renders correctly through the WGSL post shaders
   (the 16-bit float intermediate target works on WebGPU). A saved `use_hdr = true` is
   forced to SDR with a log line.
+- Colorblind palettes (Options > Accessibility) run in the same RCAS pass (`gpu_fsr_rcas.frag`, its UBO now
+  carries a sharpen-skip flag and three matrix rows), so WebGPU gets them from the regenerated WGSL; with FSR
+  off the post chain still runs at full resolution with sharpening skipped. WebGL 2 does the same math in its
+  own end-of-frame pass (`WebGLVideoSystem::run_color_transform`). The two browser backends produced identical
+  pixels for deuteranopia on the same scene in headless Chromium.
 - Device loss: a real GPU process crash (`Browser.crashGpuProcess`) is reported by
   `device.lost`, the page reloads and the game restarts on WebGL 2.
 - Uniform ring: the busiest levels tried (crystal_mine, penguins_cant_fly,

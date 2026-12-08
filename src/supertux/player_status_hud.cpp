@@ -29,6 +29,7 @@
 #include "supertux/title_screen.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/game_session.hpp"
+#include "supertux/hud_text.hpp"
 #include "supertux/sector.hpp"
 #include "video/drawing_context.hpp"
 #include "video/surface.hpp"
@@ -102,22 +103,25 @@ PlayerStatusHUD::draw(DrawingContext& context)
   context.push_transform();
   context.set_translation(Vector(0, 0));
   context.transform().scale = 1.f;
+  const float text_width = Resources::fixed_font->get_text_width(stat_text);
+  Rectf icon_rect;
   if (stat_surface)
   {
-    context.color().draw_surface(stat_surface,
-                                Vector(context.get_width() - BORDER_X - static_cast<float>(stat_surface->get_width()) - Resources::fixed_font->get_text_width(stat_text),
-                                       hudpos),
-                                LAYER_HUD);
+    const Vector icon_pos(context.get_width() - BORDER_X - static_cast<float>(stat_surface->get_width()) - text_width,
+                          hudpos);
+    context.color().draw_surface(stat_surface, icon_pos, LAYER_HUD);
+    icon_rect = Rectf(icon_pos, Sizef(static_cast<float>(stat_surface->get_width()),
+                                      static_cast<float>(stat_surface->get_height())));
   }
 
-  context.color().draw_text(Resources::fixed_font,
-                            stat_text,
-                            Vector(static_cast<float>(context.get_width()) - BORDER_X - Resources::fixed_font->get_text_width(stat_text),
-                                  hudpos + 13.f),
-                            ALIGN_LEFT,
-                            LAYER_HUD,
-                            PlayerStatusHUD::text_color);
-
+  hud::draw_text(context, Resources::fixed_font,
+                 stat_text,
+                 Vector(static_cast<float>(context.get_width()) - BORDER_X - text_width,
+                        hudpos + 13.f),
+                 ALIGN_LEFT,
+                 LAYER_HUD,
+                 PlayerStatusHUD::text_color,
+                 icon_rect);
 
   if (m_player_status.is_item_pocket_allowed())
   {

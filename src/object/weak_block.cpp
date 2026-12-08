@@ -23,6 +23,7 @@
 #include "badguy/badguy.hpp"
 #include "math/random.hpp"
 #include "object/bullet.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/flip_level_transformer.hpp"
 #include "supertux/globals.hpp"
 #include "supertux/sector.hpp"
@@ -181,7 +182,7 @@ WeakBlock::update(float )
       case STATE_BURNING:
         // cause burn light to flicker randomly
         if (m_type == HAY) {
-          if (graphicsRandom.rand(10) >= 7) {
+          if (graphicsRandom.rand(10) >= 7 && !g_config->reduce_flashes) {
             lightsprite->set_color(Color(0.2f + graphicsRandom.randf(20.0f) / 100.0f,
                                          0.1f + graphicsRandom.randf(20.0f)/100.0f,
                                          0.1f));

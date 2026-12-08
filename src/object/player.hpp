@@ -593,6 +593,8 @@ public:
 private:
   Timer m_skidding_timer;
   Timer m_post_damage_safety_timer;
+  /** Assist hit buffer: running while the shield recharges, ready when stopped. */
+  Timer m_assist_shield_timer;
   Timer m_temp_safety_timer;
 
   /**

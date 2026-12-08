@@ -40,6 +40,7 @@
 #include "supertux/debug.hpp"
 #include "supertux/fadetoblack.hpp"
 #include "supertux/gameconfig.hpp"
+#include "supertux/hud_text.hpp"
 #include "supertux/level.hpp"
 #include "supertux/level_parser.hpp"
 #include "supertux/levelintro.hpp"
@@ -1068,9 +1069,9 @@ GameSession::draw_timer(DrawingContext& context) const
     << std::setw(2) << s << '.'
     << std::setw(3) << ms;
 
-  context.color().draw_text(Resources::normal_bitmap_font, out.str(),
-                            Vector(context.get_width() / 2
-                                     + (m_currentsector->get_object_count<LevelTime>() > 0 ? context.get_width() * 0.10f : 0),
-                                   20.f),
-                            ALIGN_CENTER, LAYER_HUD);
+  hud::draw_text(context, Resources::normal_bitmap_font, out.str(),
+                 Vector(context.get_width() / 2
+                          + (m_currentsector->get_object_count<LevelTime>() > 0 ? context.get_width() * 0.10f : 0),
+                        20.f),
+                 ALIGN_CENTER, LAYER_HUD, Color(1.0f, 1.0f, 1.0f));
 }

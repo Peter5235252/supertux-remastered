@@ -38,6 +38,7 @@ OptionsSelectMenu::OptionsSelectMenu(bool complete) :
   horizontal_menu.add_item(_("Audio"), "", s_icons_base_dir + "audio.png", OptionsMenu::AUDIO);
   horizontal_menu.add_item(_("Controls"), "", s_icons_base_dir + "controls.png", OptionsMenu::CONTROLS);
   horizontal_menu.add_item(_("Extras"), "", s_icons_base_dir + "extras.png", OptionsMenu::EXTRAS);
+  horizontal_menu.add_item(_("Accessibility"), "", s_icons_base_dir + "accessibility.png", OptionsMenu::ACCESSIBILITY);
   horizontal_menu.add_item(_("Advanced"), "", s_icons_base_dir + "advanced.png", OptionsMenu::ADVANCED);
 
   add_hl();

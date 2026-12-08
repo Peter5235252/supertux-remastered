@@ -25,6 +25,7 @@
 #include "object/player.hpp"
 #include "supertux/debug.hpp"
 #include "supertux/game_session.hpp"
+#include "supertux/hud_text.hpp"
 #include "supertux/resources.hpp"
 #include "supertux/sector.hpp"
 #include "util/reader_mapping.hpp"
@@ -125,10 +126,13 @@ LevelTime::draw(DrawingContext& context)
                                    Vector((context.get_width() - all_width) / 2.0f,
                                           BORDER_Y + 1),
                                    LAYER_HUD);
-      context.color().draw_text(Resources::normal_font, time_text,
-                                Vector((context.get_width() - all_width) / 2.0f + static_cast<float>(time_surface->get_width()),
-                                       BORDER_Y + 14),
-                                ALIGN_LEFT, LAYER_HUD, LevelTime::text_color);
+      const Vector icon_pos((context.get_width() - all_width) / 2.0f, BORDER_Y + 1);
+      hud::draw_text(context, Resources::normal_font, time_text,
+                     Vector((context.get_width() - all_width) / 2.0f + static_cast<float>(time_surface->get_width()),
+                            BORDER_Y + 14),
+                     ALIGN_LEFT, LAYER_HUD, LevelTime::text_color,
+                     Rectf(icon_pos, Sizef(static_cast<float>(time_surface->get_width()),
+                                           static_cast<float>(time_surface->get_height()))));
     }
   }
 

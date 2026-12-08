@@ -52,6 +52,7 @@ private:
 
 private:
   std::vector<std::unique_ptr<Menu> > m_menu_stack;
+  bool m_refresh_queued;
   std::unique_ptr<MenuTransition> m_transition;
 
   float m_menu_repeat_time;
@@ -66,6 +67,8 @@ public:
   void event(const SDL_Event& event);
   void process_input(const Controller& controller);
   void refresh();
+  /** Rebuilds every open menu at the start of the next input pass (safe to call from inside a menu callback). */
+  void queue_refresh() { m_refresh_queued = true; }
 
   void draw(DrawingContext& context);
 
@@ -92,13 +95,18 @@ private:
   void check_input_action(Control control, MenuAction action,
                           const Controller& controller, MenuAction& result);
 
+  // Menus wider than the screen are drawn shrunk to fit (see Menu::get_fit_scale()).
+  static Rectf fit_to_screen(const Menu& menu, const Rectf& rect);
+  static const Rectf& fit_to_screen(const Dialog&, const Rectf& rect) { return rect; }
+
   template<typename T>
   Rectf to_rect(T& menu)
   {
-    return Rectf(menu.get_center_pos().x - menu.get_width() / 2,
-                 menu.get_center_pos().y - menu.get_height() / 2,
-                 menu.get_center_pos().x + menu.get_width() / 2,
-                 menu.get_center_pos().y + menu.get_height() / 2);
+    return fit_to_screen(menu,
+                         Rectf(menu.get_center_pos().x - menu.get_width() / 2,
+                               menu.get_center_pos().y - menu.get_height() / 2,
+                               menu.get_center_pos().x + menu.get_width() / 2,
+                               menu.get_center_pos().y + menu.get_height() / 2));
   }
 
   template<typename S, typename T>

@@ -21,6 +21,7 @@
 #include "object/camera.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/direction.hpp"
 #include "supertux/sector.hpp"
 #include "video/video_system.hpp"
@@ -89,7 +90,7 @@ Bullet::update(float dt_sec)
 
 
   // Cause fireball color to flicker randomly.
-  if (graphicsRandom.rand(5) != 0) {
+  if (graphicsRandom.rand(5) != 0 && !g_config->reduce_flashes) {
     lightsprite->set_color(Color(0.3f + graphicsRandom.randf(10) / 100.0f,
                                  0.1f + graphicsRandom.randf(20.0f) / 100.0f,
                                  graphicsRandom.randf(10.0f) / 100.0f));

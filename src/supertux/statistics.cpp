@@ -28,7 +28,9 @@
 #include "audio/sound_manager.hpp"
 #include "gui/menu.hpp"
 #include "math/util.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
+#include "supertux/hud_text.hpp"
 #include "supertux/level.hpp"
 #include "supertux/resources.hpp"
 #include "util/gettext.hpp"
@@ -385,14 +387,13 @@ Statistics::draw_ingame_stats(DrawingContext& context, bool on_pause_menu)
 
       context.color().draw_filled_rect(Rectf(pos.x, pos.y, pos.x + width + 37.f,
                                              pos.y + height).grown(5.f),
-                                       Color(0.f, 0.f, 0.f, 0.5f),
+                                       Color(0.f, 0.f, 0.f, g_config->high_contrast_hud ? 0.88f : 0.5f),
                                        10.f, LAYER_HUD - 1);
-      context.color().draw_text(Resources::normal_font, text, pos,
-                                FontAlignment::ALIGN_LEFT, LAYER_HUD,
-                                (m_secrets < m_total_secrets)
-                                      ? Statistics::text_color
-                                      : Statistics::perfect_color
-                                );
+      hud::draw_text(context, Resources::normal_font, text, pos,
+                     FontAlignment::ALIGN_LEFT, LAYER_HUD,
+                     (m_secrets < m_total_secrets)
+                           ? Statistics::text_color
+                           : Statistics::perfect_color);
       context.color().draw_surface_scaled(secret_icon,
                                           Rectf(Vector(pos.x + width + 3.f, pos.y - 5.f), Sizef(32.f, 32.f)),
                                           LAYER_HUD);
@@ -414,14 +415,13 @@ Statistics::draw_ingame_stats(DrawingContext& context, bool on_pause_menu)
 
     context.color().draw_filled_rect(Rectf(pos.x, pos.y, pos.x + width + 37.f,
                                            pos.y + height).grown(5.f),
-                                     Color(0.f, 0.f, 0.f, 0.5f),
+                                     Color(0.f, 0.f, 0.f, g_config->high_contrast_hud ? 0.88f : 0.5f),
                                      10.f, LAYER_HUD - 1);
-    context.color().draw_text(Resources::normal_font, text, pos,
-                              FontAlignment::ALIGN_LEFT, LAYER_HUD,
-                              (m_coins < m_total_coins)
-                                    ? Statistics::text_color
-                                    : Statistics::perfect_color
-                              );
+    hud::draw_text(context, Resources::normal_font, text, pos,
+                   FontAlignment::ALIGN_LEFT, LAYER_HUD,
+                   (m_coins < m_total_coins)
+                         ? Statistics::text_color
+                         : Statistics::perfect_color);
     context.color().draw_surface_scaled(coin_icon,
                                         Rectf(Vector(pos.x + width + 3.f, pos.y - 5.f), Sizef(32.f, 32.f)),
                                         LAYER_HUD);

@@ -72,6 +72,8 @@ public:
 
 private:
   static std::string current_font;
+  /** Text scale (percent) the fonts above were built with. */
+  static int s_loaded_text_scale;
 
 public:
   Resources();

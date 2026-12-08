@@ -135,6 +135,14 @@ public:
   float get_width() const;
   float get_height() const;
 
+  /** Menus wider than the screen (large text scale, long translations) are
+   *  drawn uniformly shrunk around the screen center. 1.0 when the menu fits. */
+  float get_fit_scale() const;
+  /** Maps a point of the unshrunk layout to where it is drawn. */
+  Vector fit_point(const Vector& p) const;
+  /** Inverse of fit_point(): a mouse position back into layout space. */
+  Vector unfit_point(const Vector& p) const;
+
   /** returns true when the text is more important than action */
   virtual bool is_sensitive() const { return false; }
 

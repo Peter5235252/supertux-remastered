@@ -22,12 +22,14 @@
 
 #include "editor/overlay_widget.hpp"
 #include "math/util.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/colorscheme.hpp"
 #include "util/reader_collection.hpp"
 #include "util/reader_document.hpp"
 #include "util/reader_mapping.hpp"
 #include "util/writer.hpp"
 #include "util/log.hpp"
+#include "video/color_transform.hpp"
 #include "video/video_system.hpp"
 #include "video/viewport.hpp"
 
@@ -71,6 +73,14 @@ Config::Config() :
   sound_volume(100),
   music_volume(50),
   flash_intensity(50),
+  colorblind_mode(0),
+  captions(false),
+  text_scale(100),
+  high_contrast_hud(false),
+  reduce_flashes(false),
+  assist_keep_coins(false),
+  assist_hit_buffer(false),
+  assist_game_speed(100),
   screen_shake_mode(ScreenShakeMode::FULL),
   max_viewport(false),
   fancy_gfx(true),
@@ -297,6 +307,21 @@ Config::load()
     config_mapping.get("christmas", christmas_mode, true);
   }
   config_mapping.get("transitions_enabled", transitions_enabled);
+
+  // Absent in configs written before the Accessibility menu existed: defaults stay.
+  std::optional<ReaderMapping> accessibility_mapping;
+  if (config_mapping.get("accessibility", accessibility_mapping))
+  {
+    accessibility_mapping->get("colorblind_mode", colorblind_mode);
+    accessibility_mapping->get("captions", captions);
+    accessibility_mapping->get("text_scale", text_scale);
+    accessibility_mapping->get("high_contrast_hud", high_contrast_hud);
+    accessibility_mapping->get("reduce_flashes", reduce_flashes);
+    accessibility_mapping->get("assist_keep_coins", assist_keep_coins);
+    accessibility_mapping->get("assist_hit_buffer", assist_hit_buffer);
+    accessibility_mapping->get("assist_game_speed", assist_game_speed);
+  }
+
   config_mapping.get("locale", locale);
   config_mapping.get("random_seed", random_seed);
   config_mapping.get("repository_url", repository_url);
@@ -605,6 +630,19 @@ Config::save()
   }
   writer.end_list("addons");
 
+  writer.start_list("accessibility");
+  {
+    writer.write("colorblind_mode", colorblind_mode);
+    writer.write("captions", captions);
+    writer.write("text_scale", text_scale);
+    writer.write("high_contrast_hud", high_contrast_hud);
+    writer.write("reduce_flashes", reduce_flashes);
+    writer.write("assist_keep_coins", assist_keep_coins);
+    writer.write("assist_hit_buffer", assist_hit_buffer);
+    writer.write("assist_game_speed", assist_game_speed);
+  }
+  writer.end_list("accessibility");
+
   writer.start_list("editor");
   {
     writer.write("autosave_frequency", editor_autosave_frequency);
@@ -637,6 +675,9 @@ void
 Config::check_values()
 {
   camera_peek_multiplier = math::clamp(camera_peek_multiplier, 0.f, 1.f);
+  colorblind_mode = static_cast<int>(color_transform::colorblind_from_int(colorblind_mode));
+  text_scale = accessibility::sanitize_text_scale(text_scale);
+  assist_game_speed = accessibility::sanitize_game_speed(assist_game_speed);
 }
 
 bool

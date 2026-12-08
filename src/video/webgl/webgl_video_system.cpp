@@ -22,6 +22,7 @@
 #include "supertux/globals.hpp"
 #include "util/log.hpp"
 #include "video/drawing_request.hpp"
+#include "video/color_transform.hpp"
 #include "video/flip.hpp"
 #include "video/gradient.hpp"
 #include "video/sdl_surface.hpp"
@@ -90,6 +91,49 @@ void main()
 }
 )glsl";
 
+
+// Colorblind correction, run over the finished frame (see
+// WebGLVideoSystem::run_color_transform). Same math as the RCAS pass in
+// data/shader/gpu_fsr_rcas.frag: linear-light 3x3 matrix.
+const char* POST_VERTEX_SHADER = R"glsl(#version 300 es
+precision highp float;
+void main()
+{
+  // Fullscreen triangle from gl_VertexID, no vertex buffer.
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+)glsl";
+
+const char* POST_FRAGMENT_SHADER = R"glsl(#version 300 es
+precision highp float;
+uniform sampler2D u_source;
+uniform vec3 u_row0;
+uniform vec3 u_row1;
+uniform vec3 u_row2;
+out vec4 frag_color;
+
+vec3 srgb_to_linear(vec3 c)
+{
+  bvec3 lo = lessThanEqual(c, vec3(0.04045));
+  return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, lo);
+}
+
+vec3 linear_to_srgb(vec3 c)
+{
+  bvec3 lo = lessThanEqual(c, vec3(0.0031308));
+  return mix(1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, c * 12.92, lo);
+}
+
+void main()
+{
+  vec3 c = texelFetch(u_source, ivec2(gl_FragCoord.xy), 0).rgb;
+  vec3 lin = srgb_to_linear(clamp(c, vec3(0.0), vec3(1.0)));
+  vec3 out_lin = vec3(dot(u_row0, lin), dot(u_row1, lin), dot(u_row2, lin));
+  frag_color = vec4(linear_to_srgb(clamp(out_lin, vec3(0.0), vec3(1.0))), 1.0);
+}
+)glsl";
+
 GLuint
 compile_shader(GLenum type, const char* source)
 {
@@ -111,13 +155,14 @@ compile_shader(GLenum type, const char* source)
 }
 
 GLuint
-create_program()
+create_program(const char* vertex_source = VERTEX_SHADER,
+               const char* fragment_source = FRAGMENT_SHADER)
 {
-  const GLuint vertex = compile_shader(GL_VERTEX_SHADER, VERTEX_SHADER);
+  const GLuint vertex = compile_shader(GL_VERTEX_SHADER, vertex_source);
   GLuint fragment = 0;
   try
   {
-    fragment = compile_shader(GL_FRAGMENT_SHADER, FRAGMENT_SHADER);
+    fragment = compile_shader(GL_FRAGMENT_SHADER, fragment_source);
   }
   catch (...)
   {
@@ -715,6 +760,11 @@ WebGLRenderer::get_logical_size() const
 WebGLVideoSystem::WebGLVideoSystem() :
   m_context(nullptr),
   m_program(0),
+  m_post_program(0),
+  m_post_vao(0),
+  m_post_failed(false),
+  m_post_source_uniform(-1),
+  m_post_rows_uniform{-1, -1, -1},
   m_vao(0),
   m_vbo(0),
   m_vbo_capacity(0),
@@ -800,6 +850,10 @@ WebGLVideoSystem::WebGLVideoSystem() :
     glUniform1i(m_texture_uniform, 0);
     glUniform1i(m_backdrop_uniform, 1);
 
+    // Colorblind post pass: compiled lazily on first use (see run_color_transform).
+    glGenVertexArrays(1, &m_post_vao);
+    glBindVertexArray(m_vao);
+
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glBlendEquation(GL_FUNC_ADD);
@@ -853,6 +907,12 @@ WebGLVideoSystem::shutdown()
     glDeleteVertexArrays(1, &m_vao);
   if (m_program)
     glDeleteProgram(m_program);
+  if (m_post_program)
+    glDeleteProgram(m_post_program);
+  if (m_post_vao)
+    glDeleteVertexArrays(1, &m_post_vao);
+  m_post_program = 0;
+  m_post_vao = 0;
   m_readback_pbo = 0;
   m_backdrop = 0;
   m_vbo = 0;
@@ -1325,11 +1385,64 @@ WebGLVideoSystem::release_readback()
 }
 
 void
+WebGLVideoSystem::run_color_transform()
+{
+  const auto mode = color_transform::colorblind_from_int(g_config ? g_config->colorblind_mode : 0);
+  if (mode == color_transform::Colorblind::OFF || m_post_failed ||
+      m_window_width <= 0 || m_window_height <= 0)
+    return;
+
+  if (!m_post_program)
+  {
+    try
+    {
+      m_post_program = create_program(POST_VERTEX_SHADER, POST_FRAGMENT_SHADER);
+    }
+    catch (const std::exception& err)
+    {
+      log_warning << "Colorblind filter unavailable: " << err.what() << std::endl;
+      m_post_failed = true;
+      return;
+    }
+    m_post_source_uniform = glGetUniformLocation(m_post_program, "u_source");
+    m_post_rows_uniform[0] = glGetUniformLocation(m_post_program, "u_row0");
+    m_post_rows_uniform[1] = glGetUniformLocation(m_post_program, "u_row1");
+    m_post_rows_uniform[2] = glGetUniformLocation(m_post_program, "u_row2");
+  }
+
+  // Snapshot the finished frame, then redraw it through the matrix.
+  glBindFramebuffer(GL_FRAMEBUFFER, 0);
+  ensure_backdrop(m_window_width, m_window_height);
+  glActiveTexture(GL_TEXTURE1);
+  glBindTexture(GL_TEXTURE_2D, m_backdrop);
+  glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, m_window_width, m_window_height);
+
+  glDisable(GL_BLEND);
+  glDisable(GL_SCISSOR_TEST);
+  glViewport(0, 0, m_window_width, m_window_height);
+  glUseProgram(m_post_program);
+  glUniform1i(m_post_source_uniform, 1);
+  const auto m = color_transform::correction_matrix(mode);
+  for (int row = 0; row < 3; ++row)
+    glUniform3f(m_post_rows_uniform[row], m[static_cast<size_t>(row * 3)],
+                m[static_cast<size_t>(row * 3 + 1)], m[static_cast<size_t>(row * 3 + 2)]);
+  glBindVertexArray(m_post_vao);
+  glDrawArrays(GL_TRIANGLES, 0, 3);
+  glBindVertexArray(m_vao);
+  glUseProgram(m_program);
+  glActiveTexture(GL_TEXTURE0);
+  m_backdrop_copied = false;
+}
+
+void
 WebGLVideoSystem::flip()
 {
   // Normally closed by the compositor; make sure nothing recorded is lost.
   if (m_pass != WebGLPass::NONE)
     end_pass(m_pass);
+
+  // Colorblind correction first, so the screenshot shows what the player sees.
+  run_color_transform();
 
   // The window's contents are undefined once presented, so a screenshot
   // requested by a key press is taken here, from the finished frame, right

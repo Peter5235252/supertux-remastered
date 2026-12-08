@@ -23,6 +23,7 @@
 #include "object/sprite_particle.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/flip_level_transformer.hpp"
 #include "supertux/sector.hpp"
 #include "util/reader_mapping.hpp"
@@ -91,7 +92,7 @@ Candle::draw(DrawingContext& context)
   if (burning) {
     // Vector pos = get_pos() + (bbox.get_size() - candle_light_1->get_size()) / 2;
     // draw approx. 1 in 10 frames darker. Makes the candle flicker.
-    if (graphicsRandom.rand(10) != 0 || !flicker) {
+    if (graphicsRandom.rand(10) != 0 || !flicker || g_config->reduce_flashes) {
       // context.color().draw_surface(candle_light_1, pos, layer);
       candle_light_1->draw(context.light(), m_col.m_bbox.get_middle(), m_layer);
     } else {

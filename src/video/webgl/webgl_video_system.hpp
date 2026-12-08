@@ -209,12 +209,18 @@ private:
   void flush_pass();
   void upload_arena(Uint32& base_vertex);
   void ensure_backdrop(int width, int height);
+  void run_color_transform();
   void queue_lightmap_readback(int width, int height);
   void poll_lightmap_readback();
   void release_readback();
 
   SDL_GLContext m_context;
   GLuint m_program;
+  GLuint m_post_program; // colorblind post pass, built on first use
+  GLuint m_post_vao;
+  bool m_post_failed;
+  GLint m_post_source_uniform;
+  GLint m_post_rows_uniform[3];
   GLuint m_vao;
   GLuint m_vbo;
   size_t m_vbo_capacity;

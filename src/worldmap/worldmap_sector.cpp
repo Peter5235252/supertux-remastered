@@ -38,6 +38,7 @@
 #include "supertux/gameconfig.hpp"
 #include "supertux/level.hpp"
 #include "supertux/player_status_hud.hpp"
+#include "supertux/hud_text.hpp"
 #include "supertux/resources.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/shrinkfade.hpp"
@@ -221,10 +222,10 @@ WorldMapSector::draw_status(DrawingContext& context)
     LevelTile* level = at_object<LevelTile>();
     if (level)
     {
-      context.color().draw_text(Resources::normal_font, level->get_title(),
-                                Vector(context.get_width() / 2.0f,
-                                       context.get_height() - Resources::normal_font->get_height() - 10),
-                                ALIGN_CENTER, LAYER_HUD, level->get_title_color());
+      hud::draw_text(context, Resources::normal_font, level->get_title(),
+                     Vector(context.get_width() / 2.0f,
+                            context.get_height() - Resources::normal_font->get_height() - 10),
+                     ALIGN_CENTER, LAYER_HUD, level->get_title_color());
 
       if (g_config->developer_mode) {
         context.color().draw_text(Resources::small_font, FileSystem::join(level->get_basedir(), level->get_level_filename()),
@@ -253,10 +254,10 @@ WorldMapSector::draw_status(DrawingContext& context)
     {
       /* Display an in-map message in the map, if any as been selected */
       if (!special_tile->get_map_message().empty() && !special_tile->is_passive_message())
-        context.color().draw_text(Resources::normal_font, special_tile->get_map_message(),
-                                  Vector(context.get_width() / 2.0f,
-                                         context.get_height() - static_cast<float>(Resources::normal_font->get_height()) - 60.0f),
-                                  ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_message_color);
+        hud::draw_text(context, Resources::normal_font, special_tile->get_map_message(),
+                       Vector(context.get_width() / 2.0f,
+                              context.get_height() - static_cast<float>(Resources::normal_font->get_height()) - 60.0f),
+                       ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_message_color);
     }
 
     // display teleporter messages
@@ -265,16 +266,16 @@ WorldMapSector::draw_status(DrawingContext& context)
     {
       Vector pos = Vector(context.get_width() / 2.0f,
                           context.get_height() - Resources::normal_font->get_height() - 30.0f);
-      context.color().draw_text(Resources::normal_font, teleporter->get_message(), pos, ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_teleporter_message_color);
+      hud::draw_text(context, Resources::normal_font, teleporter->get_message(), pos, ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_teleporter_message_color);
     }
   }
 
   /* Display a passive message on the map, if set */
   if (m_parent.m_passive_message_timer.started())
-    context.color().draw_text(Resources::normal_font, m_parent.m_passive_message,
-                              Vector(context.get_width() / 2.0f,
-                                     context.get_height() - Resources::normal_font->get_height() - 60.0f),
-                              ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_message_color);
+    hud::draw_text(context, Resources::normal_font, m_parent.m_passive_message,
+                   Vector(context.get_width() / 2.0f,
+                          context.get_height() - Resources::normal_font->get_height() - 60.0f),
+                   ALIGN_CENTER, LAYER_FOREGROUND1, WorldMap::s_message_color);
 
   context.pop_transform();
 }

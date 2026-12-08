@@ -28,6 +28,7 @@
 #include "object/player.hpp"
 #include "physfs/ifile_stream.hpp"
 #include "squirrel/squirrel_virtual_machine.hpp"
+#include "supertux/captions.hpp"
 #include "supertux/console.hpp"
 #include "supertux/debug.hpp"
 #include "supertux/d_scope.hpp"
@@ -490,6 +491,7 @@ static void pause_music(float fadetime)
 static void play_sound(const std::string& filename)
 {
   SoundManager::current()->play(filename);
+  Captions::on_sound_played(filename, g_real_time);
 }
 
 /**

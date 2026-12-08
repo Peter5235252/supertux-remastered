@@ -495,7 +495,8 @@ Menu::calculate_height()
     // If a help text is present, make some space at the bottom of the
     // menu so that the last few items don't overlap with the help
     // text.
-    if (!m_items[i]->get_help().empty()) m_menu_help_height = 96.0f;
+    if (m_items[i]->has_help())
+      m_menu_help_height = 96.0f * static_cast<float>(g_config->text_scale) / 100.0f;
   }
   if (m_menu_help_height != 0.0f) m_pos.y = floorf((static_cast<float>(SCREEN_HEIGHT) - m_menu_help_height) / 2);
   m_menu_height = height;
@@ -511,6 +512,31 @@ float
 Menu::get_height() const
 {
   return m_menu_height;
+}
+
+float
+Menu::get_fit_scale() const
+{
+  // Border and rounding of the panel add about 8 px on each side.
+  const float needed = get_width() + 24.0f;
+  const float available = static_cast<float>(SCREEN_WIDTH);
+  return needed > available ? available / needed : 1.0f;
+}
+
+Vector
+Menu::fit_point(const Vector& p) const
+{
+  const float scale = get_fit_scale();
+  const Vector center(static_cast<float>(SCREEN_WIDTH) / 2.0f, static_cast<float>(SCREEN_HEIGHT) / 2.0f);
+  return center + (p - center) * scale;
+}
+
+Vector
+Menu::unfit_point(const Vector& p) const
+{
+  const float scale = get_fit_scale();
+  const Vector center(static_cast<float>(SCREEN_WIDTH) / 2.0f, static_cast<float>(SCREEN_HEIGHT) / 2.0f);
+  return center + (p - center) / scale;
 }
 
 void
@@ -537,12 +563,26 @@ Menu::draw(DrawingContext& context)
 {
   const float menu_height = get_height();
   float y_pos = m_pos.y - menu_height / 2.0f;
+
+  const float fit_scale = get_fit_scale();
+  if (fit_scale < 1.0f)
+  {
+    // Shrink the items around the screen center (the panel behind them uses the
+    // same mapping, see MenuManager::fit_to_screen()). Drawn position is
+    // (p - translation) * scale, so choose translation = c - c / scale.
+    const Vector center(static_cast<float>(SCREEN_WIDTH) / 2.0f, static_cast<float>(SCREEN_HEIGHT) / 2.0f);
+    context.push_transform();
+    context.set_translation(center - center / fit_scale);
+    context.transform().scale = fit_scale;
+  }
   for (unsigned int i = 0; i < m_items.size(); ++i)
   {
     y_pos += m_items[i]->get_distance();
     draw_item(context, i, y_pos + static_cast<float>(m_items[i]->get_height())/2);
     y_pos += static_cast<float>(m_items[i]->get_height()) + m_items[i]->get_distance();
   }
+  if (fit_scale < 1.0f)
+    context.pop_transform();
 
   if (!m_items[m_active_item]->get_help().empty())
   {
@@ -665,7 +705,7 @@ Menu::event(const SDL_Event& ev)
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     if (ev.button.button == SDL_BUTTON_LEFT)
     {
-      Vector mouse_pos = VideoSystem::current()->get_viewport().to_logical(ev.motion.x, ev.motion.y);
+      Vector mouse_pos = unfit_point(VideoSystem::current()->get_viewport().to_logical(ev.motion.x, ev.motion.y));
 
       if ((mouse_pos.x > m_pos.x - get_width() / 2.0f &&
            mouse_pos.x < m_pos.x + get_width() / 2.0f &&
@@ -691,7 +731,7 @@ Menu::event(const SDL_Event& ev)
 
         return;
       }
-      Vector mouse_pos = VideoSystem::current()->get_viewport().to_logical(ev.motion.x, ev.motion.y);
+      Vector mouse_pos = unfit_point(VideoSystem::current()->get_viewport().to_logical(ev.motion.x, ev.motion.y));
       float x = mouse_pos.x;
       float y = mouse_pos.y;
 

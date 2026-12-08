@@ -20,6 +20,7 @@
 #include "gui/mousecursor.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/debug.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
@@ -60,6 +61,7 @@ SurfacePtr Resources::arrow_right;
 SurfacePtr Resources::no_tile;
 
 std::string Resources::current_font;
+int Resources::s_loaded_text_scale = 100;
 
 void
 Resources::load(bool reload)
@@ -87,14 +89,18 @@ Resources::load(bool reload)
     console_font.reset(new TTFFont("fonts/SourceCodePro-Medium.ttf", 12, 1.25f, 0, 1));
 
     auto font = get_font_for_locale(g_dictionary_manager->get_language());
-    if(reload || font != current_font)
+    const int text_scale = g_config ? g_config->text_scale : 100;
+    if(reload || font != current_font || text_scale != s_loaded_text_scale)
     {
       current_font = font;
-      fixed_font.reset(new TTFFont(font, 18, 1.25f, 2, 1));
+      s_loaded_text_scale = text_scale;
+      // Menu and HUD text follow the Accessibility "Text Scale" option.
+      const int scale = g_config ? g_config->text_scale : 100;
+      fixed_font.reset(new TTFFont(font, accessibility::scaled_font_size(18, scale), 1.25f, 2, 1));
       normal_font = fixed_font;
       normal_bitmap_font.reset(new BitmapFont(BitmapFont::VARIABLE, "fonts/white.stf"));
-      small_font.reset(new TTFFont(font, 10, 1.25f, 2, 1));
-      big_font.reset(new TTFFont(font, 22, 1.25f, 2, 1));
+      small_font.reset(new TTFFont(font, accessibility::scaled_font_size(10, scale), 1.25f, 2, 1));
+      big_font.reset(new TTFFont(font, accessibility::scaled_font_size(22, scale), 1.25f, 2, 1));
       control_font.reset(new TTFFont("fonts/Roboto-Regular.ttf", 15, 1.25f, 0, 0));
     }
   }

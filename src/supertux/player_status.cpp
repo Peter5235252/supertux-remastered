@@ -15,6 +15,7 @@
 //  You should have received a copy of the GNU General Public License
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+#include "supertux/gameconfig.hpp"
 #include "supertux/player_status.hpp"
 
 #include <sstream>
@@ -434,7 +435,7 @@ PlayerStatus::PocketPowerUp::update(float dt_sec)
       sector_gravity = 0.01f;
     }
     m_cooldown_timer.start(1.3f * 10.0f / sector_gravity);
-    m_blink_timer.start(.15f, true);
+    m_blink_timer.start(g_config->reduce_flashes ? 0.2f : .15f, true);
   }
 
   if (check)

@@ -30,6 +30,8 @@
 #include "object/camera.hpp"
 #include "object/player.hpp"
 #include "sprite/sprite.hpp"
+#include "supertux/gameconfig.hpp"
+#include "supertux/accessibility.hpp"
 #include "supertux/sector.hpp"
 #include "util/reader_mapping.hpp"
 #include "video/surface.hpp"
@@ -123,7 +125,8 @@ void
 Yeti::draw(DrawingContext& context)
 {
   // We blink when we are safe.
-  if (m_safe_timer.started() && size_t(g_game_time * 40) % 2)
+  if (m_safe_timer.started() &&
+      accessibility::blink_off_phase(g_game_time, 1.0f / 40.0f, g_config->reduce_flashes))
     return;
 
   Boss::draw(context);

@@ -26,6 +26,7 @@
 #include "object/particles.hpp"
 #include "object/player.hpp"
 #include "object/weak_block.hpp"
+#include "supertux/gameconfig.hpp"
 #include "supertux/sector.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
@@ -171,7 +172,7 @@ Explosion::update(float )
       break;
 
     case E_STATE_EXPLODING:
-      m_color.alpha = std::min(m_fading_timer.get_progress(), 1.f);
+      m_color.alpha = std::min(m_fading_timer.get_progress(), 1.f) * (g_config->reduce_flashes ? 0.5f : 1.f);
 
       if (m_fading_timer.check())
       {
@@ -182,7 +183,7 @@ Explosion::update(float )
       break;
 
     case E_STATE_FADING:
-      m_color.alpha = std::max(1.f - m_fading_timer.get_progress(), 0.f);
+      m_color.alpha = std::max(1.f - m_fading_timer.get_progress(), 0.f) * (g_config->reduce_flashes ? 0.5f : 1.f);
 
       if (m_fading_timer.check())
       {
