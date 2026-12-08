@@ -28,7 +28,7 @@ class SquirrelScheduler;
 class SquirrelVirtualMachine final : public Currenton<SquirrelVirtualMachine>
 {
 public:
-  SquirrelVirtualMachine(bool enable_debugger);
+  SquirrelVirtualMachine();
   ~SquirrelVirtualMachine() override;
 
   inline ssq::VM& get_vm() { return m_vm; }
@@ -42,9 +42,6 @@ public:
 
   /** wakes up threads waiting for a screen switch event */
   void wakeup_screenswitch();
-
-private:
-  void update_debugger();
 
 private:
   ssq::VM m_vm;

@@ -17,8 +17,10 @@
 
 #include "supertux/menu/keyboard_menu.hpp"
 
+#include "control/control_names.hpp"
 #include "control/input_manager.hpp"
 #include "control/keyboard_manager.hpp"
+#include "gui/dialog.hpp"
 #include "gui/item_controlfield.hpp"
 #include "gui/menu_manager.hpp"
 #include "supertux/gameconfig.hpp"
@@ -27,44 +29,13 @@
 
 #include <fmt/format.h>
 
-static std::string
-get_key_name(SDL_Scancode key)
-{
-  switch (key) {
-    case SDL_SCANCODE_UNKNOWN:
-      return _("None");
-    case SDL_SCANCODE_UP:
-      return _("Up cursor");
-    case SDL_SCANCODE_DOWN:
-      return _("Down cursor");
-    case SDL_SCANCODE_LEFT:
-      return _("Left cursor");
-    case SDL_SCANCODE_RIGHT:
-      return _("Right cursor");
-    case SDL_SCANCODE_RETURN:
-      return _("Return");
-    case SDL_SCANCODE_SPACE:
-      return _("Space");
-    case SDL_SCANCODE_RSHIFT:
-      return _("Right Shift");
-    case SDL_SCANCODE_LSHIFT:
-      return _("Left Shift");
-    case SDL_SCANCODE_RCTRL:
-      return _("Right Control");
-    case SDL_SCANCODE_LCTRL:
-      return _("Left Control");
-    case SDL_SCANCODE_RALT:
-      return _("Right Alt");
-    case SDL_SCANCODE_LALT:
-      return _("Left Alt");
-    case SDL_SCANCODE_RGUI:
-      return _("Right Command");
-    case SDL_SCANCODE_LGUI:
-      return _("Left Command");
-    default:
-      return SDL_GetScancodeName(static_cast<SDL_Scancode>(key));
-  }
-}
+namespace {
+
+enum {
+  MNID_RESET_DEFAULTS = static_cast<int>(Control::CONTROLCOUNT) + 1
+};
+
+} // namespace
 
 KeyboardMenu::KeyboardMenu(InputManager& input_manager, int player_id) :
   m_input_manager(input_manager),
@@ -79,6 +50,8 @@ KeyboardMenu::KeyboardMenu(InputManager& input_manager, int player_id) :
   add_controlfield(static_cast<int>(Control::JUMP),       _("Jump"));
   add_controlfield(static_cast<int>(Control::ACTION),     _("Action"));
   add_controlfield(static_cast<int>(Control::ITEM),       _("Item Pocket"));
+  if (m_player_id == 0)
+    add_controlfield(static_cast<int>(Control::START),    _("Pause"));
 
   add_controlfield(static_cast<int>(Control::PEEK_LEFT),  _("Peek Left"));
   add_controlfield(static_cast<int>(Control::PEEK_RIGHT), _("Peek Right"));
@@ -94,6 +67,7 @@ KeyboardMenu::KeyboardMenu(InputManager& input_manager, int player_id) :
     }
   }
   add_toggle(static_cast<int>(Control::CONTROLCOUNT), _("Jump with Up"), &g_config->keyboard_config.m_jump_with_up_kbd);
+  add_entry(MNID_RESET_DEFAULTS, _("Reset to Defaults"));
   add_hl();
 
   if (m_player_id == 0)
@@ -121,6 +95,14 @@ KeyboardMenu::menu_action(MenuItem& item)
     field.change_input(_("Press Key"));
     m_input_manager.keyboard_manager->bind_next_event_to(m_player_id, static_cast<Control>(item.get_id()));
   }
+  else if (item.get_id() == MNID_RESET_DEFAULTS)
+  {
+    Dialog::show_confirmation(_("Reset all keyboard bindings to their defaults?"), [this] {
+      g_config->keyboard_config.reset_to_defaults(m_player_id);
+      m_input_manager.reset();
+      MenuManager::instance().refresh();
+    });
+  }
 }
 
 void
@@ -138,6 +120,9 @@ KeyboardMenu::refresh()
     refresh_control(control);
   }
 
+  if (m_player_id == 0)
+    refresh_control(Control::START);
+
   if (g_config->developer_mode && m_player_id == 0)
   {
     for(const auto& control: developer_controls)
@@ -151,5 +136,5 @@ void
 KeyboardMenu::refresh_control(const Control& control)
 {
   ItemControlField& field = static_cast<ItemControlField&>(get_item_by_id(static_cast<int>(control)));
-  field.change_input(get_key_name(g_config->keyboard_config.reversemap_key(m_player_id, control)));
+  field.change_input(get_key_display_name(g_config->keyboard_config.reversemap_key(m_player_id, control)));
 }

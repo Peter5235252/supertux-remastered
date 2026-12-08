@@ -42,7 +42,6 @@ CommandLineArguments::CommandLineArguments() :
   sound_enabled(),
   music_enabled(),
   filenames(),
-  enable_script_debugger(),
   tux_spawn_pos(),
   sector(),
   spawnpoint(),
@@ -120,7 +119,6 @@ CommandLineArguments::print_help(const char* arg0) const
     << _("  --show-pos                   Display player's current position") << "\n"
     << _("  --no-show-pos                Do not display player's position") << "\n"
     << _("  --developer                  Switch on developer feature") << "\n"
-    << _("  -s, --debug-scripts          Enable script debugger.") << "\n"
     << _("  --spawn-pos X,Y              Where in the level to spawn Tux. Only used if level is specified.") << "\n"
     << _("  --sector SECTOR              Spawn Tux in SECTOR\n") << "\n"
     << _("  --spawnpoint SPAWNPOINT      Spawn Tux at SPAWNPOINT\n") << "\n"
@@ -352,10 +350,6 @@ CommandLineArguments::parse_args(int argc, char** argv)
         spawnpoint = argv[i];
       }
     }
-    else if (arg == "--debug-scripts" || arg == "-s")
-    {
-      enable_script_debugger = true;
-    }
     else if (arg == "--repository-url")
     {
       if (i + 1 >= argc)
@@ -406,7 +400,6 @@ CommandLineArguments::merge_into(Config& config)
   merge_option(show_player_pos)
   merge_option(sound_enabled)
   merge_option(music_enabled)
-  merge_option(enable_script_debugger)
   merge_option(tux_spawn_pos)
   merge_option(developer_mode)
   merge_option(christmas_mode)

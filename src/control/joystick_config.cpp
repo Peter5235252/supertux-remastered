@@ -31,6 +31,16 @@ JoystickConfig::JoystickConfig() :
   m_joy_axis_map(),
   m_joy_hat_map()
 {
+  set_defaults();
+}
+
+void
+JoystickConfig::set_defaults()
+{
+  m_joy_button_map.clear();
+  m_joy_axis_map.clear();
+  m_joy_hat_map.clear();
+
   // Default joystick button configuration
   bind_joybutton(0, 0, Control::JUMP);
   bind_joybutton(0, 0, Control::MENU_SELECT);
@@ -45,6 +55,12 @@ JoystickConfig::JoystickConfig() :
   bind_joyaxis(0, 1, Control::RIGHT);
   bind_joyaxis(0, -2, Control::UP);
   bind_joyaxis(0, 2, Control::DOWN);
+}
+
+void
+JoystickConfig::reset_to_defaults()
+{
+  set_defaults();
 }
 
 int
@@ -97,6 +113,33 @@ JoystickConfig::print_joystick_mappings() const
     std::cout << "Hat: " << i.first.second << " -> " << i.second << std::endl;
   }
   std::cout << std::endl;
+}
+
+std::optional<Control>
+JoystickConfig::find_button_conflict(JoystickID joy_id, int button, Control c) const
+{
+  auto i = m_joy_button_map.find(std::make_pair(joy_id, button));
+  if (i == m_joy_button_map.end() || i->second == c)
+    return std::nullopt;
+  return i->second;
+}
+
+std::optional<Control>
+JoystickConfig::find_axis_conflict(JoystickID joy_id, int axis, Control c) const
+{
+  auto i = m_joy_axis_map.find(std::make_pair(joy_id, axis));
+  if (i == m_joy_axis_map.end() || i->second == c)
+    return std::nullopt;
+  return i->second;
+}
+
+std::optional<Control>
+JoystickConfig::find_hat_conflict(JoystickID joy_id, int dir, Control c) const
+{
+  auto i = m_joy_hat_map.find(std::make_pair(joy_id, dir));
+  if (i == m_joy_hat_map.end() || i->second == c)
+    return std::nullopt;
+  return i->second;
 }
 
 void

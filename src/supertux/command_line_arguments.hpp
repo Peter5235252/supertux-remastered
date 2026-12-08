@@ -65,7 +65,6 @@ public:
   // std::optional<int> random_seed;
 
   std::vector<std::string> filenames;
-  std::optional<bool> enable_script_debugger;
   std::optional<Vector> tux_spawn_pos;
   std::optional<std::string> sector;
   std::optional<std::string> spawnpoint;

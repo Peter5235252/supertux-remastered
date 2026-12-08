@@ -18,6 +18,7 @@
 
 #include <SDL3/SDL.h>
 #include <map>
+#include <optional>
 #include <set>
 
 #include "control/controller.hpp"
@@ -50,8 +51,19 @@ public:
   SDL_Scancode reversemap_key(int player, Control c) const;
   void bind_key(SDL_Scancode key, int player, Control c);
 
+  /** @returns the control (and player) that currently uses @p key, if it is
+      a different one than @p player / @p c. Binding the key would unbind it. */
+  std::optional<PlayerControl> find_conflict(SDL_Scancode key, int player, Control c) const;
+
+  /** Restores the default bindings of the given player's configurable controls. */
+  void reset_to_defaults(int player);
+
   void read(const ReaderMapping& keymap_mapping);
   void write(Writer& writer);
+
+private:
+  void set_defaults();
+  void unbind_control(int player, Control c);
 
 private:
   std::map<SDL_Scancode, PlayerControl> m_keymap;

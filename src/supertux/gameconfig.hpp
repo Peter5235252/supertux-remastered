@@ -124,8 +124,6 @@ public:
   /** initial random seed.  0 ==> set from time() */
   int random_seed;
 
-  bool enable_script_debugger;
-
   /** this variable is set if tux should spawn somewhere which isn't the "main" spawn point*/
   std::optional<Vector> tux_spawn_pos;
 

@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-07. **Working on now:** Phase 4 is done (4a to 4c); next is Phase 5.
+**Last updated:** 2026-12-08. **Working on now:** Phase 5a (script errors in console, key remap, pause-menu Edit Level, script debugger removal) is done; next is the rest of Phase 5 (editor, accessibility, language picker).
 
 ## Overview
 
@@ -15,7 +15,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 2 | CI, tests, release pipeline | Done (needs a run on `main` to confirm) |
 | 3 | Renderer parity and frame pacing | Done (Vulkan and headless Chromium; Metal/D3D12 untested) |
 | 4 | WebGPU renderer for WASM, WebGL2 fallback | Done |
-| 5 | UX, editor, accessibility, localization | Not started |
+| 5 | UX, editor, accessibility, localization | In progress (5a done) |
 | 6 | Gameplay polish and content | Not started |
 | 7 | Docs truth pass | Not started |
 
@@ -93,7 +93,17 @@ Split into passes, run one at a time:
 
 Session handoff: [session-summary.md](session-summary.md).
 
-## Phase 5 to 7
+## Phase 5: UX, editor, accessibility, localization (In progress)
+
+- **5a, script errors, key remap, pause menu, debugger** (pending): Done, tested headless only (84 unit tests, native and WASM smoke); no real gamepad or interactive menu session was available.
+  - Squirrel compile and runtime errors now reach the in-game console as one `[SCRIPT ERROR] ...` line (with source, line and function) instead of the multi-line callstack dump; identical messages are limited to one per 5 s with a "repeated N more times" note (`script_error_filter`). In developer mode the console also pops open.
+  - Keyboard: Pause (`Control::START`) is rebindable (defaults P and Pause kept); "Reset to Defaults" for keyboard and joystick menus (with confirmation); binding a key or joystick input that another action uses now asks "Replace / Cancel" naming that action instead of silently unbinding it. Raw joystick buttons show gamepad names ("Button 0 (A)") when a connected pad maps them. New `control/control_names.*`.
+  - Config: rebound keys now survive save and load (all keys of a control are restored, e.g. arrows plus WASD; unbound controls stay unbound; old configs load). Joystick bindings are now stored and looked up independent of the SDL device id, which previously made saved and default manual bindings never match.
+  - Pause-menu "Edit Level" removed: `Level.edit()` only toggles an already open editor, and the old path popped worldmap screens by hand.
+  - Removed the inert script debugger (`--debug-scripts`, `enable_script_debugger`, `ENABLE_SQDBG`; its sources were never in the tree).
+  - Not done: the default (SDL gamepad) mode still has fixed, non-rebindable buttons; editor, accessibility and language-picker items of Phase 5 are still open.
+
+## Phase 6 to 7
 
 Not started. See [improvement-plan.md](improvement-plan.md).
 
@@ -122,6 +132,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | `5342a06` | Phase 4a: WebGPU renderer for WASM, WebGL 2 fallback |
 | `04a6958` | Phase 4b: WebGPU parity checks, non-blocking frame loop, blur fix |
 | ced9aed | Phase 4c: CI renderer smoke runs, link-order check in CI, docs |
+| pending | Phase 5a: script errors in console, key remap (pause, reset, conflicts, names), hide pause-menu Edit Level, remove script debugger |
 
 ## Open decisions for the owner
 

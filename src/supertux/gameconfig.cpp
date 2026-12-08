@@ -82,7 +82,6 @@ Config::Config() :
   invert_wheel_x(false),
   invert_wheel_y(false),
   random_seed(0), // Set by time(), by default (unless in config).
-  enable_script_debugger(false),
   tux_spawn_pos(),
   locale(),
   keyboard_config(),

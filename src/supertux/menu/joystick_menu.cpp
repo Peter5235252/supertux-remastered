@@ -19,7 +19,10 @@
 
 #include <sstream>
 
+#include "control/control_names.hpp"
 #include "control/joystick_manager.hpp"
+#include "gui/dialog.hpp"
+#include "gui/menu_manager.hpp"
 #include "gui/item_controlfield.hpp"
 #include "gui/item_toggle.hpp"
 #include "supertux/gameconfig.hpp"
@@ -31,7 +34,8 @@ namespace {
 enum {
   MNID_JUMP_WITH_UP = static_cast<int>(Control::CONTROLCOUNT),
   MNID_SCAN_JOYSTICKS,
-  MNID_AUTO_JOYSTICK_CFG
+  MNID_AUTO_JOYSTICK_CFG,
+  MNID_RESET_DEFAULTS
 };
 
 } // namespace
@@ -97,25 +101,11 @@ JoystickMenu::recreate_menu()
   }
 
   add_toggle(-1, _("Globally Ignore Joystick Axis"), &g_config->ignore_joystick_axis);
+  add_entry(MNID_RESET_DEFAULTS, _("Reset to Defaults"));
 
   add_hl();
   add_back(_("Back"));
   refresh();
-}
-
-std::string
-JoystickMenu::get_button_name(int button) const
-{
-  if (button < 0)
-  {
-    return _("None");
-  }
-  else
-  {
-    std::ostringstream name;
-    name << "Button " << button;
-    return name.str();
-  }
 }
 
 void
@@ -133,6 +123,14 @@ JoystickMenu::menu_action(MenuItem& item)
     m_input_manager.use_game_controller(!m_auto_joystick_cfg);
     m_input_manager.reset();
     recreate_menu();
+  }
+  else if (item.get_id() == MNID_RESET_DEFAULTS)
+  {
+    Dialog::show_confirmation(_("Reset all joystick bindings to their defaults?"), [this] {
+      g_config->joystick_config.reset_to_defaults();
+      m_input_manager.reset();
+      MenuManager::instance().refresh();
+    });
   }
   else if (item.get_id() == MNID_SCAN_JOYSTICKS)
   {
@@ -155,60 +153,15 @@ JoystickMenu::refresh_menu_item(Control id)
 
   if (button != -1)
   {
-    itemcf->change_input(get_button_name(button));
+    itemcf->change_input(get_joystick_button_name(button));
   }
   else if (axis != 0)
   {
-    std::ostringstream name;
-
-    name << _("Axis ");
-
-    if (axis < 0)
-      name << _("-");
-    else
-      name << _("+");
-
-    if (abs(axis) == 1)
-      name << _("X");
-    else if (abs(axis) == 2)
-      name << _("Y");
-    else if (abs(axis) == 3)
-      name << _("X2");
-    else if (abs(axis) == 4)
-      name << _("Y2");
-    else
-      name << abs(axis);
-
-    itemcf->change_input(name.str());
+    itemcf->change_input(get_joystick_axis_name(axis));
   }
   else if (hat_dir != -1)
   {
-    std::string name;
-
-    switch (hat_dir)
-    {
-      case SDL_HAT_UP:
-        name = _("Hat Up");
-        break;
-
-      case SDL_HAT_DOWN:
-        name = _("Hat Down");
-        break;
-
-      case SDL_HAT_LEFT:
-        name = _("Hat Left");
-        break;
-
-      case SDL_HAT_RIGHT:
-        name = _("Hat Right");
-        break;
-
-      default:
-        name = "Unknown hat_dir";
-        break;
-    }
-
-    itemcf->change_input(name);
+    itemcf->change_input(get_joystick_hat_name(hat_dir));
   }
   else
   {

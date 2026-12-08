@@ -17,6 +17,7 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <SDL3/SDL.h>
 
 #include "control/controller.hpp"
@@ -44,6 +45,15 @@ public:
 
   void unbind_joystick_control(Control c);
 
+  /** Restores the default button and axis bindings. */
+  void reset_to_defaults();
+
+  /** @returns the control that currently uses the given input, if it is a
+      different one than @p c. Binding the input would take it away from that control. */
+  std::optional<Control> find_button_conflict(JoystickID joy_id, int button, Control c) const;
+  std::optional<Control> find_axis_conflict(JoystickID joy_id, int axis, Control c) const;
+  std::optional<Control> find_hat_conflict(JoystickID joy_id, int dir, Control c) const;
+
   void bind_joybutton(JoystickID joy_id, int button, Control c);
   void bind_joyaxis(JoystickID joy_id, int axis, Control c);
   void bind_joyhat(JoystickID joy_id, int dir, Control c);
@@ -52,6 +62,9 @@ public:
 
   void read(const ReaderMapping& joystick_mapping);
   void write(Writer& writer);
+
+private:
+  void set_defaults();
 
 private:
   int m_dead_zone;

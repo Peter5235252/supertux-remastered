@@ -18,6 +18,9 @@
 #pragma once
 
 #include <SDL3/SDL.h>
+#include <functional>
+#include <optional>
+#include <string>
 #include <vector>
 #include <unordered_map>
 
@@ -65,6 +68,11 @@ public:
   void rebind_joysticks();
 
   inline std::unordered_map<SDL_Joystick*, int>& get_joystick_mapping() { return joysticks; }
+
+private:
+  /** Binds right away, or asks first when @p conflict is set (another control already uses the input). */
+  void bind_or_confirm(const std::optional<Control>& conflict, const std::string& input_name,
+                       Control control, const std::function<void ()>& bind);
 
 private:
   InputManager* parent;

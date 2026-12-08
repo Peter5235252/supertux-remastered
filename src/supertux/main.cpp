@@ -639,7 +639,7 @@ Main::launch_game(const CommandLineArguments& args)
 
   s_timelog.log("scripting");
   supertux_wasm_phase("launch_game: initializing scripting VM");
-  m_squirrel_virtual_machine.reset(new SquirrelVirtualMachine(g_config->enable_script_debugger));
+  m_squirrel_virtual_machine.reset(new SquirrelVirtualMachine());
   supertux_wasm_phase("launch_game: scripting VM initialized");
 
   s_timelog.log("resources");

@@ -40,13 +40,21 @@ KeyboardConfig::KeyboardConfig() :
     Control::PEEK_RIGHT,
     Control::PEEK_UP,
     Control::PEEK_DOWN,
+    Control::START,
     Control::CONSOLE,
     Control::CHEAT_MENU,
     Control::DEBUG_MENU
   }),
   m_jump_with_up_kbd(false)
 {
+  set_defaults();
+}
+
+void
+KeyboardConfig::set_defaults()
+{
   // initialize default keyboard map
+  m_keymap.clear();
   m_keymap[SDL_SCANCODE_LEFT]      = {0, Control::LEFT};
   m_keymap[SDL_SCANCODE_RIGHT]     = {0, Control::RIGHT};
   m_keymap[SDL_SCANCODE_UP]        = {0, Control::UP};
@@ -75,6 +83,30 @@ KeyboardConfig::KeyboardConfig() :
 }
 
 void
+KeyboardConfig::reset_to_defaults(int player)
+{
+  // Drop this player's configurable bindings, then restore the defaults that belong to them.
+  for (auto i = m_keymap.begin(); i != m_keymap.end(); /* no ++i */)
+  {
+    if (i->second.player == player && m_configurable_controls.count(i->second.control))
+      i = m_keymap.erase(i);
+    else
+      ++i;
+  }
+
+  if (player != 0)
+    return;
+
+  KeyboardConfig defaults;
+  for (const auto& i : defaults.m_keymap)
+  {
+    // Keep fixed bindings (Escape, Enter, ...) of other controls untouched
+    // unless the default needs the key.
+    m_keymap[i.first] = i.second;
+  }
+}
+
+void
 KeyboardConfig::read(const ReaderMapping& keymap_mapping)
 {
   int config_version = 0;
@@ -88,6 +120,11 @@ KeyboardConfig::read(const ReaderMapping& keymap_mapping)
     return;
 
   keymap_mapping.get("jump-with-up", m_jump_with_up_kbd);
+
+  // The first time a control shows up in the file, its default keys are
+  // dropped, so a rebound control doesn't keep its old default key. Several
+  // keys may be bound to one control (e.g. arrow keys and WASD).
+  std::set<std::pair<int, Control>> cleared;
 
   auto iter = keymap_mapping.get_iter();
   while (iter.next())
@@ -119,12 +156,38 @@ KeyboardConfig::read(const ReaderMapping& keymap_mapping)
     const std::optional<Control> maybe_control = Control_from_string(control_text);
     if (maybe_control) {
       if (m_configurable_controls.count(*maybe_control)) {
-        bind_key(static_cast<SDL_Scancode>(key), player_id, *maybe_control);
+        if (cleared.insert({player_id, *maybe_control}).second)
+          unbind_control(player_id, *maybe_control);
+
+        // A key of 0 (SDL_SCANCODE_UNKNOWN) marks a control the player left unbound.
+        if (key > SDL_SCANCODE_UNKNOWN && key < SDL_SCANCODE_COUNT)
+          m_keymap[static_cast<SDL_Scancode>(key)] = PlayerControl{player_id, *maybe_control};
       }
     } else {
       log_warning << "Invalid control '" << control_text << "' in keymap" << std::endl;
     }
   }
+}
+
+void
+KeyboardConfig::unbind_control(int player, Control c)
+{
+  for (auto i = m_keymap.begin(); i != m_keymap.end(); /* no ++i */)
+  {
+    if (i->second == PlayerControl{player, c})
+      i = m_keymap.erase(i);
+    else
+      ++i;
+  }
+}
+
+std::optional<KeyboardConfig::PlayerControl>
+KeyboardConfig::find_conflict(SDL_Scancode key, int player, Control c) const
+{
+  auto i = m_keymap.find(key);
+  if (i == m_keymap.end() || i->second == PlayerControl{player, c})
+    return std::nullopt;
+  return i->second;
 }
 
 void
@@ -182,5 +245,18 @@ KeyboardConfig::write(Writer& writer)
     writer.write("key", static_cast<int>(i.first));
     writer.write("control", player_prefix + Control_to_string(i.second.control));
     writer.end_list("map");
+  }
+
+  // Remember controls of the first player that were deliberately left unbound,
+  // otherwise their default key would come back on the next start.
+  for (const Control control : m_configurable_controls)
+  {
+    if (reversemap_key(0, control) == SDL_SCANCODE_UNKNOWN)
+    {
+      writer.start_list("map");
+      writer.write("key", static_cast<int>(SDL_SCANCODE_UNKNOWN));
+      writer.write("control", Control_to_string(control));
+      writer.end_list("map");
+    }
   }
 }

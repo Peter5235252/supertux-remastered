@@ -17,10 +17,15 @@
 
 #include "control/keyboard_manager.hpp"
 
+#include "control/control_names.hpp"
 #include "control/joystick_manager.hpp"
 #include "control/input_manager.hpp"
+#include "gui/dialog.hpp"
 #include "gui/menu_manager.hpp"
 #include "supertux/console.hpp"
+#include "util/gettext.hpp"
+
+#include <fmt/format.h>
 
 KeyboardManager::KeyboardManager(InputManager* parent,
                                  KeyboardConfig& keyboard_config) :
@@ -172,10 +177,37 @@ KeyboardManager::process_menu_key_event(const SDL_KeyboardEvent& event)
     if (event.type == SDL_EVENT_KEY_UP)
       return;
 
-    if (event.key != SDLK_ESCAPE &&
-        event.key != SDLK_PAUSE)
+    // Escape cancels the rebinding.
+    if (event.key != SDLK_ESCAPE)
     {
-      m_keyboard_config.bind_key(event.scancode, m_wait_for_key->player, m_wait_for_key->control);
+      const SDL_Scancode key = event.scancode;
+      const int player = m_wait_for_key->player;
+      const Control control = m_wait_for_key->control;
+      const auto conflict = m_keyboard_config.find_conflict(key, player, control);
+
+      if (!conflict)
+      {
+        m_keyboard_config.bind_key(key, player, control);
+      }
+      else
+      {
+        // Don't silently take the key away from another action.
+        std::string action = get_control_display_name(conflict->control);
+        if (conflict->player > 0 || player > 0)
+          action = fmt::format(fmt::runtime(_("Player {}: {}")), conflict->player + 1, action);
+
+        KeyboardConfig& config = m_keyboard_config;
+        auto dialog = std::make_unique<Dialog>();
+        dialog->set_text(fmt::format(fmt::runtime(_("\"{}\" is already used for \"{}\".\nReplace it? That action will lose this key.")),
+                                     get_key_display_name(key), action));
+        dialog->clear_buttons();
+        dialog->add_default_button(_("Replace"), [&config, key, player, control] {
+          config.bind_key(key, player, control);
+          MenuManager::instance().refresh();
+        });
+        dialog->add_cancel_button(_("Cancel"));
+        MenuManager::instance().set_dialog(std::move(dialog));
+      }
     }
     m_parent->reset();
     MenuManager::instance().refresh();

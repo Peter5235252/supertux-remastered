@@ -18,15 +18,24 @@
 
 #include <algorithm>
 
+#include "control/control_names.hpp"
 #include "control/input_manager.hpp"
 #include "control/joystick_config.hpp"
+#include "gui/dialog.hpp"
 #include "gui/menu_manager.hpp"
 #include "object/player.hpp"
 #include "supertux/gameconfig.hpp"
 #include "supertux/globals.hpp"
 #include "supertux/game_session.hpp"
 #include "supertux/savegame.hpp"
+#include "util/gettext.hpp"
 #include "util/log.hpp"
+
+#include <fmt/format.h>
+
+/** Bindings are saved without a device id, so they are always stored and looked
+    up under this one, whichever device (SDL instance id) produced the event. */
+static constexpr JoystickConfig::JoystickID CONFIG_JOY_ID = 0;
 
 JoystickManager::JoystickManager(InputManager* parent_,
                                  JoystickConfig& joystick_config) :
@@ -145,17 +154,18 @@ JoystickManager::process_hat_event(const SDL_JoyHatEvent& jhat)
 
   if (wait_for_joystick >= 0)
   {
-    if (changed & SDL_HAT_UP && jhat.value & SDL_HAT_UP)
-      m_joystick_config.bind_joyhat(jhat.which, SDL_HAT_UP, Control(wait_for_joystick));
-
-    if (changed & SDL_HAT_DOWN && jhat.value & SDL_HAT_DOWN)
-      m_joystick_config.bind_joyhat(jhat.which, SDL_HAT_DOWN, Control(wait_for_joystick));
-
-    if (changed & SDL_HAT_LEFT && jhat.value & SDL_HAT_LEFT)
-      m_joystick_config.bind_joyhat(jhat.which, SDL_HAT_LEFT, Control(wait_for_joystick));
-
-    if (changed & SDL_HAT_RIGHT && jhat.value & SDL_HAT_RIGHT)
-      m_joystick_config.bind_joyhat(jhat.which, SDL_HAT_RIGHT, Control(wait_for_joystick));
+    static const int dirs[] = { SDL_HAT_UP, SDL_HAT_DOWN, SDL_HAT_LEFT, SDL_HAT_RIGHT };
+    for (const int dir : dirs)
+    {
+      if (changed & dir && jhat.value & dir)
+      {
+        const Control control = Control(wait_for_joystick);
+        bind_or_confirm(m_joystick_config.find_hat_conflict(CONFIG_JOY_ID, dir, control),
+                        get_joystick_hat_name(dir), control,
+                        [this, dir, control] { m_joystick_config.bind_joyhat(CONFIG_JOY_ID, dir, control); });
+        break;
+      }
+    }
 
     MenuManager::instance().refresh();
     wait_for_joystick = -1;
@@ -164,28 +174,28 @@ JoystickManager::process_hat_event(const SDL_JoyHatEvent& jhat)
   {
     if (changed & SDL_HAT_UP)
     {
-      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_UP));
+      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(CONFIG_JOY_ID, SDL_HAT_UP));
       if (it != m_joystick_config.m_joy_hat_map.end())
         set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_UP) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_DOWN)
     {
-      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_DOWN));
+      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(CONFIG_JOY_ID, SDL_HAT_DOWN));
       if (it != m_joystick_config.m_joy_hat_map.end())
         set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_DOWN) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_LEFT)
     {
-      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_LEFT));
+      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(CONFIG_JOY_ID, SDL_HAT_LEFT));
       if (it != m_joystick_config.m_joy_hat_map.end())
         set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_LEFT) != 0, InputSourceTracker::SOURCE_HAT);
     }
 
     if (changed & SDL_HAT_RIGHT)
     {
-      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(jhat.which, SDL_HAT_RIGHT));
+      auto it = m_joystick_config.m_joy_hat_map.find(std::make_pair(CONFIG_JOY_ID, SDL_HAT_RIGHT));
       if (it != m_joystick_config.m_joy_hat_map.end())
         set_joy_controls(jhat.which, it->second, (jhat.value & SDL_HAT_RIGHT) != 0, InputSourceTracker::SOURCE_HAT);
     }
@@ -203,10 +213,11 @@ JoystickManager::process_axis_event(const SDL_JoyAxisEvent& jaxis)
   if (wait_for_joystick >= 0)
   {
     if (abs(jaxis.value) > m_joystick_config.m_dead_zone) {
-      if (jaxis.value < 0)
-        m_joystick_config.bind_joyaxis(jaxis.which, -(jaxis.axis + 1), Control(wait_for_joystick));
-      else
-        m_joystick_config.bind_joyaxis(jaxis.which, jaxis.axis + 1, Control(wait_for_joystick));
+      const int axis = (jaxis.value < 0) ? -(jaxis.axis + 1) : (jaxis.axis + 1);
+      const Control control = Control(wait_for_joystick);
+      bind_or_confirm(m_joystick_config.find_axis_conflict(CONFIG_JOY_ID, axis, control),
+                      get_joystick_axis_name(axis), control,
+                      [this, axis, control] { m_joystick_config.bind_joyaxis(CONFIG_JOY_ID, axis, control); });
 
       MenuManager::instance().refresh();
       wait_for_joystick = -1;
@@ -218,8 +229,8 @@ JoystickManager::process_axis_event(const SDL_JoyAxisEvent& jaxis)
     // mapped separately (needed for jump/down vs up/down)
     int axis = jaxis.axis + 1;
 
-    auto left = m_joystick_config.m_joy_axis_map.find(std::make_pair(jaxis.which, -axis));
-    auto right = m_joystick_config.m_joy_axis_map.find(std::make_pair(jaxis.which, axis));
+    auto left = m_joystick_config.m_joy_axis_map.find(std::make_pair(CONFIG_JOY_ID, -axis));
+    auto right = m_joystick_config.m_joy_axis_map.find(std::make_pair(CONFIG_JOY_ID, axis));
 
     if (left == m_joystick_config.m_joy_axis_map.end()) {
       // std::cout << "Unmapped joyaxis " << (int)jaxis.axis << " moved" << std::endl;
@@ -248,7 +259,11 @@ JoystickManager::process_button_event(const SDL_JoyButtonEvent& jbutton)
   {
     if (jbutton.down == true)
     {
-      m_joystick_config.bind_joybutton(jbutton.which, jbutton.button, static_cast<Control>(wait_for_joystick));
+      const int button = jbutton.button;
+      const Control control = static_cast<Control>(wait_for_joystick);
+      bind_or_confirm(m_joystick_config.find_button_conflict(CONFIG_JOY_ID, button, control),
+                      get_joystick_button_name(button), control,
+                      [this, button, control] { m_joystick_config.bind_joybutton(CONFIG_JOY_ID, button, control); });
       MenuManager::instance().refresh();
       parent->reset();
       wait_for_joystick = -1;
@@ -256,13 +271,36 @@ JoystickManager::process_button_event(const SDL_JoyButtonEvent& jbutton)
   }
   else
   {
-    auto i = m_joystick_config.m_joy_button_map.find(std::make_pair(jbutton.which, jbutton.button));
+    auto i = m_joystick_config.m_joy_button_map.find(std::make_pair(CONFIG_JOY_ID, static_cast<int>(jbutton.button)));
     if (i == m_joystick_config.m_joy_button_map.end()) {
       log_debug << "Unmapped joybutton " << static_cast<int>(jbutton.button) << " pressed" << std::endl;
     } else {
       set_joy_controls(jbutton.which, i->second, (jbutton.down == true), InputSourceTracker::SOURCE_BUTTON);
     }
   }
+}
+
+void
+JoystickManager::bind_or_confirm(const std::optional<Control>& conflict, const std::string& input_name,
+                                 Control control, const std::function<void ()>& bind)
+{
+  if (!conflict)
+  {
+    bind();
+    return;
+  }
+
+  // Don't silently take the input away from another action.
+  auto dialog = std::make_unique<Dialog>();
+  dialog->set_text(fmt::format(fmt::runtime(_("\"{}\" is already used for \"{}\".\nReplace it? That action will lose this button.")),
+                               input_name, get_control_display_name(*conflict)));
+  dialog->clear_buttons();
+  dialog->add_default_button(_("Replace"), [bind] {
+    bind();
+    MenuManager::instance().refresh();
+  });
+  dialog->add_cancel_button(_("Cancel"));
+  MenuManager::instance().set_dialog(std::move(dialog));
 }
 
 void
