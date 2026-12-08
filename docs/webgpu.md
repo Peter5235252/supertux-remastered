@@ -214,9 +214,51 @@ SwiftShader, which says nothing about real GPUs.
   expected, but the effect on a real GPU with vsync is unknown.
 - Device-lost recovery is reload-based, not in-place; tested at the title screen only.
 
-## Plan for 4c
+## CI (4c)
 
-CI jobs that run the smoke test in both modes (`wasm.yml` needs the Chromium flags
-above, which the harness already passes) and a link-order check (`supertux2.map`) that
-XDL_wgpu precedes libSDL3.a. Decide whether WebGPU stays the default when available
-(it is today) once a real-GPU comparison exists.
+The `wasm` job in `.github/workflows/wasm.yml` runs these steps in the Release matrix
+entry, after the build:
+
+1. Startup test (existing): stages `supertux2.html`, the data chunks and the loading
+   artwork, then runs the harness once with defaults.
+2. Link-order check: `tools/check-wasm-link-order.sh build/supertux2.map`. CMake also runs
+   it after every link of `supertux2` (POST_BUILD, inside `if(EMSCRIPTEN)`), so a bad link
+   fails the build itself; the explicit step makes the result visible in the log.
+3. Smoke, `auto`: `SUPERTUX_WASM_RENDERER=auto`. Proves the default path starts and
+   presents a frame. On Chromium with the SwiftShader WebGPU flags the log should say
+   `RENDERER: webgpu`. If a runner image change makes it fall back to WebGL 2, the job
+   passes with a warning annotation instead of failing, because link-order (step 2)
+   already guards that WebGPU is built in.
+4. Smoke, forced WebGL 2: `SUPERTUX_WASM_RENDERER=webgl2 SUPERTUX_WASM_EXPECT=webgl2`.
+   Proves the fallback renderer works on its own.
+5. Smoke, no `navigator.gpu`: `SUPERTUX_WASM_WEBGPU=nogpu SUPERTUX_WASM_EXPECT=webgl2`.
+   Proves automatic fallback when the browser has no WebGPU at all.
+
+Each variant uploads `browser-smoke.log` and `browser-smoke.png` (taken after the first
+drawn frame) to the artifact `wasm-renderer-smoke`, in `auto/`, `webgl2/` and `nogpu/`
+subfolders (`if: always()`). A failing startup test still uploads
+`wasm-browser-smoke-diagnostics`. The steps use the Chromium from Playwright
+(`playwright-core` installed into `build/node` by the existing install step, no
+`package.json` in the repo) and the same flags as local `wasm-smoke`.
+
+Reproduce locally, after `tools/local-build.sh wasm`:
+
+```
+SUPERTUX_WASM_RENDERER=auto  SUPERTUX_WASM_EXPECT=webgpu tools/local-build.sh wasm-smoke
+SUPERTUX_WASM_RENDERER=webgl2 SUPERTUX_WASM_EXPECT=webgl2 tools/local-build.sh wasm-smoke
+SUPERTUX_WASM_RENDERER=auto SUPERTUX_WASM_WEBGPU=nogpu SUPERTUX_WASM_EXPECT=webgl2 tools/local-build.sh wasm-smoke
+```
+
+### Link-order guard
+
+The emscripten SDL3 port ships an `SDL_gpu.c.o` with no WebGPU backend. If the linker
+takes that one instead of XDL_wgpu's, `SDL_CreateGPUDevice` finds no WebGPU driver and
+every browser silently runs WebGL 2, which the smoke tests would still pass. The check
+reads the linker map (`-Wl,-Map=<build>/supertux2.map`) and fails if any stock
+`libSDL3.a` GPU object is linked, if `SDL_CreateGPUDevice` is not provided by
+`libXDL_wgpu.a`, or if `SDL_gpu_webgpu.c.o` is missing. Verified in a full
+`tools/local-build.sh wasm` build (the post-build step printed `link-order check OK`).
+
+Not verified: the workflow itself has not run on GitHub; only the equivalent local
+commands have. Whether WebGPU stays the default when available (it is today) should be
+decided once a real-GPU comparison exists.

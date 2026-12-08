@@ -130,6 +130,52 @@ jobs:
           printf '%s\n' "$chunk_count" > build/supertux2.data.parts
           node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
 
+      - name: Check that XDL_wgpu provides SDL_GPU (link order)
+        if: matrix.build_type == 'Release'
+        run: |
+          # CMake writes the linker map next to the binary (-Wl,-Map) and also runs
+          # this check after every link; run it again explicitly so a failure is visible here.
+          test -f build/supertux2.map
+          bash tools/check-wasm-link-order.sh build/supertux2.map
+
+      # The three runs below reuse the staging of the startup test above. Each run
+      # leaves browser-smoke.log/.png in build/; they are copied to build/smoke/<variant>.
+      - name: Smoke test, renderer auto (WebGPU where Chromium has it)
+        if: matrix.build_type == 'Release'
+        run: |
+          trap 'mkdir -p build/smoke/auto; cp -f build/browser-smoke.log build/browser-smoke.png build/smoke/auto/ || true' EXIT
+          # Chromium on SwiftShader normally exposes WebGPU here, but a runner image change
+          # must not fail the job: accept the WebGL 2 fallback with a warning. The
+          # link-order check above guards the "WebGPU is linked in" half.
+          SUPERTUX_WASM_RENDERER=auto node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+          if grep -q '^RENDERER: webgpu' build/browser-smoke.log; then
+            echo "auto renderer: WebGPU"
+          else
+            echo "::warning::auto renderer fell back to WebGL 2 on this runner (see wasm-renderer-smoke artifact)"
+          fi
+
+      - name: Smoke test, forced WebGL 2
+        if: ${{ !cancelled() && matrix.build_type == 'Release' }}
+        run: |
+          trap 'mkdir -p build/smoke/webgl2; cp -f build/browser-smoke.log build/browser-smoke.png build/smoke/webgl2/ || true' EXIT
+          SUPERTUX_WASM_RENDERER=webgl2 SUPERTUX_WASM_EXPECT=webgl2 \
+            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+
+      - name: Smoke test, no navigator.gpu (fallback to WebGL 2)
+        if: ${{ !cancelled() && matrix.build_type == 'Release' }}
+        run: |
+          trap 'mkdir -p build/smoke/nogpu; cp -f build/browser-smoke.log build/browser-smoke.png build/smoke/nogpu/ || true' EXIT
+          SUPERTUX_WASM_RENDERER=auto SUPERTUX_WASM_WEBGPU=nogpu SUPERTUX_WASM_EXPECT=webgl2 \
+            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+
+      - name: Upload renderer smoke screenshots and logs
+        if: ${{ always() && matrix.build_type == 'Release' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-renderer-smoke
+          path: build/smoke/**
+          if-no-files-found: ignore
+
       - name: Upload browser smoke diagnostics
         if: failure() && matrix.build_type == 'Release'
         uses: actions/upload-artifact@v4
