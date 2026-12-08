@@ -38,6 +38,11 @@ permissions:
 
 jobs:
   wasm:
+    env:
+      # web/run-wasm-smoke.mjs: where playwright-core is and where the logs go
+      # (the served directory is build/dist).
+      SUPERTUX_WASM_NODE_DIR: ${{ github.workspace }}/build/node
+      SUPERTUX_WASM_LOG_DIR: ${{ github.workspace }}/build
     # PRs and manual runs use one Release build; pushes and tags use both.
     strategy:
       fail-fast: false
@@ -88,11 +93,6 @@ jobs:
                            -DVCPKG_TARGET_TRIPLET=wasm32-emscripten -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
                            -DVCPKG_MANIFEST_NO_DEFAULT_FEATURES=ON
 
-      - name: Sync data folder
-        working-directory: build
-        run: |
-          rsync -aP ../data/ data/
-
       - name: Build
         working-directory: build
         run: |
@@ -115,20 +115,27 @@ jobs:
           mkdir -p build/external
           ln -s "$GITHUB_WORKSPACE/build/node" "$GITHUB_WORKSPACE/build/external/node"
 
+      # The browser layout (see docs/web-assets.md): the page, content-hashed engine
+      # files, a core pack, a background pack and single lazy files (music, translations,
+      # large images), described by assets.json. Everything below tests and ships build/dist.
+      - name: Package the web assets
+        if: matrix.build_type == 'Release'
+        run: |
+          python3 tools/web-assets.py package --build build --data data \
+            --shell web/supertux-shell.html --module web/supertux-assets.js \
+            --website website/public --out build/dist
+
+      - name: Unit tests of the web asset tooling
+        if: matrix.build_type == 'Release'
+        run: |
+          python3 -I -m unittest discover -s tests/web -p 'test_*.py'
+          node --test tests/web/assets.test.mjs
+
       - name: Test SuperTux startup and first frame in WebGL 2 Chromium
         if: matrix.build_type == 'Release'
         run: |
-          cp web/supertux-shell.html build/supertux2.html
-          mkdir -p build/shots build/brand
-          cp website/public/shots/night-chill.webp build/shots/
-          cp website/public/shots/crystal-mine.webp build/shots/
-          cp website/public/shots/journey-begins.webp build/shots/
-          cp website/public/shots/ancient-ruin.webp build/shots/
-          cp website/public/brand/supertux-logo.png build/brand/
-          split -b 50M -a 2 build/supertux2.data build/supertux2.data.part
-          chunk_count=$(find build -maxdepth 1 -type f -name 'supertux2.data.part??' | wc -l)
-          printf '%s\n' "$chunk_count" > build/supertux2.data.parts
-          node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+          # Second start in the same browser context: must come from the cache.
+          SUPERTUX_WASM_RELOAD=1 node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build/dist"
 
       - name: Check that XDL_wgpu provides SDL_GPU (link order)
         if: matrix.build_type == 'Release'
@@ -138,7 +145,7 @@ jobs:
           test -f build/supertux2.map
           bash tools/check-wasm-link-order.sh build/supertux2.map
 
-      # The three runs below reuse the staging of the startup test above. Each run
+      # The three runs below reuse the packaging of the step above. Each run
       # leaves browser-smoke.log/.png in build/; they are copied to build/smoke/<variant>.
       - name: Smoke test, renderer auto (WebGPU where Chromium has it)
         if: matrix.build_type == 'Release'
@@ -147,7 +154,7 @@ jobs:
           # Chromium on SwiftShader normally exposes WebGPU here, but a runner image change
           # must not fail the job: accept the WebGL 2 fallback with a warning. The
           # link-order check above guards the "WebGPU is linked in" half.
-          SUPERTUX_WASM_RENDERER=auto node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+          SUPERTUX_WASM_RENDERER=auto node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build/dist"
           if grep -q '^RENDERER: webgpu' build/browser-smoke.log; then
             echo "auto renderer: WebGPU"
           else
@@ -159,14 +166,14 @@ jobs:
         run: |
           trap 'mkdir -p build/smoke/webgl2; cp -f build/browser-smoke.log build/browser-smoke.png build/smoke/webgl2/ || true' EXIT
           SUPERTUX_WASM_RENDERER=webgl2 SUPERTUX_WASM_EXPECT=webgl2 \
-            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build/dist"
 
       - name: Smoke test, no navigator.gpu (fallback to WebGL 2)
         if: ${{ !cancelled() && matrix.build_type == 'Release' }}
         run: |
           trap 'mkdir -p build/smoke/nogpu; cp -f build/browser-smoke.log build/browser-smoke.png build/smoke/nogpu/ || true' EXIT
           SUPERTUX_WASM_RENDERER=auto SUPERTUX_WASM_WEBGPU=nogpu SUPERTUX_WASM_EXPECT=webgl2 \
-            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build"
+            node web/run-wasm-smoke.mjs "$GITHUB_WORKSPACE/build/dist"
 
       - name: Upload renderer smoke screenshots and logs
         if: ${{ always() && matrix.build_type == 'Release' }}
@@ -186,21 +193,11 @@ jobs:
             build/browser-smoke.png
           if-no-files-found: ignore
 
-      - name: Setup files for upload
-        working-directory: build
-        env:
-          BUILD_TYPE: ${{ matrix.build_type }}
-        run: |
-          # Replace the emscripten default HTML with our custom shell.
-          cp ../web/supertux-shell.html supertux2.html
-          mkdir upload/
-          mv supertux2* upload/
-
       - uses: actions/upload-artifact@v4
         if: matrix.build_type != 'Debug'
         with:
           name: "wasm32-emscripten-${{ matrix.build_type }}-html"
-          path: build/upload/*
+          path: build/dist/*
           if-no-files-found: ignore
 
       - name: Build website (React/Vite)
@@ -217,34 +214,37 @@ jobs:
           mkdir -p publish/wasm
           # Copy React website build to root (including all assets)
           cp -a website/dist/. publish/
-          # Copy WASM build (excluding .data) to wasm/
-          cd build/upload
-          for f in *; do
-            case "$f" in
-              *.data) echo "Skipping large data file: $f" ;;
-              *) cp -a "$f" "../../publish/wasm/" ;;
-            esac
-          done
-          cd ../..
-          # GitHub Pages rejects individual files larger than 100 MiB.
-          # Split the Emscripten data package into same-origin 50 MB chunks.
-          test -f build/upload/supertux2.data
-          split -b 50M -a 2 build/upload/supertux2.data publish/wasm/supertux2.data.part
-          chunk_count=$(find publish/wasm -maxdepth 1 -type f -name 'supertux2.data.part??' | wc -l)
-          printf '%s\n' "$chunk_count" > publish/wasm/supertux2.data.parts
-          echo "=== Published game-data chunks ($chunk_count) ==="
-          ls -lh publish/wasm/supertux2.data.part*
+          # The web layout from "Package the web assets". Every file is far below
+          # GitHub Pages' 100 MiB limit (the largest is the background pack), so
+          # nothing is split. keep_files below does keep files of older
+          # releases; the step after publishing deletes them.
+          # (shots/ and brand/ are the loading-page artwork; on the site the page finds them in the website's own folders.)
+          rsync -a --exclude shots --exclude brand build/dist/ publish/wasm/
+          test -f publish/wasm/assets.json
+          test -f publish/wasm/supertux2.html
+          echo "=== Largest published files ==="
+          find publish/wasm -type f -printf '%s %p\n' | sort -rn | head -8
+          echo "=== Published size ==="
+          du -sh publish/wasm
+          # Fail before publishing if any file would be rejected by Pages.
+          if find publish/wasm -type f -size +95M | grep -q .; then
+            echo "::error::a file in the web layout is over 95 MiB; GitHub Pages rejects files over 100 MiB"
+            exit 1
+          fi
 
-          echo "=== Published files ==="
-          find publish -type f | head -40
+      - name: Zip the web layout for the test-build release
+        if: github.ref == 'refs/heads/main' && matrix.build_type == 'Release'
+        run: |
+          (cd build/dist && zip -qr "$GITHUB_WORKSPACE/build/supertux2-web.zip" .)
+          ls -lh build/supertux2-web.zip
 
-      - name: Upload .data file to GitHub Release
+      - name: Upload web layout to GitHub Release
         if: github.ref == 'refs/heads/main' && matrix.build_type == 'Release'
         # Asset upload only: the release name, body and prerelease flag are
         # owned by the publish job in binaries.yml.
         uses: ./.github/actions/upload-test-build-assets
         with:
-          files: build/upload/*.data
+          files: build/supertux2-web.zip
 
       - name: Publish website + WASM port to GitHub Pages
         if: github.ref == 'refs/heads/main' && matrix.build_type == 'Release'
@@ -253,3 +253,21 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./publish
           keep_files: true
+
+      # The hashed file names change with every release and keep_files keeps the
+      # old ones: delete what the new assets.json no longer refers to, or every
+      # release would add roughly the size of the game to the Pages site.
+      - name: Remove files of older web releases from gh-pages
+        if: github.ref == 'refs/heads/main' && matrix.build_type == 'Release'
+        run: |
+          git clone --depth 1 --branch gh-pages \
+            "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages-clone
+          cd gh-pages-clone
+          python3 ../tools/web-assets.py prune --dir wasm
+          if [ -n "$(git status --porcelain)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A wasm
+            git commit -m "wasm: remove files of older releases"
+            git push origin gh-pages
+          fi

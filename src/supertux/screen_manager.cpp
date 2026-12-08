@@ -892,16 +892,16 @@ void ScreenManager::loop_iter()
   if (((steps > 0 && !m_screen_stack.empty())
       || always_draw) && m_actions.empty() || m_screen_fade) {
     // Draw a frame
+    static bool first_frame_reported = false;
+    if (!first_frame_reported)
+      supertux_wasm_phase("first frame: drawing");
     Compositor compositor(m_video_system, g_config->use_frame_prediction() ? time_offset : 0.0f);
     draw(compositor, *m_fps_statistics);
-#ifdef __EMSCRIPTEN__
-    static bool wasm_first_frame_reported = false;
-    if (!wasm_first_frame_reported)
+    if (!first_frame_reported)
     {
-      wasm_first_frame_reported = true;
+      first_frame_reported = true;
       supertux_wasm_phase("FIRST_FRAME_RENDERED");
     }
-#endif
     m_fps_statistics->report_frame();
     frame_stats_note_frame_drawn();
     autotest_note_frame_drawn();

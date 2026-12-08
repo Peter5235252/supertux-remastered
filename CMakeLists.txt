@@ -76,6 +76,11 @@ set(APPDATADIR "${CMAKE_INSTALL_PREFIX}/share/games/supertux2")
 
 set(BUILD_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/data")
 set(BUILD_CONFIG_DATA_DIR "${CMAKE_BINARY_DIR}/data")
+if(EMSCRIPTEN)
+  # The browser page unpacks the data packages into this directory of the
+  # in-memory file system (web/supertux-assets.js); nothing is preloaded at link time.
+  set(BUILD_CONFIG_DATA_DIR "/data")
+endif()
 
 ## Options for install
 if(WIN32 AND NOT UNIX)
@@ -396,7 +401,9 @@ if(WIN32)
 endif()
 
 if(EMSCRIPTEN)
-  target_link_options(supertux2 PUBLIC -sEXPORTED_FUNCTIONS=['_main','_set_resolution','_save_config','_onDownloadProgress','_onDownloadFinished','_onDownloadError','_onDownloadAborted','_getExceptionMessage'] PUBLIC -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap'])
+  target_link_options(supertux2 PUBLIC -sEXPORTED_FUNCTIONS=['_main','_set_resolution','_save_config','_onDownloadProgress','_onDownloadFinished','_onDownloadError','_onDownloadAborted','_getExceptionMessage'] PUBLIC -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','FS','addRunDependency','removeRunDependency'])
+  # Every PHYSFS_openRead first makes sure the file has been fetched (src/port/web_assets.cpp).
+  target_link_options(supertux2 PUBLIC -Wl,--wrap=PHYSFS_openRead)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   # This option makes symbol names available for libc's backtrace().
   target_link_options(supertux2 PUBLIC -rdynamic)

@@ -239,15 +239,9 @@ SpriteData::parse_action(const ReaderMapping& mapping)
     }
     else
     {
-      float max_w = 0;
-      float max_h = 0;
+      // (The size is not queried here: that would load every frame's image.)
       for (const auto& surf : act_tmp->surfaces)
-      {
-        auto surface = surf->clone(HORIZONTAL_FLIP);
-        max_w = std::max(max_w, static_cast<float>(surface->get_width()));
-        max_h = std::max(max_h, static_cast<float>(surface->get_height()));
-        action->surfaces.push_back(surface);
-      }
+        action->surfaces.push_back(surf->clone(HORIZONTAL_FLIP));
 
       if (action->hitbox_w < 1 && action->hitbox_h < 1)
       {
@@ -286,15 +280,9 @@ SpriteData::parse_action(const ReaderMapping& mapping)
     }
     else
     {
-      float max_w = 0;
-      float max_h = 0;
+      // (The size is not queried here: that would load every frame's image.)
       for (const auto& surf : act_tmp->surfaces)
-      {
-        auto surface = surf->clone(VERTICAL_FLIP);
-        max_w = std::max(max_w, static_cast<float>(surface->get_width()));
-        max_h = std::max(max_h, static_cast<float>(surface->get_height()));
-        action->surfaces.push_back(surface);
-      }
+        action->surfaces.push_back(surf->clone(VERTICAL_FLIP));
 
       if (action->hitbox_w < 1 && action->hitbox_h < 1)
       {
@@ -395,11 +383,17 @@ SpriteData::parse_action(const ReaderMapping& mapping)
     {
       float max_w = 0;
       float max_h = 0;
+      // Images are read when first drawn, so only ask for their size (which
+      // reads the image) when the action has no explicit hitbox.
+      const bool need_size = action->hitbox_w < 1 || action->hitbox_h < 1;
       for (const auto& image : images)
       {
         auto surface = Surface::from_file(FileSystem::join(mapping.get_doc().get_directory(), image));
-        max_w = std::max(max_w, static_cast<float>(surface->get_width()));
-        max_h = std::max(max_h, static_cast<float>(surface->get_height()));
+        if (need_size)
+        {
+          max_w = std::max(max_w, static_cast<float>(surface->get_width()));
+          max_h = std::max(max_h, static_cast<float>(surface->get_height()));
+        }
         action->surfaces.push_back(surface);
       }
       if (action->hitbox_w < 1) action->hitbox_w = max_w - action->x_offset;

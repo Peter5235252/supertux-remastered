@@ -207,6 +207,13 @@ Tile::draw_debug(Canvas& canvas, const Vector& pos, int z_pos, const Color& colo
   }
 }
 
+void
+Tile::preload_images() const
+{
+  for (const auto& image : m_images)
+    image->get_texture();
+}
+
 SurfacePtr
 Tile::get_current_surface() const
 {

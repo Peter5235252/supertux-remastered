@@ -17,9 +17,22 @@
 
 #include "util/timelog.hpp"
 
+#include <chrono>
 #include <iostream>
 
 #include "util/log.hpp"
+
+namespace {
+// Initialized during static initialization, i.e. before main().
+const std::chrono::steady_clock::time_point s_process_start = std::chrono::steady_clock::now();
+}
+
+void
+startup_mark(const char* what)
+{
+  const auto ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - s_process_start).count();
+  log_info << "[startup] " << static_cast<long>(ms + 0.5) << " ms: " << what << std::endl;
+}
 
 Timelog::Timelog() :
   m_last_ticks(0),

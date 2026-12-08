@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "util/timelog.hpp"
+
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
 #endif
@@ -22,6 +24,6 @@ supertux_wasm_phase(const char* phase)
     console.info("[superTux][phase] " + phase);
   }, phase);
 #else
-  (void)phase;
+  startup_mark(phase);
 #endif
 }

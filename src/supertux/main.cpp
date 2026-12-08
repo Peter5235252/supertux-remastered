@@ -57,6 +57,7 @@ extern "C" {
 #include "physfs/util.hpp"
 #include "port/emscripten.hpp"
 #include "port/emscripten_log.hpp"
+#include "port/web_assets.hpp"
 #include "sdk/integration.hpp"
 #include "sprite/sprite_data.hpp"
 #include "sprite/sprite_manager.hpp"
@@ -834,6 +835,7 @@ Main::run(int argc, char** argv)
     m_physfs_subsystem.reset(new PhysfsSubsystem(argv[0], args.datadir, args.userdir));
 #endif
     supertux_wasm_phase("main: PhysicsFS initialized");
+    web_assets::init(BUILD_CONFIG_DATA_DIR);
     m_physfs_subsystem->print_search_path();
 
     s_timelog.log("config");

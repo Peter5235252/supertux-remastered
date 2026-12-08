@@ -125,6 +125,12 @@ private:
   int m_music_volume;
   std::string m_current_music;
 
+  /** Browser build: a track whose file is still being fetched. Playing it is
+      deferred (silence meanwhile) until update() sees the file arrive. */
+  std::string m_pending_music;
+  float m_pending_music_fade = 0.0f;
+
+
 private:
   SoundManager(const SoundManager&) = delete;
   SoundManager& operator=(const SoundManager&) = delete;

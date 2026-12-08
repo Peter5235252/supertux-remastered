@@ -196,7 +196,10 @@ TileMap::parse_tiles(const ReaderMapping& reader)
       empty = false;
     }
 
-    m_tileset->get(tile);
+    // Tile images are read lazily; load the ones this tilemap uses now so
+    // the level does not stutter on first draw (the rest of the tile set
+    // is never loaded).
+    m_tileset->get(tile).preload_images();
   }
 
   if (empty)
@@ -627,7 +630,7 @@ TileMap::set(int newwidth, int newheight, const std::vector<unsigned int>&newt,
 
   // make sure all tiles are loaded
   for (const auto& tile : m_tiles)
-    m_tileset->get(tile);
+    m_tileset->get(tile).preload_images();
 }
 
 void

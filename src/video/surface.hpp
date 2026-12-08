@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <functional>
+#include <memory>
 #include <string>
 #include <optional>
 
@@ -39,7 +41,13 @@ public:
   static SurfacePtr from_reader(const ReaderMapping& mapping, const std::optional<Rect>& rect = std::nullopt, const std::string& filename = "");
 
 private:
+  /** Texture that is created the first time a Surface needs it. Shared
+      between a surface and the surfaces made from it by region()/clone(). */
+  struct LazyTexture;
+
   Surface(const TexturePtr& diffuse_texture, const TexturePtr& displacement_texture, Flip flip, const std::string& filename = "");
+  Surface(const std::shared_ptr<LazyTexture>& lazy, const Rect& region, Flip flip, const std::string& filename);
+  Surface(const std::shared_ptr<LazyTexture>& lazy, Flip flip, const std::string& filename);
   Surface(const TexturePtr& diffuse_texture, const TexturePtr& displacement_texture, const Rect& region, Flip flip, const std::string& filename = "");
 
 public:
@@ -48,18 +56,24 @@ public:
   SurfacePtr region(const Rect& rect) const;
   SurfacePtr clone(Flip flip = NO_FLIP) const;
 
+  /** Returns the diffuse texture; an image file is read and uploaded here the
+      first time it is needed, not when the Surface is created. */
   TexturePtr get_texture() const;
   TexturePtr get_displacement_texture() const;
-  inline Rect get_region() const { return m_region; }
+  Rect get_region() const;
   int get_width() const;
   int get_height() const;
   inline Flip get_flip() const { return m_flip; }
   inline const std::string& get_filename() const { return m_source_filename; }
 
 private:
-  const TexturePtr m_diffuse_texture;
+  mutable TexturePtr m_diffuse_texture;
   const TexturePtr m_displacement_texture;
-  const Rect m_region;
+  std::shared_ptr<LazyTexture> m_lazy;
+  /** Only valid while m_region_known is false when the size of the whole
+      image is needed. */
+  mutable Rect m_region;
+  mutable bool m_region_known;
   const Flip m_flip;
   const std::string m_source_filename;
 

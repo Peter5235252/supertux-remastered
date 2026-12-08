@@ -769,6 +769,8 @@
   </div>
 
   <script type="module">
+    import { AssetStore, formatBytes } from './supertux-assets.js';
+
     const progressBar = document.getElementById('progress-bar');
     const progressText = document.getElementById('progress-text');
     const progressTrack = document.getElementById('progress-track');
@@ -797,71 +799,34 @@
 
     setProgress(2, 'Preparing the world…', 'Gathering the game files for your adventure.');
 
-    async function fetchDataBlob() {
-      const manifestUrl = new URL('supertux2.data.parts', document.baseURI);
-      const manifestResponse = await fetch(manifestUrl);
-      if (!manifestResponse.ok) {
-        throw new Error('HTTP ' + manifestResponse.status + ' while downloading game-data manifest');
-      }
-
-      const chunkCount = Number((await manifestResponse.text()).trim());
-      if (!Number.isSafeInteger(chunkCount) || chunkCount < 1 || chunkCount > 100) {
-        throw new Error('Invalid game-data chunk count in deployment manifest.');
-      }
-
-      const chunks = [];
-      for (let i = 0; i < chunkCount; i++) {
-        const suffix = String.fromCharCode(97 + Math.floor(i / 26)) + String.fromCharCode(97 + (i % 26));
-        const url = new URL('supertux2.data.part' + suffix, document.baseURI);
-        const label = 'Downloading world data';
-        const detail = 'Fetching game files · chunk ' + (i + 1) + ' of ' + chunkCount;
-        const start = 4 + (i / chunkCount) * 31;
-        setProgress(start, label, detail);
-
-        const resp = await fetch(url);
-        if (!resp.ok) {
-          throw new Error('HTTP ' + resp.status + ' while downloading ' + url.pathname);
-        }
-
-        let blob;
-        if (resp.body && resp.body.getReader) {
-          const reader = resp.body.getReader();
-          const parts = [];
-          const total = Number(resp.headers.get('content-length')) || 0;
-          let loaded = 0;
-          while (true) {
-            const result = await reader.read();
-            if (result.done) break;
-            parts.push(result.value);
-            loaded += result.value.byteLength;
-            if (total > 0) {
-              const fraction = Math.min(1, loaded / total);
-              setProgress(4 + ((i + fraction) / chunkCount) * 31, label,
-                detail + ' · ' + Math.round(fraction * 100) + '%');
-            }
-          }
-          blob = new Blob(parts, { type: 'application/octet-stream' });
+    // Game data: tools/web-assets.py splits it into a core pack (downloaded here,
+    // before the game starts), a bulk pack (fetched after the first frame) and
+    // single lazy files (music, translations, large images). supertux-assets.js
+    // downloads, caches and unpacks them; see docs/web-assets.md.
+    const assetStore = new AssetStore({
+      base: document.baseURI,
+      dataRoot: '/data',
+      getFS: () => window.FS,
+      log: (message) => console.log('[superTux] ' + message),
+      onProgress: ({ loaded, total, fromCache }) => {
+        const fraction = total > 0 ? Math.min(1, loaded / total) : 0;
+        setProgress(4 + fraction * 56,
+          fromCache ? 'Loading from your browser cache' : 'Downloading the game',
+          formatBytes(loaded) + ' of ' + formatBytes(total) + (fromCache ? ' · already on this device' : ''));
+      },
+      onBlocked: (what) => {
+        // The game waits for a file that has not arrived yet (it is suspended
+        // meanwhile): bring the loading screen back instead of freezing the canvas.
+        const loading = document.getElementById('loading');
+        if (!loading || !gameStarted) return;
+        if (what) {
+          loading.classList.remove('hidden');
+          setProgress(100, 'Fetching more of the world', 'Downloading game files the next area needs…');
         } else {
-          blob = await resp.blob();
+          loading.classList.add('hidden');
         }
-
-        if (blob.size === 0) {
-          throw new Error('Empty game data chunk: ' + url.pathname);
-        }
-
-        chunks.push(blob);
-        setProgress(4 + ((i + 1) / chunkCount) * 31, label,
-          'Game files received · ' + (i + 1) + ' of ' + chunkCount + ' chunks');
-        console.log('[superTux] Fetched chunk ' + suffix.toUpperCase() + ' (' + blob.size + ' bytes)');
-      }
-
-      const fullBlob = new Blob(chunks, { type: 'application/octet-stream' });
-      const blobUrl = URL.createObjectURL(fullBlob);
-      console.log('[superTux] Reassembled .data: ' + fullBlob.size + ' bytes from ' + chunks.length + ' chunks');
-      return blobUrl;
-    }
-
-    let DATA_BLOB_URL = null;
+      },
+    });
 
     // Browser APIs normally supplied by mk/emscripten/template.html.in.
     // The custom shell must provide the same hooks used by the C++ Emscripten build.
@@ -905,6 +870,9 @@
       if (!firstFramePresented) {
         firstFramePresented = true;
         gameStarted = true;
+        // Now that the player sees the game, fetch the rest of the data in the
+        // background, then drop cached files from older releases.
+        assetStore.startBulk().then(() => assetStore.pruneCache()).catch(() => {});
         setProgress(100, 'Adventure ready', 'The world is yours. Have fun!');
         setStage('finished');
         requestAnimationFrame(() => {
@@ -1199,20 +1167,43 @@
     // normal use.
     const testHooks = window.__supertuxTest || {};
 
+    // Filled in by init(): the compiled engine and the unpacked core data.
+    let wasmModulePromise = null;
+    let corePackPromise = null;
+
+    // Runs before main(): the game cannot start until the core pack is in the
+    // file system (the run dependency holds it back).
+    function installCorePack() {
+      Module.addRunDependency('supertux-core-pack');
+      corePackPromise.then((bytes) => {
+        setStage('engine');
+        setProgress(62, 'Unpacking the game', 'Setting up the game files…');
+        const started = performance.now();
+        const count = assetStore.installPack(bytes);
+        console.log('[superTux] Core data installed: ' + count + ' files in ' + Math.round(performance.now() - started) + ' ms');
+        window.supertuxAssets = assetStore.facade();
+        Module.removeRunDependency('supertux-core-pack');
+      }).catch((error) => showError('Game data failed to load', error));
+    }
+
     window.Module = {
       canvas: document.getElementById('canvas'),
       arguments: Array.isArray(testHooks.arguments) ? testHooks.arguments : [],
-      preRun: typeof testHooks.preRun === 'function' ? [testHooks.preRun] : [],
+      preRun: [installCorePack].concat(typeof testHooks.preRun === 'function' ? [testHooks.preRun] : []),
       print: (text) => { console.log('[superTux]', text); },
       printErr: (text) => { console.warn('[superTux]', text); },
       noInitialRun: false,
       noExitRuntime: true,
 
-      locateFile: (path) => {
-        if (path.endsWith('.data')) {
-          return DATA_BLOB_URL;
-        }
+      // The WebAssembly module is compiled while it downloads (see init()).
+      instantiateWasm: (imports, receiveInstance) => {
+        wasmModulePromise.then((module) => WebAssembly.instantiate(module, imports))
+          .then((instance) => receiveInstance(instance, undefined))
+          .catch((error) => showError('Could not start the game engine', error));
+        return {};
+      },
 
+      locateFile: (path) => {
         // Resolve runtime assets beside this HTTPS page, never against a
         // build-machine file:/// URL embedded in Emscripten's script prefix.
         const assetPath = /^file:\/\//i.test(path)
@@ -1243,15 +1234,10 @@
       },
 
       setStatus: (status) => {
+        // Emscripten reports "Preparing... (n/m)" while run dependencies are
+        // pending; the real byte progress comes from AssetStore.onProgress.
         const statusText = String(status || '');
-        const match = statusText.match(/\((\d+)\/(\d+)\)/);
-        if (match) {
-          const loaded = Number(match[1]);
-          const total = Number(match[2]);
-          const pct = total > 0 ? Math.round((loaded / total) * 100) : 0;
-          setStage('engine');
-          setProgress(36 + Math.round(pct * .28), 'Loading game engine', 'Preparing packaged game resources · ' + pct + '%');
-        } else if (statusText) {
+        if (statusText && !/\(\d+\/\d+\)/.test(statusText)) {
           loadingDetail.textContent = statusText;
         }
       },
@@ -1292,19 +1278,27 @@
 
     async function init() {
       await selectRenderer();
-      DATA_BLOB_URL = await fetchDataBlob();
-      setStage('engine');
-      setProgress(37, 'Starting the engine', 'The world data is ready. Loading the WebAssembly runtime…');
+      setProgress(3, 'Preparing the world…', 'Checking for the latest game files…');
+      const manifest = await assetStore.loadManifest();
+
+      // Everything that blocks the first frame downloads at the same time: the
+      // game engine (compiled as it arrives) and the core data. The cache is
+      // keyed by content hash, so a returning visitor downloads nothing.
+      setStage('data');
+      wasmModulePromise = assetStore.compileWasm();
+      corePackPromise = assetStore.fetchCore();
+      wasmModulePromise.catch(() => {});
+      corePackPromise.catch(() => {});
+      assetStore.prefetchLocale(navigator.languages || [navigator.language]);
 
       return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'supertux2.js';
+        script.src = manifest.js.url;
         script.onload = () => {
-          console.log('[superTux] supertux2.js loaded');
-          setProgress(43, 'Starting the engine', 'Loading the game runtime…');
+          console.log('[superTux] game runtime script loaded');
           resolve();
         };
-        script.onerror = () => reject(new Error('Failed to load supertux2.js'));
+        script.onerror = () => reject(new Error('Failed to load ' + manifest.js.url));
         document.head.appendChild(script);
       });
     }

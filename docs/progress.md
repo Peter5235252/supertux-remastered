@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7 and the post-Phase 7 FSR world-only upscale are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-08. **Working on now:** nothing; all phases 0 to 7, the post-Phase 7 FSR world-only upscale and the post-Phase 7 faster loading are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -183,6 +183,15 @@ Session handoff: [session-summary.md](session-summary.md).
   - Not verified: real GPUs, HDR with the split frame (no HDR display here), Safari, Firefox.
   - Log fix: the WebGL 2 `prepare_fsr()` ended in an unbraced `if (...) log_warning << ...; else log_info << "WebGL 2: FSR ready"`. `log_warning` expands to a bare `if`, so the `else` bound to it and the info line could never print (FSR itself was working: with `fsr_mode` 4 in the saved config, a headless WebGL 2 run now logs the line at startup and renders the world visibly softer with the intro card text crisp). Braces added; no behavior change. The SDL_GPU backend reads `g_config->fsr_mode` every frame and has no such startup step.
 
+## Post-Phase 7: faster loading (Done)
+
+- **Faster loading** (pending): the WASM build no longer blocks on the 320 MB data set, and native startup no longer decodes every tile image.
+  - Measured (headless Chromium, local server, WebGL 2): bytes before first frame 309.5 MiB to 13.1 MiB; first frame cold 14.8 s to 1.8 s, warm 14.7 s to 1.0 s (0 bytes transferred); deployed size about 325 MB to 288 MiB. Native time to title (median of 3, xvfb plus lavapipe) 8.3 s to about 1.2 s.
+  - Design: core pack (title working set), bulk pack (background, after first frame) and lazy files (music, large images, translations); gzip at build time, `DecompressionStream` in the page, content-hashed names, Cache Storage. The game suspends with Asyncify at `PHYSFS_openRead` (`--wrap`) until a missing file arrives; music plays after it arrives. Details: `docs/web-assets.md`.
+  - Native: lazy `Surface` textures, tile images loaded only for tiles the level uses, one shared upload command buffer on all platforms, no per-sprite size queries.
+  - Tests: `LazyAssetsTest` (6), `tests/web/test_web_assets.py` (16), `tests/web/assets.test.mjs` (9), all in ctest. Verified in the browser: title, a level with large lazy backgrounds, the editor, music decode.
+  - Not verified: CI, GitHub Pages, a real network, real GPUs (native batching only on lavapipe), Safari and Firefox.
+
 ## Commit log
 
 | Commit | What |
@@ -217,6 +226,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 5b74a6d | Phase 7: docs truth pass (README, INSTALL, CONTRIBUTING, man page, docs, changelog, attribution), final tracking |
 | 5038a0a | Post-Phase 7: FSR world-only upscale (UI at native resolution), FSR on WebGL 2 |
 | 10833df | Post-Phase 7: fix unbraced if/else that hid the WebGL 2 "FSR ready" log line |
+| pending | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
 
 ## Open decisions for the owner
 

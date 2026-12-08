@@ -277,8 +277,9 @@ SwiftShader, which says nothing about real GPUs.
 The `wasm` job in `.github/workflows/wasm.yml` runs these steps in the Release matrix
 entry, after the build:
 
-1. Startup test (existing): stages `supertux2.html`, the data chunks and the loading
-   artwork, then runs the harness once with defaults.
+1. Startup test (existing): packages the web layout (`tools/web-assets.py package`, see
+   [web-assets.md](web-assets.md)), then runs the harness once with defaults and once with a
+   warm-cache reload.
 2. Link-order check: `tools/check-wasm-link-order.sh build/supertux2.map`. CMake also runs
    it after every link of `supertux2` (POST_BUILD, inside `if(EMSCRIPTEN)`), so a bad link
    fails the build itself; the explicit step makes the result visible in the log.

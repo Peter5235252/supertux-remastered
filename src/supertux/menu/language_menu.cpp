@@ -36,6 +36,7 @@ extern "C" {
 #include <fmt/format.h>
 #include <map>
 
+#include "port/web_assets.hpp"
 #include "supertux/menu/language_stats.hpp"
 
 enum {
@@ -105,6 +106,10 @@ LanguageMenu::LanguageMenu() :
   // Sorted set, so the order (and the ids below) is stable.
   for (const auto& lang : g_dictionary_manager->get_languages())
     m_languages.push_back(lang);
+
+  // The browser build fetches translations on demand and the menu reads every
+  // one (for the completion percentages): fetch them in parallel, not one by one.
+  web_assets::ensure_prefix("locale/");
 
   rebuild();
 }

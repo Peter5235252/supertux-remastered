@@ -3,9 +3,13 @@ import { createReadStream } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { createGzip } from "node:zlib";
 
 const root = path.resolve(process.argv[2] ?? "build");
-const require = createRequire(path.join(root, "node", "package.json"));
+// playwright-core lives in <root>/node by default; SUPERTUX_WASM_NODE_DIR points elsewhere
+// (the packaged web directory is a subdirectory of the build directory).
+const require = createRequire(path.join(process.env.SUPERTUX_WASM_NODE_DIR ?? path.join(root, "node"), "package.json"));
+const logDir = process.env.SUPERTUX_WASM_LOG_DIR ?? root;
 const { chromium } = require("playwright-core");
 const timeoutMs = Number(process.env.SUPERTUX_WASM_SMOKE_TIMEOUT_MS ?? 180000);
 // Optional scene capture (all unset: plain startup smoke test):
@@ -57,6 +61,19 @@ const timeoutMs = Number(process.env.SUPERTUX_WASM_SMOKE_TIMEOUT_MS ?? 180000);
 //                          validation error, exercising the in-process fallback
 //   SUPERTUX_WASM_EXPECT   webgpu | webgl2: fail unless the game ends up on it
 //                          (default: whatever the page picked, shown in the log)
+//   SUPERTUX_WASM_RELOAD=1 after the first frame, reload the page in the same browser
+//                          context and time the second start (warm cache: HTTP cache,
+//                          Cache Storage). Every run logs TIMING and TRANSFER lines:
+//                          milliseconds from navigation to the first drawn frame, and the
+//                          bytes the local server sent before it (what a visitor downloads).
+//   (always on)            a plain startup run (no SUPERTUX_WASM_LEVEL) fails if the game waits for a data
+//                          file ("[assets] waiting for ...") before its first frame
+//   SUPERTUX_WASM_NODE_DIR  directory holding node_modules/playwright-core (default <root>/node)
+//   SUPERTUX_WASM_LOG_DIR   where browser-smoke.log/.png are written (default <root>)
+//   SUPERTUX_WASM_SERVER_GZIP=0 do not gzip text-like files (js, html, json, wasm) for
+//                          clients that accept it (default: gzip, like a typical static host)
+//   SUPERTUX_WASM_MUSIC_CHECK=1 after the scene, decode every .ogg in the game's file system
+//                          with WebAudio and log MUSIC lines (verifies lazily fetched tracks)
 const sceneLevel = process.env.SUPERTUX_WASM_LEVEL ?? "";
 const sceneFrames = Number(process.env.SUPERTUX_WASM_FRAMES ?? 0);
 const scenePrefix = process.env.SUPERTUX_WASM_SHOT ?? "";
@@ -97,11 +114,21 @@ function log(message) {
 const mime = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json",
   ".wasm": "application/wasm",
   ".map": "application/json",
   ".png": "image/png",
   ".webp": "image/webp",
+  ".ogg": "audio/ogg",
+  ".gz": "application/gzip",
 };
+// Text-like files a static host compresses on the fly for clients that send Accept-Encoding: gzip.
+const hostCompresses = new Set([".html", ".js", ".mjs", ".json", ".wasm", ".map"]);
+const serverGzip = process.env.SUPERTUX_WASM_SERVER_GZIP !== "0";
+// Bytes of response bodies sent, per URL path, for the TRANSFER report.
+const transfer = new Map();
+let transferStart = 0;
 
 const server = createServer(async (req, res) => {
   try {
@@ -117,13 +144,33 @@ const server = createServer(async (req, res) => {
       res.writeHead(404).end();
       return;
     }
-    res.writeHead(200, {
-      "Content-Type": mime[path.extname(filename)] ?? "application/octet-stream",
-      "Content-Length": details.size,
-      "Cache-Control": "no-store",
+    const extension = path.extname(filename);
+    const headers = {
+      "Content-Type": mime[extension] ?? "application/octet-stream",
+      // GitHub Pages sends max-age=600; the HTTP cache then serves a repeat visit within ten minutes.
+      "Cache-Control": process.env.SUPERTUX_WASM_SERVER_CACHE ?? "max-age=600",
+      "Last-Modified": details.mtime.toUTCString(),
+      "ETag": `"${details.size.toString(16)}-${Math.floor(details.mtimeMs).toString(16)}"`,
       "Access-Control-Allow-Origin": "*",
-    });
-    createReadStream(filename).pipe(res);
+    };
+    if (req.headers["if-none-match"] === headers.ETag) {
+      res.writeHead(304, headers).end();
+      return;
+    }
+    const gzip = serverGzip && hostCompresses.has(extension) && /\bgzip\b/.test(req.headers["accept-encoding"] ?? "");
+    const account = bytes => transfer.set(pathname, (transfer.get(pathname) ?? 0) + bytes);
+    if (gzip) {
+      headers["Content-Encoding"] = "gzip";
+      res.writeHead(200, headers);
+      const sink = createGzip({ level: 6 });
+      sink.on("data", chunk => account(chunk.length));
+      createReadStream(filename).pipe(sink).pipe(res);
+    } else {
+      headers["Content-Length"] = details.size;
+      res.writeHead(200, headers);
+      account(details.size);
+      createReadStream(filename).pipe(res);
+    }
   } catch {
     res.writeHead(404).end();
   }
@@ -228,6 +275,41 @@ async function captureScene(page, result) {
   } catch (error) {
     return { ok: false, reason: `Scene capture failed: ${error.stack ?? error.message}` };
   }
+  return result;
+}
+
+// Decodes every track that has been fetched into the game's file system with WebAudio:
+// proves the lazily fetched music is intact, not just present.
+async function checkMusic(page, result) {
+  const report = await page.evaluate(async () => {
+    const found = [];
+    const walk = dir => {
+      for (const name of FS.readdir(dir)) {
+        if (name === "." || name === "..") continue;
+        const full = dir + "/" + name;
+        const stat = FS.stat(full);
+        if (FS.isDir(stat.mode)) walk(full);
+        else if (name.endsWith(".ogg") && stat.size > 0) found.push({ path: full, size: stat.size });
+      }
+    };
+    walk("/data/music");
+    const context = new OfflineAudioContext(2, 44100, 44100);
+    const decoded = [];
+    for (const file of found) {
+      try {
+        const buffer = await context.decodeAudioData(FS.readFile(file.path).slice().buffer);
+        decoded.push({ ...file, seconds: buffer.duration, ok: buffer.duration > 1 });
+      } catch (error) {
+        decoded.push({ ...file, ok: false, error: String(error) });
+      }
+    }
+    return decoded;
+  });
+  for (const track of report) {
+    log(`MUSIC: ${track.path} ${track.size} bytes ${track.ok ? `decoded, ${track.seconds.toFixed(1)} s` : `DECODE FAILED ${track.error ?? ""}`}`);
+  }
+  if (report.length === 0) return { ok: false, reason: "MUSIC: no music track has been fetched into the file system" };
+  if (report.some(track => !track.ok)) return { ok: false, reason: "MUSIC: a fetched track did not decode" };
   return result;
 }
 
@@ -362,14 +444,39 @@ try {
     }
   };
 
+  let navigationStart = 0;
+  let firstFrameCount = 0;
+  const blockedAtStartup = [];
+  const reportFirstFrame = () => {
+    const elapsed = Math.round(performance.now() - navigationStart);
+    let total = 0;
+    for (const bytes of transfer.values()) total += bytes;
+    const top = [...transfer.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6)
+      .map(([name, bytes]) => `${name} ${(bytes / 1048576).toFixed(2)} MiB`).join(", ");
+    ++firstFrameCount;
+    log(`TIMING: start #${firstFrameCount}: first frame ${elapsed} ms after navigation`);
+    log(`TRANSFER: start #${firstFrameCount}: ${(total / 1048576).toFixed(2)} MiB (${total} bytes) in ${transfer.size} files before the first frame; largest: ${top}`);
+  };
+
   page.on("console", message => {
     const text = message.text();
     log(`[browser:${message.type()}] ${text}`);
+    // The game waits for a data file that is not in the first download: before the
+    // first frame this means tools/web-core-files.txt misses a file the title opens.
+    const waited = text.match(/\[assets\] waiting for (\S+ ?[^(]*) \((bulk|lazy)\)/);
+    if (waited && firstFrameCount === 0 && sceneLevel === "") {
+      blockedAtStartup.push(waited[1].trim());
+    }
     const phase = text.match(/^\[superTux\]\[phase\] (.+)$/);
     if (phase) {
       lastPhase = phase[1];
       if (lastPhase === "FIRST_FRAME_RENDERED") {
-        settle({ ok: true, reason: "SuperTux rendered its first frame." });
+        reportFirstFrame();
+        if (blockedAtStartup.length > 0 && firstFrameCount === 1) {
+          settle({ ok: false, reason: `The game waited for data files before its first frame; add them to tools/web-core-files.txt: ${blockedAtStartup.join(", ")}` });
+        } else {
+          settle({ ok: true, reason: "SuperTux rendered its first frame." });
+        }
       }
     }
     if (/Unhandled startup rejection|RuntimeError:|WebGL initialization failed|WebGL shader compilation failed|WebGL shader linking failed/i.test(text)) {
@@ -388,6 +495,7 @@ try {
 
   log(`Opening ${url}`);
   log(`Timeout: ${timeoutMs} ms`);
+  navigationStart = performance.now();
   const navigation = page.goto(url, { waitUntil: "domcontentloaded" }).catch(error => {
     settle({ ok: false, reason: `Navigation failed: ${error.message}` });
   });
@@ -445,6 +553,27 @@ try {
   if (result.ok && sceneMode) {
     result = await captureScene(page, result);
   }
+  if (result.ok && process.env.SUPERTUX_WASM_MUSIC_CHECK === "1") {
+    result = await checkMusic(page, result);
+  }
+  if (result.ok && process.env.SUPERTUX_WASM_RELOAD === "1") {
+    // A returning visitor has let the first visit finish: wait for the background
+    // package to be installed (and so cached) before the second start.
+    for (const deadline = Date.now() + 90000; Date.now() < deadline;) {
+      if (output.some(line => line.includes("Bulk data installed"))) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    transfer.clear();
+    const before = firstFrameCount;
+    navigationStart = performance.now();
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const deadline = Date.now() + timeoutMs;
+    while (firstFrameCount === before && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    if (firstFrameCount === before) result = { ok: false, reason: "no first frame after reloading the page" };
+  }
   log(`RESULT: ${result.ok ? "PASS" : "FAIL"} — ${result.reason}`);
   if (!result.ok) {
     log(`LAST STARTUP PHASE: ${lastPhase}`);
@@ -452,18 +581,18 @@ try {
 
   await navigation;
   try {
-    await page.screenshot({ path: path.join(root, "browser-smoke.png"), fullPage: true });
+    await page.screenshot({ path: path.join(logDir, "browser-smoke.png"), fullPage: true });
   } catch (error) {
     log(`Screenshot failed: ${error.message}`);
   }
 
-  await writeFile(path.join(root, "browser-smoke.log"), output.join("\n") + "\n");
+  await writeFile(path.join(logDir, "browser-smoke.log"), output.join("\n") + "\n");
   await browser.close();
   await new Promise(resolve => server.close(resolve));
   process.exit(result.ok ? 0 : 1);
 } catch (error) {
   log(`Harness error: ${error.stack ?? error.message}`);
-  await writeFile(path.join(root, "browser-smoke.log"), output.join("\n") + "\n").catch(() => {});
+  await writeFile(path.join(logDir, "browser-smoke.log"), output.join("\n") + "\n").catch(() => {});
   if (browser) await browser.close().catch(() => {});
   await new Promise(resolve => server.close(resolve));
   process.exit(1);

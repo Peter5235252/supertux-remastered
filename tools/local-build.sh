@@ -316,27 +316,18 @@ cmd_wasm() {
       -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH="$WASM_DEPS/prefix" \
       -DCMAKE_FIND_ROOT_PATH="$WASM_DEPS/prefix"
   fi
-  # The preload-file step reads build.wasm/data, so keep it in sync like wasm.yml does.
-  mkdir -p "$WASM_DIR/data"
-  # The data directory is packaged into supertux2.data at link time and ninja does
-  # not track it, so force a relink when any data file changed or was deleted.
-  if [ -n "$(rsync -a --delete --out-format=%n "$ROOT/data/" "$WASM_DIR/data/" | grep -v '/$' | head -1)" ]; then
-    rm -f "$WASM_DIR/supertux2.html"
-  fi
   timed "wasm build" cmake --build "$WASM_DIR" -j"$JOBS"
 }
 
 cmd_wasm_smoke() {
   [ -e "$WASM_DIR/supertux2.wasm" ] || die "build first: tools/local-build.sh wasm"
   local b="$WASM_DIR"
-  # Same staging as the "Test SuperTux startup..." step of wasm.yml.
-  cp "$ROOT/web/supertux-shell.html" "$b/supertux2.html"
-  mkdir -p "$b/shots" "$b/brand"
-  cp "$ROOT"/website/public/shots/{night-chill,crystal-mine,journey-begins,ancient-ruin}.webp "$b/shots/"
-  cp "$ROOT/website/public/brand/supertux-logo.png" "$b/brand/"
-  rm -f "$b"/supertux2.data.part??
-  split -b 50M -a 2 "$b/supertux2.data" "$b/supertux2.data.part"
-  find "$b" -maxdepth 1 -type f -name 'supertux2.data.part??' | wc -l > "$b/supertux2.data.parts"
+  # Same staging as the "Package the web assets" step of wasm.yml: the browser
+  # layout (shell, hashed engine files, core/bulk packs, lazy files) goes to $b/dist.
+  python3 "$ROOT/tools/web-assets.py" package --build "$b" --data "$ROOT/data" \
+    --shell "$ROOT/web/supertux-shell.html" --module "$ROOT/web/supertux-assets.js" \
+    --website "$ROOT/website/public" --out "$b/dist"
+  rm -f "$b"/supertux2.data.part?? "$b/supertux2.data.parts"
 
   # run-wasm-smoke.mjs loads playwright-core from <build>/node; reuse a preinstalled
   # copy instead of npm-installing and never download browsers.
@@ -355,7 +346,7 @@ cmd_wasm_smoke() {
   fi
   : "${PLAYWRIGHT_BROWSERS_PATH:=/opt/pw-browsers}"
   export PLAYWRIGHT_BROWSERS_PATH
-  timed "wasm smoke" node "$ROOT/web/run-wasm-smoke.mjs" "$b"
+  SUPERTUX_WASM_NODE_DIR="$b/node" SUPERTUX_WASM_LOG_DIR="$b" timed "wasm smoke" node "$ROOT/web/run-wasm-smoke.mjs" "$b/dist"
 }
 
 # ---------------------------------------------------------------- main ----

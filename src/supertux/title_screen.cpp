@@ -28,6 +28,7 @@
 #include "sdk/integration.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/gameconfig.hpp"
+#include "util/timelog.hpp"
 #include "supertux/game_session.hpp"
 #include "supertux/globals.hpp"
 #include "supertux/level.hpp"
@@ -77,8 +78,11 @@ TitleScreen::setup()
     VideoSystem::current()->get_viewport().force_full_viewport(g_config->max_viewport);
   }
 
+  startup_mark("title: loading level");
   refresh_level();
+  startup_mark("title: level loaded");
   MenuManager::instance().set_menu(MenuStorage::MAIN_MENU);
+  startup_mark("title: main menu built");
   ScreenManager::current()->set_screen_fade(std::make_unique<FadeToBlack>(FadeToBlack::FADEIN, 0.25f));
 
   m_fully_initialized = true;

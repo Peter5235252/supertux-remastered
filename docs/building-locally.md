@@ -136,13 +136,13 @@ source /opt/emsdk/emsdk_env.sh
 emcmake cmake -S . -B build.wasm -GNinja -DCMAKE_BUILD_TYPE=Release -DWARNINGS=ON \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 -DCMAKE_PREFIX_PATH=/opt/wasm-deps/prefix \
   -DCMAKE_FIND_ROOT_PATH=/opt/wasm-deps/prefix
-mkdir -p build.wasm/data && rsync -a data/ build.wasm/data/   # preloaded into supertux2.data
 cmake --build build.wasm -j4
 ```
 
-Incremental rebuild: `rsync -a data/ build.wasm/data/ && cmake --build build.wasm`, or
-`tools/local-build.sh wasm`. Clean build is about 5 minutes. The output is
-`build.wasm/supertux2.{html,js,wasm,data}`; the 311 MB `.data` is expected.
+Incremental rebuild: `tools/local-build.sh wasm`. Clean build is about 5 minutes. The output is
+`build.wasm/supertux2.{html,js,wasm}`; the game data is no longer preloaded into a `.data` blob.
+`tools/web-assets.py package` (run by `wasm-smoke` into `build.wasm/dist`) splits `data/` into the
+deployable layout; see [web-assets.md](web-assets.md).
 
 ### Browser smoke test
 
@@ -150,8 +150,9 @@ Incremental rebuild: `rsync -a data/ build.wasm/data/ && cmake --build build.was
 tools/local-build.sh wasm-smoke
 ```
 
-stages the files like `wasm.yml` does (shell html, shots, 50 MB data chunks) and runs
-`node web/run-wasm-smoke.mjs build.wasm`. The script requires `playwright-core` from
+packages the web layout like `wasm.yml` does (`tools/web-assets.py package` into
+`build.wasm/dist`: shell page, hashed core/bulk packs, lazy files, gzip wasm, loading artwork) and
+runs `node web/run-wasm-smoke.mjs build.wasm/dist`. The script requires `playwright-core` from
 `build.wasm/node`; the helper symlinks the preinstalled copy
 (`/opt/node-tools/node_modules/playwright-core`) there and uses the preinstalled
 Chromium via `PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers`. Never run `playwright install`
@@ -178,6 +179,14 @@ Renderer selection: `SUPERTUX_WASM_RENDERER=auto|webgpu|webgl2` (the page's `?re
 is null; also delete `navigator.gpu`; inject a pipeline failure to test the in-process
 fallback) and `SUPERTUX_WASM_EXPECT=webgpu|webgl2` (fail unless the game ends up on it).
 The default is `on`/`auto`. See [webgpu.md](webgpu.md) for the Chromium flags.
+
+Loading measurements: every run prints `TIMING:` (first frame after navigation) and `TRANSFER:`
+(bytes the server sent before the first frame). `SUPERTUX_WASM_RELOAD=1` waits for the background
+data to install, reloads, and times the warm-cache start. `SUPERTUX_WASM_MUSIC_CHECK=1` decodes every
+fetched track with WebAudio. `SUPERTUX_WASM_SERVER_GZIP=0` and `SUPERTUX_WASM_SERVER_CACHE=0` turn off
+the harness server's on-the-fly gzip and `Cache-Control`; `SUPERTUX_WASM_NODE_DIR` and
+`SUPERTUX_WASM_LOG_DIR` move the playwright symlink and the log. A plain startup run fails if the
+game waits for a data file before its first frame (`tools/web-core-files.txt` out of date).
 
 Timing and state for slow software rendering: `SUPERTUX_WASM_KEY_MS` (wait this many ms after
 each key and for the final settle instead of counting animation frames), `_KEY_START_MS` (delay

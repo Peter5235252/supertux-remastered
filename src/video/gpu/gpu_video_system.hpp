@@ -88,9 +88,10 @@ public:
       fallback is still possible) instead of at the first draw. */
   void create_all_pipelines();
 
-  /** Browser build: texture uploads are recorded into one command buffer
-      that is submitted in batches instead of once per texture (a submit
-      plus fence wait per texture made startup take over a minute).
+  /** Texture uploads are recorded into one command buffer that is submitted
+      in batches instead of once per texture (a submit plus fence wait per
+      texture made startup take over a minute in the browser and several
+      seconds natively).
       note_upload() submits and waits once enough bytes are pending, which
       also bounds the memory held by transfer buffers; flip() submits the
       rest ahead of the frame's own command buffer. */
@@ -374,7 +375,7 @@ private:
   SDL_GPUTextureFormat m_post_format;
   bool m_hdr_active;
 
-  SDL_GPUCommandBuffer* m_upload_cmd; ///< pending texture uploads (browser build)
+  SDL_GPUCommandBuffer* m_upload_cmd; ///< pending texture uploads, submitted in batches
   Uint32 m_upload_bytes;
   Uint64 m_uploaded_total_bytes = 0; ///< all texture bytes uploaded so far (SUPERTUX_GPU_STATS)
   Uint32 m_uploaded_textures = 0;

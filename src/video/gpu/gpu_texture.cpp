@@ -267,14 +267,11 @@ GPUTexture::upload(const SDL_Surface& image)
   if (converted)
     SDL_DestroySurface(converted);
 
-#ifdef __EMSCRIPTEN__
-  // Browser: every submit is a round trip to the GPU process and every fence
-  // wait an Asyncify yield, so uploads are recorded into a shared command
-  // buffer that the video system submits in batches (see flush_uploads()).
+  // Every submit-and-wait costs a driver round trip (a GPU process round trip
+  // and an Asyncify yield in the browser), and a level uploads hundreds of
+  // textures, so uploads are recorded into a shared command buffer that the
+  // video system submits in batches (see flush_uploads()).
   SDL_GPUCommandBuffer* cmd = m_video_system->upload_command_buffer();
-#else
-  SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(m_device);
-#endif
   if (!cmd)
   {
     log_warning << "SDL_AcquireGPUCommandBuffer failed: " << SDL_GetError() << std::endl;
@@ -336,19 +333,9 @@ GPUTexture::upload(const SDL_Surface& image)
     SDL_GenerateMipmapsForGPUTexture(cmd, m_handle);
 #endif
 
-#ifdef __EMSCRIPTEN__
   // The backend keeps the transfer buffer alive until the submission is done.
   SDL_ReleaseGPUTransferBuffer(m_device, transfer);
   m_video_system->note_upload(static_cast<Uint32>(tb_info.size));
-#else
-  SDL_GPUFence* fence = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
-  if (fence)
-  {
-    SDL_WaitForGPUFences(m_device, true, &fence, 1);
-    SDL_ReleaseGPUFence(m_device, fence);
-  }
-  SDL_ReleaseGPUTransferBuffer(m_device, transfer);
-#endif
 
   log_debug << "GPUTexture uploaded " << w << "x" << h
             << " (" << info.num_levels << " mip levels)" << std::endl;

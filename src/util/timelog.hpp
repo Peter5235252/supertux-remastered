@@ -18,6 +18,10 @@
 
 #include <SDL3/SDL.h>
 
+/** Logs (at info level) a startup milestone with the milliseconds elapsed since
+    the process started. Use with --verbose to profile time to first frame. */
+void startup_mark(const char* what);
+
 class Timelog
 {
 public:

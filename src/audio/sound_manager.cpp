@@ -26,6 +26,7 @@
 #include "audio/dummy_sound_source.hpp"
 #include "audio/sound_file.hpp"
 #include "audio/stream_sound_source.hpp"
+#include "port/web_assets.hpp"
 #include "util/log.hpp"
 
 SoundManager::SoundManager() :
@@ -276,6 +277,7 @@ SoundManager::enable_music(bool enable)
 void
 SoundManager::stop_music(float fadetime)
 {
+  m_pending_music.clear();
   if (fadetime > 0) {
     if (m_music_source
        && m_music_source->get_fade_state() != StreamSoundSource::FadingOff)
@@ -309,6 +311,7 @@ SoundManager::play_music(const std::string& filename, float fadetime)
     return;
   }
   m_current_music = filename;
+  m_pending_music.clear();
   if (!m_music_enabled)
     return;
 
@@ -316,6 +319,19 @@ SoundManager::play_music(const std::string& filename, float fadetime)
     m_music_source.reset();
     return;
   }
+
+#ifdef __EMSCRIPTEN__
+  // The browser build fetches tracks on first use. Do not stall the frame loop
+  // on the download: play silence until the file is in, then start (update()).
+  if (!web_assets::music_ready(filename))
+  {
+    m_pending_music = filename;
+    m_pending_music_fade = fadetime;
+    m_music_source.reset(); // the previous track must not pose as this one
+    log_info << "Music '" << filename << "' is being fetched, starting when it arrives" << std::endl;
+    return;
+  }
+#endif
 
   try {
     auto newmusic = std::make_unique<StreamSoundSource>();
@@ -437,6 +453,21 @@ SoundManager::set_listener_orientation(const Vector& at, const Vector& up)
 void
 SoundManager::update()
 {
+  if (!m_pending_music.empty())
+  {
+    // Another track was requested or music was stopped meanwhile: forget it.
+    if (m_pending_music != m_current_music)
+      m_pending_music.clear();
+    else if (web_assets::music_ready(m_pending_music))
+    {
+      const std::string filename = m_pending_music;
+      const float fade = m_pending_music_fade;
+      m_pending_music.clear();
+      log_info << "Music '" << filename << "' arrived" << std::endl;
+      play_music(filename, fade);
+    }
+  }
+
   static Uint32 lasttime = SDL_GetTicks();
   Uint32 now = SDL_GetTicks();
 
