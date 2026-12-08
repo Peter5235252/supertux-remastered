@@ -138,7 +138,7 @@ Session handoff: [session-summary.md](session-summary.md).
   - Sounds (existing files only, all preloaded): jumpy bounce `hop.ogg`; igel roll wind-up `skid.wav`; rock landing `thud.ogg` (was `brick.wav`); snail guard `metal_hit.ogg`, retract `pop.ogg` (was `dartfire.wav`); weak block hay burning `flame.wav` (was `fire.ogg`). Door (`door.wav`, `locked.ogg`, `turnkey.ogg`) and key (`metal_hit.ogg`) already used dedicated sounds; their stale TODOs were removed.
   - Removed `Tile::GOAL` and its `goal` tileset attribute parsing (no tileset uses it; the 0x0008 bit is left unassigned). Removed 147 deprecated image/sprite files (about 6.9 MB) with zero references by full path or basename anywhere in the repo: 122 `*.deprecated.*` files (old background, decal, key, door, firefly, torch and bell art, tumbleweed, fish) and 25 files in `deprecated/` folders (unused lava bubble tiles, three old forest/halloween worldmap images and sprites, `icecave.png`). Kept: the 45 `*.deprecated.*` backgrounds still named by the fallback map in `src/object/background.cpp`, and the 208 files in `deprecated/` folders that the tilesets (`tiles.strf`, `ice_world.strf`, `worldmap.strf`) still load for old tile ids the editor converter maps.
 
-- **6b, World 3 and World 4** (pending)
+- **6b, World 3 and World 4** (557b444)
   - Before: `data/levels/world3` and `world4` held only an `info` file and a stub `worldmap.stwm` (a header with a `***TODO***` background, no sector, no levels) plus a `messages.pot`. World 1 had a teleporter to World 2, but World 2 ended in a "To be continued..." message tile, so neither world was reachable. `preload_worldselect.nut` still registered all four worlds, so world select showed "???" icons for both.
   - World select rule (`src/worldmap/world_content.{hpp,cpp}`, used in `world_select.cpp`): a world is listed only if its worldmap has at least one playable level, i.e. a `level` object whose file exists and that is not an `auto-play` cutscene. Content based, no names. Worlds hidden this way log `Hiding world without playable levels`. Tests: `tests/unit/world_content_test.cpp` (empty map, missing files, cutscene-only map, shipped worlds 1 to 3 playable, world 4 placeholder is not).
   - Badguys registered in the factory but placed in no shipped level or worldmap (grep of all `data/levels`): `angrystone`, `ghoul`, `ispy`, `kugelblitz`, `plant`, `stumpy`, `toad`, `totem`, `willowisp`, plus `mole_rock` and `root`, which only exist as projectiles of `mole` and the Ghost Tree boss. The names `ghostflame`, `iceflame`, `icecrusher`, `poisonivy`, `skullyhop` and `spidermite` are backward-compatibility aliases of placed types.
@@ -188,7 +188,7 @@ Not started. See [improvement-plan.md](improvement-plan.md).
 | fceb635 | Phase 5c: accessibility (colorblind palettes on all renderers, captions, text scale, high-contrast HUD, assist mode, reduce flashes) |
 | 2cb3f09 | Phase 5d: language picker (completion percent, hide under 50%, lazy shared fonts), regenerated messages.pot, l10n string fixes |
 | ba5cd71 | Phase 6a: exact line-of-sight raycast, AngryStone wall stop, terminal fall speed, dedicated sounds, deprecated asset cleanup |
-| pending | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
+| 557b444 | Phase 6b: world select hides worlds without levels, World 3 (worldmap and five levels), World 2 to World 3 teleporter, level data tests |
 
 ## Open decisions for the owner
 
