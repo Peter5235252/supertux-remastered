@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) and the post-Phase 7 World 3 story and finale (batch B) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) the post-Phase 7 World 3 story and finale (batch B) and the post-Phase 7 Retro Vault (batch C) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -21,6 +21,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | Post-7 | FSR world-only upscale (UI at native resolution), FSR on WebGL 2 | Done |
 | Post-7 | Page redesign (loading page and GitHub Pages site) | Done |
 | Post-7 | World 3 story and finale (batch B) | Done |
+| Post-7 | Retro Vault (batch C) | Done (not yet played by a person) |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -241,6 +242,20 @@ Session handoff: [session-summary.md](session-summary.md).
 - Tests: `tests/unit/data_references_test.cpp` also checks every worldmap level node's file exists, every `import("levels/...nut")` in a level or worldmap resolves, and the World 3 story nodes are auto-play with the finale after the last playable level.
 - Web assets: nothing to change. `tools/web-core-files.txt` is the title screen only; the new `.stl` and `.nut` files are small and join the bulk tier, the music is already used by the levels.
 
+## Post-Phase 7: Retro Vault (batch C) (Done)
+
+- `pending` A gated bonus world, "Retro Vault", with four short levels, an intro and an outro, built only from existing art, music and sounds (the retro tiles, the retro tunes and the old Tux, Penny and picnic decals). A previous agent left it as an unbuilt WIP commit (`abe3996`); it was reviewed as untrusted, kept where sound, fixed where not.
+- Levels (`data/levels/retro_vault/`): `welcome_back` (flat ice, a first pit, friendly), `cold_feet` (floating ice blocks over water, a secret), `cave_of_early_builds` (cave tiles, a secret chamber), `fortress_of_fond_memories` (stone fortress, short, two spiky enemies, the goal). Each has a pit trigger that plays the old fall sound, plus an end sequence. Intro and outro are text-scroller cutscenes.
+- Unlocking: the world's `info` file sets `(unlock-worldmap "/levels/world3/worldmap.stwm")` and `(unlock-level "nolok_finale.stl")`. The Contrib menu shows the vault locked until the player has solved `nolok_finale.stl` on the World 3 map in Story Mode (read from the `world1` savegame), and says "Finish the story in Story Mode to unlock!". Developer mode unlocks everything. The existing `tuxdolls-required` key still works and combines with the story requirement (both must hold).
+- Engine (small): `World::is_unlocked()` (pure, unit-tested), the two new info keys in `world.*`, `Savegame::is_level_solved()` in `savegame.*`, and a `story_locked` display state in `sorted_contrib_menu.cpp`.
+- Fix kept from the WIP, unrelated to the vault: in `main.cpp` the `--spawn-pos` handling dereferenced a null sector; it now runs after `restart_level()`.
+- Fixes made in review: intro and outro scrollers never appeared (the level init script ran before the level screen was on the screen stack, so the scroller was pushed beneath it; a `wait(0.2)` fixes it); a stray worldmap tile; a floating block over a pit in `cave_of_early_builds`; herring and picnic decals sitting 3 px above the ground (now flush); `(target-time 60)` removed from the two cutscene levels; the new menu string added to `data/locale/messages.pot`; `data/levels/retro_vault/messages.pot` regenerated.
+- Also fixed (batch B follow-up, checked at 1280x720): the Nolok letter on the signpost in `tropics_arrival.stl` and `midway_note.stl` sat 2 px high (`y 638` to `640`).
+- Tests: `tests/unit/world_unlock_test.cpp` (5 tests) and five retro vault tests in `tests/unit/data_references_test.cpp` (gated world with a title level, worldmap nodes, levels parse and have a goal, every referenced asset exists, every retro tune is used).
+- Web assets: `tools/web-assets.py` and `tools/web-core-files.txt` are unchanged. The vault files fall into the bulk tier and the core list stays at 239 files.
+- Verification (headless: Xvfb, lavapipe, headless Chromium): `native`, `test-build` (170 of 170 ctest tests pass), `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL2 `wasm-smoke` all pass with no `[assets] waiting`; the menu was screenshotted locked and unlocked with test savegames and the vault launched from it; all four levels, the worldmap, intro and outro were screenshotted and checked for floating objects; each level's end sequence was run.
+- Not verified: no person or bot played any level start to finish. Fairness rests on jump-distance reasoning (standing jump about 4.2 tiles high, gaps kept well under run-jump range) and the end-sequence runs.
+
 ## Commit log
 
 | Commit | What |
@@ -280,6 +295,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 | 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
+| pending | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
 
 ## Open decisions for the owner
 
@@ -314,6 +330,13 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 
 - Translation strategy: machine-translate the low-completion locales and the new 5a to 5d strings, or leave them English until Transifex catches up; and whether to regenerate `messages.pot` automatically in CI (the old translation workflows were deleted in 2b).
 - Deferred scope: a rebindable default (SDL gamepad) mode, flashes scripted inside levels (`Effect.fade_*`, tile electrify, badguy light flicker), controller rumble.
+
+**Retro Vault (batch C)**
+
+- Playtest all four vault levels (difficulty, the two secrets) and read the intro and outro text.
+- Unlock rule: after the World 3 finale (current), or by Tux Doll count, or both. Story-only was chosen because the vault is a reward for finishing the game; change `info` to switch.
+- The vault's state is stored in its own savegame, but the unlock reads the `world1` savegame, so a profile that finished the story before this build unlocks it too.
+- The `main.cpp` `--spawn-pos` crash fix rides along in this batch.
 
 **Remaster identity (batch A)**
 

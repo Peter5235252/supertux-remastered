@@ -10,6 +10,9 @@ function initialize()
   Tux.set_visible(false);
   Effect.sixteen_to_nine(0);
 
+  // Let the level screen reach the top of the screen stack first, or the
+  // scroller would be pushed underneath it and only show once the level ended.
+  wait(0.2);
   display_text_file("levels/retro_vault/intro.txt");
   wait(0.5);
 

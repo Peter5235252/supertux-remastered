@@ -1,0 +1,147 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the SuperTux package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: SuperTux remastered\n"
+"Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
+"POT-Creation-Date: 2026-12-09 17:50+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: data/levels/retro_vault/cave_of_early_builds.stl:3
+msgid "Cave of Early Builds"
+msgstr ""
+
+#: data/levels/retro_vault/cave_of_early_builds.stl:83
+msgid ""
+"Legend says the very first levels were dug out of one big ice cave. Watch "
+"your head, and your step."
+msgstr ""
+
+#: data/levels/retro_vault/cave_of_early_builds.stl:271
+msgid "A hidden cave-in! Mind the mints."
+msgstr ""
+
+#: data/levels/retro_vault/cold_feet.stl:3
+msgid "Cold Feet"
+msgstr ""
+
+#: data/levels/retro_vault/cold_feet.stl:148
+msgid ""
+"These ice floes are sturdier than they look, but Tux never learned to swim. "
+"Hop across, and mind the gaps!"
+msgstr ""
+
+#: data/levels/retro_vault/cold_feet.stl:347
+msgid "You found the frozen stash!"
+msgstr ""
+
+#: data/levels/retro_vault/fortress_of_fond_memories.stl:3
+msgid "The Fortress of Fond Memories"
+msgstr ""
+
+#: data/levels/retro_vault/fortress_of_fond_memories.stl:76
+msgid ""
+"The old fortress! Nolok's early henchmen were not very scary, but they were "
+"very square. Grab the herring if you need a hand."
+msgstr ""
+
+#: data/levels/retro_vault/info:2 data/levels/retro_vault/worldmap.stwm:3
+msgid "Retro Vault"
+msgstr ""
+
+#: data/levels/retro_vault/info:3
+msgid ""
+"A love letter to the early days of SuperTux: four short levels built from "
+"the original team's retro tiles, tunes and sounds. Unlocks after the story."
+msgstr ""
+
+#: data/levels/retro_vault/intro.stl:3
+msgid "Into the Vault"
+msgstr ""
+
+#: data/levels/retro_vault/intro.txt:4
+msgid ""
+"-The Retro Vault\n"
+"\t\n"
+"\tWelcome, traveler!\n"
+"\tBehind this snowy door is a little vault\n"
+"\tfull of SuperTux's earliest days.\n"
+"\t\n"
+"\tBack then, Tux hopped on question blocks,\n"
+"\tsnacked on mints and coffee,\n"
+"\tand every snowball was a serious threat.\n"
+"\t\n"
+"\tThe four levels ahead use the old tiles,\n"
+"\tthe old tunes and the old sound effects,\n"
+"\tdusted off and kept just as they were.\n"
+"\t\n"
+"\tThey are here because a team of volunteers\n"
+"\tdrew, composed and built them for fun,\n"
+"\tlong before this remaster existed.\n"
+"\tThank you, original SuperTux team.\n"
+"\tYou made a penguin worth coming back to.\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"*Mind the snowballs, and have fun!"
+msgstr ""
+
+#: data/levels/retro_vault/outro.stl:3
+msgid "Thanks for Visiting"
+msgstr ""
+
+#: data/levels/retro_vault/outro.txt:4
+msgid ""
+"-Thanks for visiting!\n"
+"\t\n"
+"\tThat is the whole vault:\n"
+"\tfour levels, a few mints,\n"
+"\ta cup of coffee, a golden herring\n"
+"\tand one very old, very frozen fish.\n"
+"\t\n"
+"\tIf it all felt familiar,\n"
+"\tit is because the original team\n"
+"\tand every volunteer who followed\n"
+"\tbuilt a world that sticks with you.\n"
+"\tEvery tile, tune and sound in here is theirs.\n"
+"\t\n"
+"\tThis vault was rebuilt with care\n"
+"\tby the SuperTux Remastered project,\n"
+"\twith a little help from an AI.\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"*See you in the next world, Tux!"
+msgstr ""
+
+#: data/levels/retro_vault/scripts_intro.txt:2
+msgid "The Retro Vault"
+msgstr ""
+
+#: data/levels/retro_vault/welcome_back.stl:3
+msgid "Welcome Back, Old Friend"
+msgstr ""
+
+#: data/levels/retro_vault/welcome_back.stl:78
+msgid ""
+"Welcome to the Retro Vault! Back in the day, Tux hopped on blocks, snacked "
+"on mints, and a snowball was a serious threat. Some things never change."
+msgstr ""
+
+#: data/levels/retro_vault/welcome_back.stl:244
+msgid "Secret chamber! The old builds were full of these."
+msgstr ""

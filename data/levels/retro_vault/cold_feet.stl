@@ -379,7 +379,7 @@
       (z-pos 10)
       (sprite "/images/decal/retro/golden_herring_frozen.png")
       (x 3360)
-      (y 480)
+      (y 483)
     )
     (coin
       (type "retro")

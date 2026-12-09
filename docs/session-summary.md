@@ -35,36 +35,22 @@ Last updated: 2026-12-09. Detailed history lives in `docs/progress.md`; this is 
      - Penny is rescued, then "The End... for now." rolls the credits.
    - The worldmap gets tropical music, ruins, and a tower.
    - Engine fix: the scripting call `load_level()` used to crash every time.
-   - Floating decals in the first draft were fixed. Nolok's note is now pinned onto the signpost (`6e72c11`), though that fix hasn't been checked on screen yet.
-
-## Work in progress (on `claude/pensive-wozniak-sr7y7u` only, NOT on main)
-
-**Batch C: Retro Vault.** The agent was stopped partway at the owner's request, so this work is unbuilt and untested. It's committed as a WIP commit on the dev branch so nothing is lost.
-
-- `data/levels/retro_vault/`:
-  - four levels: `welcome_back`, `cold_feet`, `cave_of_early_builds`, `fortress_of_fond_memories`
-  - intro and outro text scrollers, a worldmap, and `info`
-- Engine edits were started for unlock gating in `world.*`, `savegame.*`, `sorted_contrib_menu.cpp`, and `main.cpp`. They may be incomplete.
-
-Before merging, all of these need to happen:
-
-1. Review and finish the unlock gating, either after the story or by a Tux Doll count.
-2. Build and run the full checks:
-   - `tools/local-build.sh native`, `test-build`, `smoke`, `wasm`, and `wasm-smoke`
-   - forced WebGL2: `SUPERTUX_WASM_RENDERER=webgl2 SUPERTUX_WASM_EXPECT=webgl2`
-3. Screenshot every level, check that no decals float, and confirm each level is completable.
-4. Add tests to `tests/unit/data_references_test.cpp`, update `docs/progress.md` and `CHANGELOG-FORK.md`, and note the vault in `AI_DISCLOSURE.md`.
+   - Floating decals in the first draft were fixed. Nolok's note is now pinned onto the signpost (`6e72c11`). The signpost fix was checked on screen at 1280x720 in batch C.
+6. **Retro Vault, batch C** (hash pending)
+   - A gated bonus world of four short levels, an intro and an outro, from existing retro art, music and sounds.
+   - Unlocks after the World 3 finale; the Contrib menu shows a lock and a hint until then.
+   - Small engine change (`World::is_unlocked`, `Savegame::is_level_solved`), unit-tested; also fixes a `--spawn-pos` crash.
+   - Verified headlessly (170 of 170 tests, native smoke, both wasm renderers); not played through by a person.
 
 ## What's next
 
-1. **Finish batch C** (the Retro Vault), as described above.
-2. **Batch D:**
+1. **Batch D:**
    - a museum or jukebox menu (old and new sprites, the retro music)
    - levels for the 12 enemies placed in no level (dart, ghostflame, iceflame, mole_rock, root, ispy, spidermite, poisonivy, and others)
    - a per-world stats page and a Tux Doll shelf, using the stats the game already saves
    - local achievements with SuperTux-flavored jokes
    - finishing the Santa hat and Tux recolor stubs in `player.cpp`
-3. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
+2. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
 
 ## Owner decisions still open
 

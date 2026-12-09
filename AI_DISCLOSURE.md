@@ -42,7 +42,11 @@ distributors, and reviewers know exactly where AI was involved.
   Nolok notes and dialogue) was written by Claude and checked only by running
   the cutscenes headlessly, not by a person reading or playing them. If AI-made
   level content ships, it falls under the player-facing question in section 1
-  and should be disclosed accordingly; that decision is open.
+  and should be disclosed accordingly; that decision is open. The same applies to the
+  Retro Vault (December 2026, "batch C": four levels, intro and outro text, a worldmap and
+  the unlock logic), written by Claude from existing art, music and sounds. It was checked
+  headlessly (unit tests, screenshots, end-sequence runs), not played start to finish by a
+  person.
 - AI coding assistants are **explicitly exempt** from Steam disclosure, but
   this project states it plainly anyway. Every change was compiled and run
   before being committed; the owner directed the work, made the design

@@ -17,6 +17,8 @@
 // Dangling-reference checks over the shipped data: a world's title level, a
 // worldmap's background image, its level nodes and a text scroller's background
 // must all exist, and every script a level or worldmap imports must exist too.
+// The Retro Vault bonus world gets extra checks: its unlock level, its levels
+// and every asset they name.
 
 #include <gtest/gtest.h>
 
@@ -25,6 +27,9 @@
 #include <fstream>
 #include <regex>
 #include <sstream>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "util/reader_document.hpp"
 #include "util/reader_iterator.hpp"
@@ -215,4 +220,196 @@ TEST(DataReferencesTest, world3_story_nodes_are_auto_play_cutscenes)
   EXPECT_NE(std::find(auto_play.begin(), auto_play.end(), "midway_note.stl"), auto_play.end());
   ASSERT_GE(finale_x, 0.f) << "nolok_finale.stl is not an auto-play node";
   EXPECT_GT(finale_x, last_level_x) << "the finale must come after the last playable level";
+}
+
+
+namespace {
+
+const fs::path VAULT = DATA / "levels" / "retro_vault";
+
+// The "(level ...)" nodes of the vault's worldmap, in file order: (file, auto-play).
+std::vector<std::pair<std::string, bool>> vault_nodes()
+{
+  std::vector<std::pair<std::string, bool>> nodes;
+  auto doc = load(VAULT / "worldmap.stwm");
+  auto sectors = doc.get_root().get_mapping().get_iter();
+  while (sectors.next())
+  {
+    if (sectors.get_key() != "sector")
+      continue;
+    auto objects = sectors.as_mapping().get_iter();
+    while (objects.next())
+    {
+      if (objects.get_key() != "level")
+        continue;
+      auto level = objects.as_mapping();
+      std::string file;
+      bool auto_play = false;
+      level.get("level", file);
+      level.get("auto-play", auto_play);
+      nodes.emplace_back(file, auto_play);
+    }
+  }
+  return nodes;
+}
+
+// Number of tiles a (tiles ...) list expands to: a negative count repeats the next value.
+size_t expanded_size(const std::vector<int>& tiles)
+{
+  size_t total = 0;
+  for (size_t i = 0; i < tiles.size(); ++i)
+  {
+    if (tiles[i] < 0)
+    {
+      total += static_cast<size_t>(-tiles[i]);
+      ++i; // the repeated value
+    }
+    else
+      ++total;
+  }
+  return total;
+}
+
+std::string vault_text()
+{
+  std::string all;
+  for (const auto& entry : fs::directory_iterator(VAULT))
+    if (entry.is_regular_file())
+      all += slurp(entry.path()) + "\n";
+  return all;
+}
+
+} // namespace
+
+TEST(DataReferencesTest, retro_vault_is_a_gated_world_with_a_title_level)
+{
+  auto doc = load(VAULT / "info");
+  auto info = doc.get_root().get_mapping();
+  std::string title_level, unlock_worldmap, unlock_level;
+  ASSERT_TRUE(info.get("title-level", title_level));
+  EXPECT_TRUE(fs::exists(data_path(title_level))) << "missing title level " << title_level;
+  ASSERT_TRUE(info.get("unlock-worldmap", unlock_worldmap));
+  ASSERT_TRUE(info.get("unlock-level", unlock_level));
+  ASSERT_TRUE(fs::exists(data_path(unlock_worldmap))) << "missing unlock worldmap " << unlock_worldmap;
+
+  // The story level the vault waits for must be a node of that worldmap, and a
+  // cutscene the player cannot skip past: the savegame key is the worldmap path
+  // exactly as the worldmap saves it.
+  EXPECT_EQ(unlock_worldmap, "/levels/world3/worldmap.stwm");
+  auto unlock_doc = load(data_path(unlock_worldmap)); // keep alive while iterating
+  auto sectors = unlock_doc.get_root().get_mapping().get_iter();
+  bool found = false;
+  while (sectors.next())
+  {
+    if (sectors.get_key() != "sector")
+      continue;
+    auto objects = sectors.as_mapping().get_iter();
+    while (objects.next())
+    {
+      std::string file;
+      if (objects.get_key() == "level" && objects.as_mapping().get("level", file) && file == unlock_level)
+        found = true;
+    }
+  }
+  EXPECT_TRUE(found) << unlock_level << " is not a level node of " << unlock_worldmap;
+}
+
+TEST(DataReferencesTest, retro_vault_worldmap_nodes_exist_and_are_ordered)
+{
+  const auto nodes = vault_nodes();
+  ASSERT_EQ(nodes.size(), 6u);
+  for (const auto& [file, auto_play] : nodes)
+    EXPECT_TRUE(fs::exists(VAULT / file)) << "missing vault level " << file;
+  // intro, the four levels, outro
+  EXPECT_EQ(nodes.front(), std::make_pair(std::string("intro.stl"), true));
+  EXPECT_EQ(nodes.back(), std::make_pair(std::string("outro.stl"), true));
+  const std::vector<std::string> playable = {
+    "welcome_back.stl", "cold_feet.stl", "cave_of_early_builds.stl", "fortress_of_fond_memories.stl" };
+  for (size_t i = 0; i < playable.size(); ++i)
+    EXPECT_EQ(nodes[i + 1], std::make_pair(playable[i], false));
+}
+
+TEST(DataReferencesTest, retro_vault_levels_parse_and_have_a_goal)
+{
+  for (const auto& entry : fs::directory_iterator(VAULT))
+  {
+    if (entry.path().extension() != ".stl")
+      continue;
+    SCOPED_TRACE(entry.path().string());
+    auto doc = load(entry.path());
+    auto root = doc.get_root();
+    ASSERT_EQ(root.get_name(), "supertux-level");
+
+    int sectors = 0, spawnpoints = 0, end_triggers = 0, solid_maps = 0;
+    auto it = root.get_mapping().get_iter();
+    while (it.next())
+    {
+      if (it.get_key() != "sector")
+        continue;
+      ++sectors;
+      auto objects = it.as_mapping().get_iter();
+      while (objects.next())
+      {
+        if (objects.get_key() == "spawnpoint")
+          ++spawnpoints;
+        else if (objects.get_key() == "sequencetrigger")
+        {
+          std::string sequence;
+          if (objects.as_mapping().get("sequence", sequence) && sequence == "endsequence")
+            ++end_triggers;
+        }
+        else if (objects.get_key() == "tilemap")
+        {
+          auto map = objects.as_mapping();
+          int width = 0, height = 0;
+          bool solid = false;
+          std::vector<int> tiles;
+          ASSERT_TRUE(map.get("width", width));
+          ASSERT_TRUE(map.get("height", height));
+          ASSERT_TRUE(map.get("tiles", tiles));
+          EXPECT_EQ(expanded_size(tiles), static_cast<size_t>(width * height)) << "tilemap size mismatch";
+          map.get("solid", solid);
+          solid_maps += solid ? 1 : 0;
+        }
+      }
+    }
+    EXPECT_EQ(sectors, 1);
+    EXPECT_GE(spawnpoints, 1);
+    EXPECT_GE(solid_maps, 1);
+    // The four playable levels end with a goal; the intro and outro end by script.
+    const std::string name = entry.path().stem().string();
+    if (name != "intro" && name != "outro")
+      EXPECT_EQ(end_triggers, 1) << "a level needs exactly one end sequence trigger";
+  }
+}
+
+TEST(DataReferencesTest, retro_vault_names_every_asset_that_it_uses)
+{
+  // Quoted asset paths, with or without the escaped quotes of an inline script.
+  const std::regex asset_re(R"re(\\?"/?((?:images|sounds|music)/[A-Za-z0-9_./-]+\.(?:png|sprite|wav|ogg|music|strf))\\?")re");
+  const std::string text = vault_text();
+  int checked = 0;
+  for (std::sregex_iterator it(text.begin(), text.end(), asset_re), end; it != end; ++it)
+  {
+    EXPECT_TRUE(fs::exists(DATA / (*it)[1].str())) << "missing asset " << (*it)[1].str();
+    ++checked;
+  }
+  EXPECT_GE(checked, 20);
+}
+
+TEST(DataReferencesTest, retro_vault_plays_every_retro_music_track)
+{
+  // The vault is built around the original team's tunes: all six should be heard
+  // somewhere in its levels, texts or worldmap.
+  const std::string text = vault_text();
+  int tracks = 0;
+  for (const auto& entry : fs::directory_iterator(DATA / "music" / "retro"))
+  {
+    if (entry.path().extension() != ".music")
+      continue;
+    ++tracks;
+    EXPECT_NE(text.find("music/retro/" + entry.path().filename().string()), std::string::npos)
+      << entry.path().filename().string() << " is not used by the Retro Vault";
+  }
+  EXPECT_EQ(tracks, 6);
 }

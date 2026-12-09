@@ -1,5 +1,21 @@
 # Fork Changelog
 
+## 2026-12 — Retro Vault (batch C)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **New bonus world:** "Retro Vault" appears in the Contrib menu. Four short, friendly levels
+  (ice, floating blocks, a cave, a fortress) plus an intro and an outro, built only from existing
+  art, music and sounds: the retro tiles, tunes, old Tux and Penny, and the picnic.
+- **Unlocking:** it unlocks after you beat Nolok in World 3 (Story Mode). Until then it shows a
+  lock and "Finish the story in Story Mode to unlock!". Developer mode unlocks it.
+- **Engine:** worlds can now require a solved story level (`unlock-worldmap` and `unlock-level`
+  in the world `info`), checked by a small tested helper.
+- **Fixes:** the `--spawn-pos` option crashed on startup (a null sector); the Nolok letter on the
+  signpost in two World 3 cutscenes sat 2 px too high.
+- **Tests:** unlock logic unit tests and retro vault data checks.
+- The new text and levels are AI-written; see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — World 3 story and finale (batch B)
 
 Details are in [docs/progress.md](docs/progress.md).
