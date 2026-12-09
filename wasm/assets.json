@@ -1,10 +1,10 @@
 {
- "build": "187ee2803561",
+ "build": "469c8d77c01c",
  "bulk": {
   "files": 4569,
   "rawSize": 86073892,
-  "size": 63809908,
-  "url": "bulk.e2c510c1c4.pack.gz"
+  "size": 63809907,
+  "url": "bulk.8a9fd93846.pack.gz"
  },
  "core": {
   "files": 240,
@@ -925,7 +925,7 @@
  "version": 1,
  "wasm": {
   "rawSize": 13282363,
-  "size": 3525473,
-  "url": "supertux2.0c13b83514.wasm.gz"
+  "size": 3525472,
+  "url": "supertux2.f5603cba0b.wasm.gz"
  }
 }
