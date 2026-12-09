@@ -27,6 +27,7 @@
 #include "physfs/util.hpp"
 #include "squirrel/serialize.hpp"
 #include "squirrel/squirrel_virtual_machine.hpp"
+#include "supertux/constants.hpp"
 #include "supertux/player_status.hpp"
 #include "supertux/profile_manager.hpp"
 #include "util/file_system.hpp"
@@ -384,6 +385,32 @@ Savegame::get_worldmap_state(const std::string& name)
   }
 
   return result;
+}
+
+bool
+Savegame::is_level_solved(const std::string& worldmap, const std::string& level)
+{
+  // The worldmap saves its levels under state.worlds[<worldmap>].<sector>.levels[<level>].
+  try
+  {
+    ssq::Table worlds = m_state_table.getOrCreateTable("worlds");
+    if (!worlds.hasEntry(worldmap.c_str()))
+      return false;
+    ssq::Table sector = worlds.findTable(worldmap.c_str()).findTable(DEFAULT_SECTOR_NAME.c_str());
+    if (!sector.hasEntry("levels"))
+      return false;
+    ssq::Table levels = sector.findTable("levels");
+    if (!levels.hasEntry(level.c_str()))
+      return false;
+    bool solved = false;
+    levels.findTable(level.c_str()).get("solved", solved);
+    return solved;
+  }
+  catch (const std::exception& err)
+  {
+    log_warning << err.what() << std::endl;
+    return false;
+  }
 }
 
 std::vector<std::string>

@@ -1,0 +1,105 @@
+(supertux-level
+  (version 3)
+  (name (_ "Thanks for Visiting"))
+  (author "SuperTux Remastered")
+  (license "CC-BY-SA 4.0 International")
+  (target-time 60)
+  (allow-item-pocket "off")
+  (icon "")
+  (icon-locked "")
+  (statistics
+    (enable-coins #f)
+    (enable-badguys #f)
+    (enable-secrets #f)
+  )
+  (sector
+    (name "main")
+    (init-script "import(\"levels/retro_vault/outro.nut\");
+
+Text.set_anchor_point(7);
+Text.set_anchor_offset(0, -120);
+
+trigger_state(\"start\");")
+    (ambient-light
+      (color 0.85 0.88 1)
+    )
+    (background
+      (color 1 1 1)
+      (scroll-speed-x -0.1)
+      (speed 0)
+      (image "/images/background/misc/skybox.png")
+      (z-pos -240)
+    )
+    (background
+      (color 1 1 1)
+      (scroll-speed-x -2)
+      (speed 0)
+      (image "/images/background/misc/clouds.png")
+      (z-pos -230)
+    )
+    (background
+      (color 1 1 1)
+      (alignment "bottom")
+      (speed-y 0.01)
+      (scroll-offset-y 100)
+      (speed 0)
+      (image "/images/background/retro/arctis_skyline.png")
+      (z-pos -220)
+    )
+    (background
+      (color 1 1 1)
+      (fill #t)
+      (speed 0)
+      (image "/images/background/misc/vignette.png")
+      (z-pos 200)
+    )
+    (camera
+      (name "Camera")
+      (mode "normal")
+    )
+    (gradient
+      (top_color 0.45 0.55 0.85)
+      (bottom_color 0.85 0.82 0.97)
+    )
+    (music
+      (file "/music/retro/classic.music")
+    )
+    (spawnpoint
+      (name "main")
+      (x 448)
+      (y 448)
+    )
+    (decal
+      (z-pos 10)
+      (sprite "/images/decal/retro/picnic.png")
+      (x 352)
+      (y 464)
+    )
+    (decal
+      (z-pos 11)
+      (sprite "/images/decal/retro/tux_old.png")
+      (x 448)
+      (y 448)
+    )
+    (decal
+      (z-pos 11)
+      (sprite "/images/decal/retro/penny_old.png")
+      (x 512)
+      (y 448)
+    )
+    (decal
+      (z-pos 10)
+      (sprite "/images/decal/retro/golden_herring_frozen.png")
+      (x 584)
+      (y 480)
+    )
+    (tilemap
+      (solid #t)
+      (z-pos 0)
+      (name "terrain")
+      (width 30)
+      (height 20)
+      (tiles -450 0 -30 4102 -30 4001 -90 4000)
+    )
+  )
+)

@@ -91,6 +91,10 @@ public:
   std::vector<std::string> get_worldmaps();
   WorldmapState get_worldmap_state(const std::string& name);
 
+  /** Whether the given level of the given worldmap (e.g. "/levels/world3/worldmap.stwm",
+      "nolok_finale.stl") is marked solved in this savegame's state table. */
+  bool is_level_solved(const std::string& worldmap, const std::string& level);
+
   inline int get_save_version() { return m_save_version; }
   void clear_state_table();
 

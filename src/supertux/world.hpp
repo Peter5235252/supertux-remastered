@@ -51,6 +51,20 @@ public:
   inline const std::string get_type() const { return m_is_levelset ? "levelset" : "worldmap"; }
   inline int get_tuxdolls_required() const { return m_tuxdolls_required; }
 
+  /** Story gating: the world stays locked until this level of this worldmap
+      has been solved in the story savegame (e.g. the World 3 finale). Empty
+      when the world has no such requirement. */
+  inline const std::string& get_unlock_worldmap() const { return m_unlock_worldmap; }
+  inline const std::string& get_unlock_level() const { return m_unlock_level; }
+  inline bool has_story_requirement() const { return !m_unlock_level.empty(); }
+
+  /** Whether a world with the given requirements is playable.
+      @param tuxdolls_required  the "tuxdolls-required" value of the world
+      @param story_level_required  whether the world names a story level it waits for
+      @param story_level_solved  whether that level is solved (ignored when none is required) */
+  static bool is_unlocked(int tuxdolls, int tuxdolls_required,
+                          bool story_level_required, bool story_level_solved);
+
   std::string get_worldmap_filename() const;
 
   void save(bool retry = false);
@@ -65,6 +79,8 @@ private:
   std::string m_contrib_type; // Type of world if it is contrib: official, community, user
   std::string m_title_level; // Level, which should be used for the title screen, after exiting the world
   int m_tuxdolls_required; // Amount of required tuxdolls to unlock the world
+  std::string m_unlock_worldmap; // Worldmap (e.g. "/levels/world3/worldmap.stwm") holding the level below
+  std::string m_unlock_level; // Level (as named on that worldmap) that has to be solved to unlock the world
 
 private:
   World(const World&) = delete;

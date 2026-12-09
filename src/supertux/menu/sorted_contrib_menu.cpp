@@ -36,13 +36,17 @@
 class ItemLockedWorld final : public MenuItem
 {
 public:
-  ItemLockedWorld(const std::string& text, int collected, int required) :
+  ItemLockedWorld(const std::string& text, int collected, int required, bool story_locked = false) :
     MenuItem(text),
-    m_count_text(fmt::format("{}/{}", collected, required)),
+    m_story_locked(story_locked && collected >= required),
+    m_count_text(m_story_locked ? "" : fmt::format("{}/{}", collected, required)),
     m_lock_icon(Surface::from_file("images/engine/menu/lock.png")),
     m_tuxdoll_icon(Surface::from_file("images/powerups/1up/1up.png"))
   {
-    set_help(fmt::format(fmt::runtime(_("Collect {} more Tux Dolls in Story Mode to unlock!")), required - collected));
+    if (m_story_locked)
+      set_help(_("Finish the story in Story Mode to unlock!"));
+    else
+      set_help(fmt::format(fmt::runtime(_("Collect {} more Tux Dolls in Story Mode to unlock!")), required - collected));
   }
 
   virtual void draw(DrawingContext& context, const Vector& pos, int menu_width, bool active) override
@@ -56,6 +60,14 @@ public:
                                        Sizef(Resources::normal_font->get_height(),
                                              Resources::normal_font->get_height()) * 0.8f),
                                  LAYER_GUI);
+    if (m_story_locked)
+    {
+      // Only the lock and the title: there is no Tux Doll count to show.
+      context.color().draw_text(Resources::normal_font, get_text(), middle,
+                                ALIGN_CENTER, LAYER_GUI, ColorScheme::Menu::inactive_color);
+      return;
+    }
+
     context.color().draw_text(Resources::normal_font, get_text(),
                               middle - Vector(Resources::normal_font->get_height() // For Tux Doll icon
                                                 + Resources::normal_font->get_text_width(m_count_text), 0) / 2.f,
@@ -77,6 +89,10 @@ public:
 
   virtual int get_width() const override
   {
+    if (m_story_locked)
+      return static_cast<int>(Resources::normal_font->get_text_width(get_text()))
+        + static_cast<int>(Resources::normal_font->get_height() * 0.8f) + 32 + 16;
+
     return static_cast<int>(Resources::normal_font->get_text_width(get_text()))
       + static_cast<int>(Resources::normal_font->get_text_width(m_count_text))
       + static_cast<int>(Resources::normal_font->get_height() * 0.8f) * 2 // For both icons
@@ -85,6 +101,7 @@ public:
   }
 
 private:
+  const bool m_story_locked;
   const std::string m_count_text;
   SurfacePtr m_lock_icon;
   SurfacePtr m_tuxdoll_icon;
@@ -102,9 +119,10 @@ SortedContribMenu::SortedContribMenu(std::vector<std::unique_ptr<World>>& worlds
   add_hl();
 
   int story_tuxdolls = std::numeric_limits<int>::max();
+  std::unique_ptr<Savegame> story_savegame;
   if (!g_config->developer_mode)
   {
-    const auto story_savegame = Savegame::from_current_profile("world1");
+    story_savegame = Savegame::from_current_profile("world1");
     story_tuxdolls = story_savegame->get_player_status().tuxdolls;
   }
 
@@ -118,10 +136,16 @@ SortedContribMenu::SortedContribMenu(std::vector<std::unique_ptr<World>>& worlds
       if (worlds[i]->is_levelset())
         title_str = "[" + title_str + "]";
 
-      if (story_tuxdolls >= worlds[i]->get_tuxdolls_required())
+      // Worlds can also wait for a story level (e.g. the World 3 finale) to be solved.
+      const bool story_level_solved = !story_savegame || !worlds[i]->has_story_requirement() ||
+        story_savegame->is_level_solved(worlds[i]->get_unlock_worldmap(), worlds[i]->get_unlock_level());
+
+      if (World::is_unlocked(story_tuxdolls, worlds[i]->get_tuxdolls_required(),
+                             worlds[i]->has_story_requirement(), story_level_solved))
         add_entry(world_id, title_str).set_help(worlds[i]->get_description());
       else
-        add_item(std::make_unique<ItemLockedWorld>(title_str, story_tuxdolls, worlds[i]->get_tuxdolls_required()));
+        add_item(std::make_unique<ItemLockedWorld>(title_str, story_tuxdolls, worlds[i]->get_tuxdolls_required(),
+                                                   worlds[i]->has_story_requirement() && !story_level_solved));
 
       ++world_id;
     }

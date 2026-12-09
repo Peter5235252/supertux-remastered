@@ -63,6 +63,8 @@ World::from_directory(const std::string& directory)
     info.get("contrib-type", world->m_contrib_type, "user");
     info.get("title-level", world->m_title_level);
     info.get("tuxdolls-required", world->m_tuxdolls_required, 0);
+    info.get("unlock-worldmap", world->m_unlock_worldmap, "");
+    info.get("unlock-level", world->m_unlock_level, "");
   }
   catch (const std::exception& err)
   {
@@ -114,8 +116,17 @@ World::World(const std::string& directory) :
   m_hide_from_contribs(false),
   m_contrib_type(),
   m_title_level(),
-  m_tuxdolls_required(0)
+  m_tuxdolls_required(0),
+  m_unlock_worldmap(),
+  m_unlock_level()
 {
+}
+
+bool
+World::is_unlocked(int tuxdolls, int tuxdolls_required,
+                   bool story_level_required, bool story_level_solved)
+{
+  return tuxdolls >= tuxdolls_required && (!story_level_required || story_level_solved);
 }
 
 std::string
@@ -162,6 +173,11 @@ World::save(bool retry)
     writer.write("hide-from-contribs", m_hide_from_contribs);
     writer.write("title-level", m_title_level);
     writer.write("tuxdolls-required", m_tuxdolls_required);
+    if (!m_unlock_level.empty())
+    {
+      writer.write("unlock-worldmap", m_unlock_worldmap);
+      writer.write("unlock-level", m_unlock_level);
+    }
 
     writer.end_list("supertux-level-subset");
     log_warning << "Levelset info saved as " << filepath << "." << std::endl;

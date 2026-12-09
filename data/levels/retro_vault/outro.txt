@@ -1,0 +1,26 @@
+(supertux-text
+  (background "retro/intro.png")
+  (music "music/retro/classic.music")
+  (text (_ "-Thanks for visiting!
+	
+	That is the whole vault:
+	four levels, a few mints,
+	a cup of coffee, a golden herring
+	and one very old, very frozen fish.
+	
+	If it all felt familiar,
+	it is because the original team
+	and every volunteer who followed
+	built a world that sticks with you.
+	Every tile, tune and sound in here is theirs.
+	
+	This vault was rebuilt with care
+	by the SuperTux Remastered project,
+	with a little help from an AI.
+	
+	
+	
+	
+	
+*See you in the next world, Tux!"))
+)

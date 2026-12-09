@@ -1,0 +1,10 @@
+(supertux-level-subset
+  (title (_ "Retro Vault"))
+  (description (_ "A love letter to the early days of SuperTux: four short levels built from the original team's retro tiles, tunes and sounds. Unlocks after the story."))
+  (levelset #f)
+  (contrib-type "official")
+  (hide-from-contribs #f)
+  (title-level "/levels/misc/menu_retro.stl")
+  (unlock-worldmap "/levels/world3/worldmap.stwm")
+  (unlock-level "nolok_finale.stl")
+)

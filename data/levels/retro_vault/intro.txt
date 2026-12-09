@@ -1,0 +1,29 @@
+(supertux-text
+  (background "retro/intro.png")
+  (music "music/retro/theme_old.music")
+  (text (_ "-The Retro Vault
+	
+	Welcome, traveler!
+	Behind this snowy door is a little vault
+	full of SuperTux's earliest days.
+	
+	Back then, Tux hopped on question blocks,
+	snacked on mints and coffee,
+	and every snowball was a serious threat.
+	
+	The four levels ahead use the old tiles,
+	the old tunes and the old sound effects,
+	dusted off and kept just as they were.
+	
+	They are here because a team of volunteers
+	drew, composed and built them for fun,
+	long before this remaster existed.
+	Thank you, original SuperTux team.
+	You made a penguin worth coming back to.
+	
+	
+	
+	
+	
+*Mind the snowballs, and have fun!"))
+)
