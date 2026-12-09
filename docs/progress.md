@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) and the post-Phase 7 World 3 story and finale (batch B) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -20,6 +20,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | 7 | Docs truth pass | Done |
 | Post-7 | FSR world-only upscale (UI at native resolution), FSR on WebGL 2 | Done |
 | Post-7 | Page redesign (loading page and GitHub Pages site) | Done |
+| Post-7 | World 3 story and finale (batch B) | Done |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -223,6 +224,23 @@ Session handoff: [session-summary.md](session-summary.md).
 - Tests: `tests/unit/data_references_test.cpp` checks every `title-level` in `levels/*/info`, the default title level, every worldmap `bkg` (and no `TODO`) and every text scroller background exist.
 - `messages.pot` (main) and the `misc`, `world1`, `world2` level templates were regenerated with the `makepot.sh` commands.
 
+## Post-Phase 7: World 3 story and finale (batch B) (Done)
+
+- `pending` World 3 got a story, a finale and a worldmap pass, using only existing art, music and sounds.
+- Story beats, all in the voice of the World 1 and World 2 cutscenes (third-person captions, Nolok in his smug-letter style), all skippable (`start_cutscene()` / `end_cutscene()`, Escape):
+  - `tropics_arrival` (worldmap node at the start, auto-play): Tux and a few Granito (World 2 ends with "they soon made their way to the tropics") reach the jungle; the Granito wave goodbye; Tux finds a new note on a sign. Nolok: "Still alive? I am almost impressed... You made friends with rocks. Adorable... Penny is a terrible houseguest, she keeps asking for her fish." About 51 s.
+  - `midway_note` (node between Thorny Thicket and Ruins of Rage, auto-play): a second note ("Past the lagoon is my hideout. Knock first. Hard.") and, under it, the fish from the World 1 picnic: Penny is leaving fishcrumbs. About 38 s.
+  - `nolok_finale` (node after Wisp Lagoon, auto-play): Tux meets Nolok in person (the existing Nolok sprite, the "evil Nolok" jingle, the Nolok statue decal and a cave from existing forest decals). Three lines of dialogue in his letter voice; he leaps away ("strategic withdrawal, not a retreat... we will meet again") and leaves a last note, so nothing is killed and the story stays open. Tux and Penny are reunited (Penny's `penny_runt` speech clip, captioned `[Penny answers]`, plus `tux_murp_01`), a "The End... for now." card, then the credits roll. About 59 s before the credits.
+- Credits chaining: `load_level("levels/misc/credits.stl")` (an existing script call) pushes the credits level on top of the finale; when the credits screen pops itself the finale resumes and calls `Level.finish(true)`, so the node is marked solved and Tux lands back on the World 3 map.
+- Worldmap (`data/levels/world3/worldmap.stwm`): the three story nodes (`auto-play`, the same invisible-sprite flags as the World 1 and World 2 cutscene nodes); "To be continued..." replaced by a passive map message on the way to the hideout ("Nolok's hideout is just ahead. Penny is close!"); a ruin beside Ruins of Rage and a tower at the end (Nolok's hideout) from the existing worldmap tiles, in a new `ruins` tilemap; the music is the tropical `tropicalbreeze` track; the `main` spawn walks east so the arrival cutscene starts by itself. The finale is only reachable after all five levels (the path is linear and every level node must be solved to walk past it). `worldmap.nut` is unchanged (it unlocks the world in the world select).
+- Tileset and background: no tropical worldmap tileset or world-select background exists (`images/worlds/background/` has `default`, `forest`, `icyisland`; the only worldmap tiles are snow, ice cave, forest, structures). `/images/ice_world.strf` is the single shared worldmap tileset that also holds the forest land and the ruin and tower structures World 2 uses, so it stays, and `forest.png` stays as the world-select background. The five levels already use the forest backgrounds and tropical or forest music; they were not touched.
+- Floating decals fix: in the first draft the Nolok statue, the cave and the sign hung about 20 units above the ground (decal `y` was computed as ground top minus image height, but the grass tiles draw lower than that, so the decals looked like they floated; the background mountains were checked at 16:9, 16:10 and tall windows and are not affected, see below). The decals now sit 24 units lower, Nolok 11 units lower. Checked every cutscene (World 1, World 2, Revenge in Redmond, World 3) at 1280x720, 1920x1080 and 520x780: speed-0 panoramas are screen-centred and opaque to the image bottom, so they cannot detach from the ground, FSR is off by default and not involved, and the camera zoom resets the scale for speed-0 layers. No engine change was needed for that.
+- Engine fix found while testing the credits chain: the scripting call `load_level()` pushed a `GameSession` without calling `restart_level()`, so the new session had no level and the game crashed on its first update. It was never used by any shipped script before this batch. `src/squirrel/supertux_api.cpp` now calls `restart_level()` before pushing. The finale sector also sets `init-script-run-once` so the finale does not restart when the credits hand control back.
+- Tests: `LevelDataTest.world3_levels_are_finishable_by_construction` now also accepts a cutscene level that ends with `Level.finish()` in its script instead of an endsequence trigger.
+- Verification: native build, `test-build` (160 of 160 ctest tests pass, including the new ones), `smoke`, all eight World 3 levels render with a clean log, the three cutscenes run start to finish with no script errors (arrival 51 s and midway 38 s exit by themselves, the finale plays 59 s and then the credits), skip with Escape works, skipping the credits returns to the finale which finishes, and the worldmap starts the arrival cutscene by itself. `wasm` builds, `wasm-smoke` passes on WebGPU (auto) and on forced WebGL2; the new strings are in `data/levels/world3/messages.pot` (regenerated with the `makepot.sh` commands, which also picked up the five World 3 level names that were missing from it).
+- Tests: `tests/unit/data_references_test.cpp` also checks every worldmap level node's file exists, every `import("levels/...nut")` in a level or worldmap resolves, and the World 3 story nodes are auto-play with the finale after the last playable level.
+- Web assets: nothing to change. `tools/web-core-files.txt` is the title screen only; the new `.stl` and `.nut` files are small and join the bulk tier, the music is already used by the levels.
+
 ## Commit log
 
 | Commit | What |
@@ -261,6 +279,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
+| pending | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
 
 ## Open decisions for the owner
 
@@ -300,6 +319,13 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 
 - `data/levels/world1/info` still names `menu.stl` as its title level, and the title screen uses the last played world's title level, so after a player has entered World 1 the original menu level comes back and `menu_remastered.stl` shows only for fresh profiles. Point it at `/levels/misc/menu_remastered.stl` (one line) if the new scene should always win.
 - The old retro title image (`decal/retro/title_old`) was not used: it is a full 640x480 poster with clashing colors. `CPACK_NSIS_DISPLAY_NAME` (Windows installer) still says "SuperTux"; changing it may affect upgrade-over-install behaviour, so it was left.
+
+**World 3 story (batch B)**
+
+- Playtest the three new cutscenes and the finale: wording and jokes (all new text is AI-written, in the World 1 and World 2 caption voice), pacing (51 s, 38 s, 59 s plus credits) and whether Nolok fleeing and the credits at the end of World 3 is the ending you want while World 4 is unbuilt.
+- The tropical look is limited to the forest art and the tropical music: no tropical worldmap tileset or world-select background exists. Drawing one would be new art.
+- The finale rolls the credits through `load_level("levels/misc/credits.stl")` (which needed an engine fix). Skipping the credits with Escape returns to the finale, which then finishes and marks the node solved.
+- The existing "AI disclosure for World 3" decision above now also covers the story text and the three cutscene levels.
 
 **Housekeeping (optional)**
 

@@ -314,7 +314,11 @@ static void load_level(const std::string& filename)
   }
   else
   {
-    ScreenManager::current()->push_screen(std::make_unique<GameSession>(filename, GameSession::current()->get_savegame()));
+    // The session has no level or sector until restart_level() loads them; pushing it
+    // without that makes the first update dereference a null level.
+    auto session = std::make_unique<GameSession>(filename, GameSession::current()->get_savegame());
+    session->restart_level();
+    ScreenManager::current()->push_screen(std::move(session));
   }
 }
 

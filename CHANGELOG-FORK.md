@@ -1,5 +1,25 @@
 # Fork Changelog
 
+## 2026-12 — World 3 story and finale (batch B)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Story:** World 3 now has an arc that picks up where World 2 ends. An arrival cutscene
+  (Tux and a few Granito reach the tropics; a new smug note from Nolok), a short midway
+  beat (a note on a sign and a very familiar fish: Penny is leaving a trail), and a
+  finale where Tux meets Nolok in person. Nolok makes a hasty "strategic withdrawal"
+  (the door stays open), Tux gets Penny back, a "The End... for now." card plays and the
+  credits roll. All three are skippable cutscenes built from existing art, music and
+  sounds only. "To be continued..." on the map is gone.
+- **World 3 map:** tropical music, a ruin by the Ruins of Rage, a tower for Nolok's
+  hideout, the three story nodes on the path, an automatic walk-in from World 2.
+- **Fix:** the `load_level()` script call crashed the game (it pushed a level session
+  that never loaded its level); it now loads the level first. Nothing shipped used it
+  before the finale chains into the credits.
+- **Tests:** the data test now also checks every worldmap level node, every imported
+  level script and the World 3 story nodes.
+- The new World 3 text and cutscenes are AI-written; see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — Remaster identity (batch A)
 
 Details are in [docs/progress.md](docs/progress.md).

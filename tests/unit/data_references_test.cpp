@@ -15,16 +15,19 @@
 //  along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // Dangling-reference checks over the shipped data: a world's title level, a
-// worldmap's background image and a text scroller's background must all exist.
+// worldmap's background image, its level nodes and a text scroller's background
+// must all exist, and every script a level or worldmap imports must exist too.
 
 #include <gtest/gtest.h>
 
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <regex>
 #include <sstream>
 
 #include "util/reader_document.hpp"
+#include "util/reader_iterator.hpp"
 #include "util/reader_mapping.hpp"
 
 namespace fs = std::filesystem;
@@ -120,4 +123,96 @@ TEST(DataReferencesTest, every_text_scroller_background_exists)
     ++checked;
   }
   EXPECT_GE(checked, 2);
+}
+
+TEST(DataReferencesTest, every_worldmap_level_node_exists)
+{
+  int checked = 0;
+  for (const auto& map : files_named("worldmap.stwm"))
+  {
+    SCOPED_TRACE(map.string());
+    auto doc = load(map);
+    auto root = doc.get_root();
+    ASSERT_EQ(root.get_name(), "supertux-level");
+    auto sectors = root.get_mapping().get_iter();
+    while (sectors.next())
+    {
+      if (sectors.get_key() != "sector")
+        continue;
+      auto objects = sectors.as_mapping().get_iter();
+      while (objects.next())
+      {
+        if (objects.get_key() != "level")
+          continue;
+        std::string filename;
+        if (!objects.as_mapping().get("level", filename) || filename.empty())
+          continue;
+        EXPECT_TRUE(fs::exists(map.parent_path() / filename)) << "missing level " << filename;
+        ++checked;
+      }
+    }
+  }
+  EXPECT_GE(checked, 20);
+}
+
+TEST(DataReferencesTest, every_imported_level_script_exists)
+{
+  // Level and worldmap init scripts pull their story script in with
+  // import("levels/<world>/<name>.nut"); a typo would only show up at runtime.
+  const std::regex import_re(R"(import\(\\?"/?(levels/[A-Za-z0-9_/.-]+\.nut)\\?"\))");
+  int checked = 0;
+  for (const auto& entry : fs::recursive_directory_iterator(DATA / "levels"))
+  {
+    const auto ext = entry.path().extension();
+    if (!entry.is_regular_file() || (ext != ".stl" && ext != ".stwm"))
+      continue;
+    const std::string text = slurp(entry.path());
+    for (std::sregex_iterator it(text.begin(), text.end(), import_re), end; it != end; ++it)
+    {
+      EXPECT_TRUE(fs::exists(DATA / (*it)[1].str())) << entry.path().string() << " imports missing " << (*it)[1].str();
+      ++checked;
+    }
+  }
+  EXPECT_GE(checked, 10);
+}
+
+TEST(DataReferencesTest, world3_story_nodes_are_auto_play_cutscenes)
+{
+  // The arrival, midway and finale cutscenes are worldmap nodes that start by
+  // themselves; the finale has to come after the last playable World 3 level.
+  const fs::path map = DATA / "levels" / "world3" / "worldmap.stwm";
+  auto doc = load(map);
+  auto sectors = doc.get_root().get_mapping().get_iter();
+  std::vector<std::string> auto_play;
+  float finale_x = -1.f, last_level_x = -1.f;
+  while (sectors.next())
+  {
+    if (sectors.get_key() != "sector")
+      continue;
+    auto objects = sectors.as_mapping().get_iter();
+    while (objects.next())
+    {
+      if (objects.get_key() != "level")
+        continue;
+      auto level = objects.as_mapping();
+      std::string filename;
+      bool is_auto = false;
+      float x = 0.f;
+      level.get("level", filename);
+      level.get("auto-play", is_auto);
+      level.get("x", x);
+      if (is_auto)
+      {
+        auto_play.push_back(filename);
+        if (filename == "nolok_finale.stl")
+          finale_x = x;
+      }
+      else
+        last_level_x = std::max(last_level_x, x);
+    }
+  }
+  EXPECT_NE(std::find(auto_play.begin(), auto_play.end(), "tropics_arrival.stl"), auto_play.end());
+  EXPECT_NE(std::find(auto_play.begin(), auto_play.end(), "midway_note.stl"), auto_play.end());
+  ASSERT_GE(finale_x, 0.f) << "nolok_finale.stl is not an auto-play node";
+  EXPECT_GT(finale_x, last_level_x) << "the finale must come after the last playable level";
 }

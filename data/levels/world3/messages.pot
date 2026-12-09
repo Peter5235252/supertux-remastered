@@ -6,9 +6,9 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: SuperTux v0.7.0-rev.1-116-g57911d485\n"
+"Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-09-20 00:29+0000\n"
+"POT-Creation-Date: 2026-12-09 14:08+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,6 +17,180 @@ msgstr ""
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-#: data/levels/world3/info:2 data/levels/world3/worldmap.stwm:3
+#: data/levels/world3/info:2 data/levels/world3/worldmap.stwm:4
 msgid "Tropical Paradise"
+msgstr ""
+
+#: data/levels/world3/jungle_gateway.stl:3
+msgid "Jungle Gateway"
+msgstr ""
+
+#: data/levels/world3/jungle_gateway.stl:258
+#: data/levels/world3/totem_trail.stl:298
+msgid "You found a secret area!"
+msgstr ""
+
+#: data/levels/world3/midway_note.stl:3
+msgid "Fishcrumbs"
+msgstr ""
+
+#: data/levels/world3/nolok_finale.stl:3
+msgid "Face to Face"
+msgstr ""
+
+#: data/levels/world3/ruins_of_rage.stl:3
+msgid "Ruins of Rage"
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:2
+msgid ""
+"Beyond the thicket, the jungle opened into a quiet clearing. Tux had a "
+"feeling someone had been here before him."
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:3
+msgid ""
+"Pinned to a sign was a note. Under the note was a fish. A very familiar fish."
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:4
+msgid "\"Still following me? Splendid. I was getting bored.\""
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:5
+msgid ""
+"\"Past the ruins is a lagoon. Past the lagoon is my hideout. Knock first. "
+"Hard. Signed, Nolok.\""
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:6
+msgid ""
+"It was the fish from their picnic! Penny must have left it behind on purpose."
+msgstr ""
+
+#: data/levels/world3/scripts_midway_note.txt:7
+msgid ""
+"A trail of fishcrumbs! Penny was clever, and she was still fighting. Tux "
+"tucked the fish under his flipper and hurried on."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:2
+msgid ""
+"The trail of fishcrumbs ended at a cave by the lagoon. This had to be it."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:3
+msgid ""
+"And there, at long last, stood Nolok. In person. Taller than his letters, "
+"and with a lot more cape."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:4
+msgid "\"Tux. You are early. I have not finished gloating.\""
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:5
+msgid ""
+"\"All that way for one penguin? I never thought you would get past my yeti.\""
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:6
+msgid ""
+"\"Hm. Persistent. Fine, you win this round. Enjoy it... we will meet again, "
+"Tux!\""
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:7
+msgid "Nolok was gone. All he left behind was a note."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:8
+msgid ""
+"\"P.S. This was a strategic withdrawal, not a retreat. Do not tell anyone I "
+"ran. Signed, Nolok.\""
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:9
+msgid ""
+"Penny! She was safe, a little grumpy, and absolutely delighted to see him."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:10
+msgid ""
+"They still had a picnic to finish. It was three worlds late, but the fish "
+"was still good."
+msgstr ""
+
+#: data/levels/world3/scripts_nolok_finale.txt:11
+msgid "The End... for now."
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:2
+msgid ""
+"After a long trek to the north-east, with a few Granito for company, Tux "
+"finally reached the tropics."
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:3
+msgid ""
+"The Granito could take Tux no further. They waved goodbye and wished him "
+"luck. Mostly luck."
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:4
+msgid ""
+"Tux had barely taken ten steps when he spotted a note, stuck to a sign with "
+"a very large thorn."
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:5
+msgid "\"Tux! Still alive? I am almost impressed.\""
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:6
+msgid ""
+"\"You beat my yeti. You wrecked my forest. You made friends with rocks. "
+"Adorable.\""
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:7
+msgid ""
+"\"Penny is here, by the way. She is a terrible houseguest. She keeps asking "
+"for her fish.\""
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:8
+msgid ""
+"\"Come and get her, if you dare. The jungle is full of traps, and I am very "
+"proud of them. Signed, Nolok.\""
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:9
+msgid ""
+"Tux read it twice, folded it into a very small square, and tucked it away. "
+"For evidence."
+msgstr ""
+
+#: data/levels/world3/scripts_tropics_arrival.txt:10
+msgid "Penny was alive, and she was close. That was all Tux needed to know."
+msgstr ""
+
+#: data/levels/world3/thorny_thicket.stl:3
+msgid "Thorny Thicket"
+msgstr ""
+
+#: data/levels/world3/totem_trail.stl:3
+msgid "Totem Trail"
+msgstr ""
+
+#: data/levels/world3/tropics_arrival.stl:3
+msgid "Welcome to the Tropics"
+msgstr ""
+
+#: data/levels/world3/wisp_lagoon.stl:3
+msgid "Wisp Lagoon"
+msgstr ""
+
+#: data/levels/world3/worldmap.stwm:80
+msgid "Nolok's hideout is just ahead. Penny is close!"
 msgstr ""

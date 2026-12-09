@@ -184,6 +184,16 @@ TEST(LevelDataTest, world3_levels_are_finishable_by_construction)
     }
     EXPECT_TRUE(spawn) << "no spawnpoint 'main'";
     EXPECT_TRUE(solid_map) << "no solid tilemap";
+    if (!end)
+    {
+      // Story cutscene levels end from their script instead of a trigger.
+      fs::path script = path;
+      script.replace_extension(".nut");
+      std::ifstream in(script);
+      const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+      end = text.find("Level.finish(") != std::string::npos;
+      EXPECT_TRUE(end) << "no endsequence trigger and no Level.finish() in " << script.string();
+    }
     EXPECT_TRUE(end) << "no endsequence trigger";
   }
   EXPECT_GE(levels, 5);
