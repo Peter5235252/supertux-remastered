@@ -213,7 +213,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: remaster identity (batch A) (Done)
 
-- `pending` Gave the fork its own face without touching the original team's art or design.
+- `536928f` Gave the fork its own face without touching the original team's art or design.
 - Title screen: the logo image is untouched; "Remastered" is drawn under it in `Resources::big_font` (ice-blue with a dark shadow), centered, at `LAYER_GUI+`, so it is UI (native resolution under FSR) and follows the Accessibility text scale. When a larger text scale makes the main menu taller, the logo, hat and subtitle lift just far enough that the subtitle is not hidden. The bottom-left copyright keeps the Devel Team line and adds "SuperTux Remastered, a fan remaster. Not an official SuperTux release." (anchored to the text height, so the extra line fits).
 - Window and app names say "SuperTux Remastered": the SDL window (`SDL_CreateWindow` and `set_title`), `supertux2.desktop.in`, the AppStream `<name>`, the Android `app_name` and the `mk/emscripten` page title. Unchanged on purpose: `PHYSFS_getPrefDir("SuperTux","supertux2")`, save paths, the binary name, the AppStream and Android application ids.
 - Credits: `data/credits.stxt` ends with a "SuperTux Remastered" chapter (thanks to the original team and community, unofficial fan remaster, maintainer Peter5235252, AI-assistance disclosure consistent with `AI_DISCLOSURE.md`, highlights). The original credits are untouched.
@@ -260,7 +260,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 56a93b6 | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
-| pending | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
+| 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 
 ## Open decisions for the owner
 
