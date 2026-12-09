@@ -28,6 +28,7 @@
 #include "supertux/level_parser.hpp"
 #include "supertux/levelset.hpp"
 #include "supertux/menu/menu_storage.hpp"
+#include "supertux/menu/records_menu.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/game_manager.hpp"
 #include "supertux/world.hpp"
@@ -65,6 +66,7 @@ MainMenu::MainMenu()
 #ifndef HIDE_NONMOBILE_OPTIONS
   add_entry(MNID_LEVELEDITOR, _("Level Editor"));
 #endif
+  add_entry(MNID_RECORDS, _("Records"));
   add_entry(MNID_CREDITS, _("Credits"));
 #if !defined(STEAM_BUILD) && !defined(GOOGLE_PLAY)
   // Links to external purchases are not allowed on Steam or Google Play, including donations
@@ -121,6 +123,10 @@ MainMenu::menu_action(MenuItem& item)
     case MNID_WORLDSET_CONTRIB:
 	    MenuManager::instance().push_menu(MenuStorage::CONTRIB_MENU);
 	    break;
+
+    case MNID_RECORDS:
+      MenuManager::instance().push_menu(std::make_unique<RecordsMenu>());
+      break;
 
     case MNID_CREDITS:
     {

@@ -32,12 +32,29 @@ public:
   LevelState() :
     filename(),
     solved(false),
-    perfect(false)
+    perfect(false),
+    has_stats(false),
+    coins(0),
+    total_coins(0),
+    secrets(0),
+    total_secrets(0),
+    tuxdolls(0),
+    time(0.0f)
   {}
 
   std::string filename;
   bool solved;
   bool perfect;
+
+  /** Best statistics saved for the level (see Statistics::serialize_to_squirrel()).
+      has_stats is false when the level has no final statistics yet. */
+  bool has_stats;
+  int coins;
+  int total_coins;
+  int secrets;
+  int total_secrets;
+  int tuxdolls;
+  float time;
 };
 
 struct LevelsetState
@@ -90,6 +107,10 @@ public:
 
   std::vector<std::string> get_worldmaps();
   WorldmapState get_worldmap_state(const std::string& name);
+
+  /** Saved state of every level of the given worldmap (e.g. "/levels/world1/worldmap.stwm"),
+      read from its main sector, including the best statistics. Empty when nothing was saved. */
+  std::vector<LevelState> get_worldmap_level_states(const std::string& worldmap);
 
   /** Whether the given level of the given worldmap (e.g. "/levels/world3/worldmap.stwm",
       "nolok_finale.stl") is marked solved in this savegame's state table. */

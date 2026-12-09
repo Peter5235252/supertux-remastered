@@ -28,6 +28,7 @@
 #include "object/tilemap.hpp"
 #include "physfs/ifile_stream.hpp"
 #include "squirrel/squirrel_environment.hpp"
+#include "supertux/achievements.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/d_scope.hpp"
 #include "supertux/debug.hpp"
@@ -39,9 +40,11 @@
 #include "supertux/level.hpp"
 #include "supertux/player_status_hud.hpp"
 #include "supertux/hud_text.hpp"
+#include "supertux/records.hpp"
 #include "supertux/resources.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/shrinkfade.hpp"
+#include "supertux/statistics.hpp"
 #include "supertux/tile.hpp"
 #include "util/file_system.hpp"
 #include "worldmap/camera.hpp"
@@ -499,6 +502,8 @@ WorldMapSector::finished_level(Level* gamelevel)
   m_parent.get_savegame().get_player_status().add_tuxdolls(
     std::max(0, gamelevel->m_stats.get_tuxdolls() - level->get_statistics().get_tuxdolls()));
 
+  const int coins_before = level->get_statistics().get_coins();
+
   level->get_statistics().update(gamelevel->m_stats);
 
   if (level->get_statistics().completed(level->get_target_time())) {
@@ -506,6 +511,35 @@ WorldMapSector::finished_level(Level* gamelevel)
   }
 
   m_parent.save_state();
+
+  // Local achievements: hand over this worldmap's levels as they are now.
+  {
+    std::vector<records::LevelRecord> level_records;
+    for (const auto& tile : get_objects_by_type<LevelTile>())
+    {
+      records::LevelRecord record;
+      record.file = tile.get_level_filename();
+      record.cutscene = tile.is_auto_play();
+      record.solved = tile.is_solved();
+      record.perfect = tile.is_perfect();
+      const Statistics& stats = tile.get_statistics();
+      record.has_stats = stats.get_status() == Statistics::FINAL;
+      if (record.has_stats)
+      {
+        record.coins = stats.get_coins();
+        record.total_coins = stats.m_total_coins;
+        record.secrets = stats.get_secrets();
+        record.total_secrets = stats.m_total_secrets;
+        record.tuxdolls = stats.get_tuxdolls();
+        record.time = stats.get_time();
+      }
+      record.target_time = tile.get_target_time();
+      level_records.push_back(std::move(record));
+    }
+    achievements::note_worldmap_level_finished(m_parent.get_filename(), level_records,
+                                               level->get_statistics().get_coins() - coins_before,
+                                               gamelevel->m_stats.get_time());
+  }
 
   if (old_level_state != level->is_solved()) {
     // Try to detect the next direction to which we should walk

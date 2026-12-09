@@ -455,6 +455,11 @@ Config::load()
     }
   }
 
+  // Absent until the first achievement counter or unlock.
+  std::optional<ReaderCollection> achievements_section;
+  if (config_mapping.get("achievements", achievements_section))
+    achievements::read_store(*achievements_section, achievements);
+
   check_values();
   m_initial = false;
 }
@@ -642,6 +647,10 @@ Config::save()
     writer.write("assist_game_speed", assist_game_speed);
   }
   writer.end_list("accessibility");
+
+  writer.start_list("achievements");
+  achievements::write_store(writer, achievements);
+  writer.end_list("achievements");
 
   writer.start_list("editor");
   {

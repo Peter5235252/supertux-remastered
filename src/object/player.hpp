@@ -296,6 +296,10 @@ public:
   inline bool is_dead() const { return m_dead; }
   inline bool is_big() const { return get_bonus() != BONUS_NONE; }
   inline bool is_stone() const { return m_stone; }
+
+  /** True during a buttjump and for a moment after it: landing ends the buttjump before
+      the enemy under Tux has reacted to the hit. */
+  inline bool is_buttjumping() const { return m_does_buttjump || m_buttjump_grace.started(); }
   inline bool is_sliding() const { return m_sliding; }
   inline bool is_swimming() const { return m_swimming; }
   inline bool is_swimboosting() const { return m_swimboosting; }
@@ -605,6 +609,7 @@ private:
 
   Timer m_kick_timer;
   Timer m_buttjump_timer;
+  Timer m_buttjump_grace; /**< runs briefly after a buttjump, which landing clears before enemies react */
 
 public:
   Timer m_dying_timer;

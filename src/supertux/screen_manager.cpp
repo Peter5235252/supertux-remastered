@@ -28,6 +28,7 @@
 #include "sdk/integration.hpp"
 #include "squirrel/squirrel_virtual_machine.hpp"
 #include "supertux/accessibility.hpp"
+#include "supertux/achievements.hpp"
 #include "supertux/captions.hpp"
 #include "supertux/console.hpp"
 #include "supertux/constants.hpp"
@@ -161,6 +162,7 @@ ScreenManager::ScreenManager(VideoSystem& video_system, InputManager& input_mana
 
 ScreenManager::~ScreenManager()
 {
+  achievements::clear_toasts(); // releases the toast's texture before the video system goes
 }
 
 void
@@ -301,6 +303,8 @@ ScreenManager::draw(Compositor& compositor, FPS_Stats& fps_statistics)
   Console::current()->draw(context);
 
   Captions::draw(context, g_real_time);
+
+  achievements::draw_toast(context, g_real_time);
 
   if (g_config->mobile_controls)
     m_mobile_controller.draw(context);

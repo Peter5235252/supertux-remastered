@@ -24,6 +24,7 @@
 #include "control/keyboard_config.hpp"
 #include "math/size.hpp"
 #include "math/vector.hpp"
+#include "supertux/achievements.hpp"
 #include "video/drawing_context.hpp"
 #include "video/video_system.hpp"
 
@@ -163,6 +164,9 @@ public:
     bool enabled;
   };
   std::vector<Addon> addons;
+
+  /** Unlocked achievements and their counters, per profile (see supertux/achievements.hpp). */
+  achievements::Store achievements;
 
   bool developer_mode;
   bool christmas_mode;

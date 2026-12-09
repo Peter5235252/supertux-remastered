@@ -33,6 +33,7 @@
 #include "object/water_drop.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/achievements.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/level.hpp"
 #include "supertux/sector.hpp"
@@ -671,6 +672,8 @@ BadGuy::collision_player(Player& player, const CollisionHit& hit)
 {
   if (player.is_invincible() ||
     (is_snipable() && (player.m_does_buttjump || player.is_sliding()))) {
+    if (!player.is_invincible() && player.is_buttjumping())
+      achievements::note_buttjump_bounce(); // Tux came down on it with a buttjump
     kill_fall();
     return ABORT_MOVE;
   }

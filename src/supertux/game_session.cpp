@@ -36,6 +36,7 @@
 #include "object/textscroller.hpp"
 #include "sdk/integration.hpp"
 #include "squirrel/squirrel_virtual_machine.hpp"
+#include "supertux/achievements.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/debug.hpp"
 #include "supertux/fadetoblack.hpp"
@@ -293,6 +294,7 @@ GameSession::restart_level(bool after_death, bool preserve_music)
 
       m_play_time = 0; // Reset play time.
       m_data_table.clear();
+      achievements::note_level_started();
     }
 
     /* Perform the respawn from the chosen spawnpoint. */

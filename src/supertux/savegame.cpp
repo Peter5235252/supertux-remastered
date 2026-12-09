@@ -53,6 +53,26 @@ std::vector<LevelState> get_level_states(ssq::Table& levels)
       table.get("solved", level_state.solved);
       table.get("perfect", level_state.perfect);
 
+      // Best statistics, present once the level was finished.
+      if (table.hasEntry("statistics"))
+      {
+        try
+        {
+          ssq::Table stats = table.findTable("statistics");
+          level_state.has_stats = true;
+          stats.get("coins-collected", level_state.coins);
+          stats.get("coins-collected-total", level_state.total_coins);
+          stats.get("secrets-found", level_state.secrets);
+          stats.get("secrets-found-total", level_state.total_secrets);
+          stats.get("tuxdolls-collected", level_state.tuxdolls);
+          stats.get("time-needed", level_state.time);
+        }
+        catch (const ssq::NotFoundException&)
+        {
+          // keep what could be read
+        }
+      }
+
       results.push_back(std::move(level_state));
     }
     catch (const ssq::TypeException&)
@@ -387,6 +407,30 @@ Savegame::get_worldmap_state(const std::string& name)
   return result;
 }
 
+std::vector<LevelState>
+Savegame::get_worldmap_level_states(const std::string& worldmap)
+{
+  try
+  {
+    ssq::Table worlds = m_state_table.getOrCreateTable("worlds");
+    if (!worlds.hasEntry(worldmap.c_str()))
+      return {};
+    ssq::Table map = worlds.findTable(worldmap.c_str());
+    if (!map.hasEntry(DEFAULT_SECTOR_NAME.c_str()))
+      return {};
+    ssq::Table sector = map.findTable(DEFAULT_SECTOR_NAME.c_str());
+    if (!sector.hasEntry("levels"))
+      return {};
+    ssq::Table levels = sector.findTable("levels");
+    return get_level_states(levels);
+  }
+  catch (const std::exception& err)
+  {
+    log_warning << err.what() << std::endl;
+    return {};
+  }
+}
+
 bool
 Savegame::is_level_solved(const std::string& worldmap, const std::string& level)
 {
@@ -396,7 +440,10 @@ Savegame::is_level_solved(const std::string& worldmap, const std::string& level)
     ssq::Table worlds = m_state_table.getOrCreateTable("worlds");
     if (!worlds.hasEntry(worldmap.c_str()))
       return false;
-    ssq::Table sector = worlds.findTable(worldmap.c_str()).findTable(DEFAULT_SECTOR_NAME.c_str());
+    ssq::Table map = worlds.findTable(worldmap.c_str());
+    if (!map.hasEntry(DEFAULT_SECTOR_NAME.c_str()))
+      return false;
+    ssq::Table sector = map.findTable(DEFAULT_SECTOR_NAME.c_str());
     if (!sector.hasEntry("levels"))
       return false;
     ssq::Table levels = sector.findTable("levels");

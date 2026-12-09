@@ -40,6 +40,7 @@
 #include "object/sprite_particle.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
+#include "supertux/achievements.hpp"
 #include "supertux/constants.hpp"
 #include "supertux/accessibility.hpp"
 #include "supertux/game_session.hpp"
@@ -231,6 +232,7 @@ Player::Player(PlayerStatus& player_status, const std::string& name_, int player
   m_is_intentionally_safe(false),
   m_kick_timer(),
   m_buttjump_timer(),
+  m_buttjump_grace(),
   m_dying_timer(),
   m_second_growup_sound_timer(),
   m_growing(false),
@@ -1537,6 +1539,9 @@ Player::handle_vertical_input()
       else
       {
         jumped = do_backflip();
+        // Only the player's own backflip counts, not the cheer at the end of a level.
+        if (jumped)
+          achievements::note_backflip();
       }
     } else {
       // airflower allows for higher jumps-
@@ -1605,6 +1610,7 @@ Player::handle_vertical_input()
     }
     if (m_does_buttjump) {
       m_physic.set_velocity_y(BUTTJUMP_SPEED);
+      m_buttjump_grace.start(0.15f);
     }
   }
 
@@ -2585,6 +2591,8 @@ Player::kill(bool completely)
   if (!completely && (m_is_intentionally_safe || m_post_damage_safety_timer.started() || m_temp_safety_timer.started() || m_invincible_timer.started()))
     return;
 
+  achievements::note_player_hit(); // a hit counts even when the assist hit buffer soaks it up
+
   // Assist mode "Hit Buffer": a rechargeable shield soaks up one ordinary hit
   // (enemies, spikes). Pits, crushing and scripted kills use completely=true
   // and are never absorbed. Tux keeps his power-up and gets the usual
@@ -2764,6 +2772,9 @@ Player::add_velocity(const Vector& velocity, const Vector& end_speed)
 void
 Player::bounce(BadGuy& )
 {
+  if (is_buttjumping())
+    achievements::note_buttjump_bounce();
+
   if (!(get_bonus() == BONUS_AIR))
     m_physic.set_velocity_y(m_controller->hold(Control::JUMP) ? -520.0f : -300.0f);
   else {
