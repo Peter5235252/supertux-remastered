@@ -1,5 +1,5 @@
 {
- "build": "b29db4f78257",
+ "build": "137ff2f357dd",
  "bulk": {
   "files": 4582,
   "rawSize": 86120547,
@@ -926,6 +926,6 @@
  "wasm": {
   "rawSize": 13287205,
   "size": 3526670,
-  "url": "supertux2.6cc7375e8d.wasm.gz"
+  "url": "supertux2.5ae7c68f4a.wasm.gz"
  }
 }
