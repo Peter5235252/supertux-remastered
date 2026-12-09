@@ -1,16 +1,16 @@
 {
- "build": "50b52f44f039",
+ "build": "187ee2803561",
  "bulk": {
-  "files": 4563,
-  "rawSize": 86042538,
-  "size": 63803530,
-  "url": "bulk.54d7360cc4.pack.gz"
+  "files": 4569,
+  "rawSize": 86073892,
+  "size": 63809908,
+  "url": "bulk.e2c510c1c4.pack.gz"
  },
  "core": {
   "files": 240,
-  "rawSize": 11746654,
-  "size": 10110548,
-  "url": "core.aaa536e97c.pack.gz"
+  "rawSize": 11747107,
+  "size": 10110699,
+  "url": "core.eb7c962bee.pack.gz"
  },
  "js": {
   "size": 351916,
@@ -924,8 +924,8 @@
  },
  "version": 1,
  "wasm": {
-  "rawSize": 13282288,
-  "size": 3525469,
-  "url": "supertux2.b3d1b56904.wasm.gz"
+  "rawSize": 13282363,
+  "size": 3525473,
+  "url": "supertux2.0c13b83514.wasm.gz"
  }
 }
