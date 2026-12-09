@@ -226,7 +226,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: World 3 story and finale (batch B) (Done)
 
-- `pending` World 3 got a story, a finale and a worldmap pass, using only existing art, music and sounds.
+- `8c01791` World 3 got a story, a finale and a worldmap pass, using only existing art, music and sounds.
 - Story beats, all in the voice of the World 1 and World 2 cutscenes (third-person captions, Nolok in his smug-letter style), all skippable (`start_cutscene()` / `end_cutscene()`, Escape):
   - `tropics_arrival` (worldmap node at the start, auto-play): Tux and a few Granito (World 2 ends with "they soon made their way to the tropics") reach the jungle; the Granito wave goodbye; Tux finds a new note on a sign. Nolok: "Still alive? I am almost impressed... You made friends with rocks. Adorable... Penny is a terrible houseguest, she keeps asking for her fish." About 51 s.
   - `midway_note` (node between Thorny Thicket and Ruins of Rage, auto-play): a second note ("Past the lagoon is my hideout. Knock first. Hard.") and, under it, the fish from the World 1 picnic: Penny is leaving fishcrumbs. About 38 s.
@@ -279,7 +279,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
-| pending | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
+| 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
 
 ## Open decisions for the owner
 
