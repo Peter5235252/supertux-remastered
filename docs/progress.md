@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-08. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading and the post-Phase 7 page redesign are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -211,6 +211,18 @@ Session handoff: [session-summary.md](session-summary.md).
 - Deploy review of `wasm.yml`: built `website/` with `VITE_BASE=/supertux-remastered/` and a stub `build/dist`; the `publish/` layout, the play link (`wasm/supertux2.html`, relative), the site asset URLs, the shell's `../fonts` and `../shots` and `tools/web-assets.py prune --dry-run` all resolve. No change needed.
 - Not verified: every workflow and the deploy itself need a real CI run; the Android fix is a diagnosis from the logs, not reproduced locally (no NDK).
 
+## Post-Phase 7: remaster identity (batch A) (Done)
+
+- `pending` Gave the fork its own face without touching the original team's art or design.
+- Title screen: the logo image is untouched; "Remastered" is drawn under it in `Resources::big_font` (ice-blue with a dark shadow), centered, at `LAYER_GUI+`, so it is UI (native resolution under FSR) and follows the Accessibility text scale. When a larger text scale makes the main menu taller, the logo, hat and subtitle lift just far enough that the subtitle is not hidden. The bottom-left copyright keeps the Devel Team line and adds "SuperTux Remastered, a fan remaster. Not an official SuperTux release." (anchored to the text height, so the extra line fits).
+- Window and app names say "SuperTux Remastered": the SDL window (`SDL_CreateWindow` and `set_title`), `supertux2.desktop.in`, the AppStream `<name>`, the Android `app_name` and the `mk/emscripten` page title. Unchanged on purpose: `PHYSFS_getPrefDir("SuperTux","supertux2")`, save paths, the binary name, the AppStream and Android application ids.
+- Credits: `data/credits.stxt` ends with a "SuperTux Remastered" chapter (thanks to the original team and community, unofficial fan remaster, maintainer Peter5235252, AI-assistance disclosure consistent with `AI_DISCLOSURE.md`, highlights). The original credits are untouched.
+- New default title level `data/levels/misc/menu_remastered.stl`: a night-to-dawn winter scene (gradient sky, stars, moon glow, rose-tinted clouds, existing Antarctic parallax layers), terrain cut from the original `menu.stl`, old Tux and Penny at their retro picnic, the retro Nolok statue between two snow pillars, an igloo and snowmen, snow always falling. Only existing tiles, backgrounds, decals and the existing title music. Tux survives the loop (4+ wraps, no death in a 9000-frame run). `menu.stl` stays, because World 1's `info` still names it. `tools/web-core-files.txt` lists the new level's assets.
+- Leftovers cleaned: `levels/misc/menu_forest.stl` (World 2's title level, which did not exist) now exists, in the same spirit with forest assets; Revenge in Redmond's `intro.txt` and `outro.txt` point to a new `images/background/retro/intro.png` composed from the three existing retro Arctic layers on a dusk gradient (the missing `retro/intro.jpg` is gone); the dead `treasure_init()` (no callers in `data/` or `src/`) is removed from the World 1 and World 2 `default.nut`; the World 1 intro's two "TODO" dance moments are filled with a bounce, shuffle and kicks that add up to the same waits, so the song sync is unchanged; World 4's worldmap uses `default.png` and author "SuperTux Remastered" (still no levels, still hidden); the `\\n` in `yetiwin_cutscene.nut` is a real newline escape again and matches the existing translations.
+- Verification: native build, `test-build` with all 157 ctest cases green, native `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL 2 `wasm-smoke` all pass with no `[assets] waiting` line; the title screen was captured native (1280x720, 1920x1080, text scale 150) and in both browser renderers; a 9000-frame title run looped several times without Tux dying; the World 1 intro ran to its end with no script errors; the credits chapter and the Revenge in Redmond scroller background were rendered. Finding: the two Revenge in Redmond `.txt` files are read by an in-level `textscroller` object, which never loads their `background` key, so the missing image was never actually drawn; the new `intro.png` only makes the reference valid (the `TextScrollerScreen` path was checked with a temporary level).
+- Tests: `tests/unit/data_references_test.cpp` checks every `title-level` in `levels/*/info`, the default title level, every worldmap `bkg` (and no `TODO`) and every text scroller background exist.
+- `messages.pot` (main) and the `misc`, `world1`, `world2` level templates were regenerated with the `makepot.sh` commands.
+
 ## Commit log
 
 | Commit | What |
@@ -248,6 +260,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 56a93b6 | Post-Phase 7: faster loading (web asset tiers, lazy textures, cached packs) |
 | f5a8a4b | Post-Phase 7: page redesign (loading page and GitHub Pages site) |
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
+| pending | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 
 ## Open decisions for the owner
 
@@ -282,6 +295,11 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 
 - Translation strategy: machine-translate the low-completion locales and the new 5a to 5d strings, or leave them English until Transifex catches up; and whether to regenerate `messages.pot` automatically in CI (the old translation workflows were deleted in 2b).
 - Deferred scope: a rebindable default (SDL gamepad) mode, flashes scripted inside levels (`Effect.fade_*`, tile electrify, badguy light flicker), controller rumble.
+
+**Remaster identity (batch A)**
+
+- `data/levels/world1/info` still names `menu.stl` as its title level, and the title screen uses the last played world's title level, so after a player has entered World 1 the original menu level comes back and `menu_remastered.stl` shows only for fresh profiles. Point it at `/levels/misc/menu_remastered.stl` (one line) if the new scene should always win.
+- The old retro title image (`decal/retro/title_old`) was not used: it is a full 640x480 poster with clashing colors. `CPACK_NSIS_DISPLAY_NAME` (Windows installer) still says "SuperTux"; changing it may affect upgrade-over-install behaviour, so it was left.
 
 **Housekeeping (optional)**
 

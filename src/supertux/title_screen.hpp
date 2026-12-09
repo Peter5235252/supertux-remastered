@@ -73,6 +73,7 @@ private:
 
   /* Not a timer because the user could flip back and forth constantly */
   float m_logo_opacity;
+  float m_title_shift; /**< Upward shift of logo + subtitle so a tall main menu does not cover them */
   bool m_jump_was_released;
   bool m_fully_initialized;
 

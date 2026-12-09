@@ -18,9 +18,12 @@
 
 #include "supertux/title_screen.hpp"
 
+#include <algorithm>
+
 #include <version.h>
 #include <config.h>
 #include "math/util.hpp"
+#include "gui/menu.hpp"
 #include "gui/menu_manager.hpp"
 #include "object/camera.hpp"
 #include "object/music_object.hpp"
@@ -45,7 +48,7 @@
 #include "video/surface.hpp"
 #include "video/video_system.hpp"
 
-static const std::string DEFAULT_TITLE_LEVEL = "levels/misc/menu.stl";
+static const std::string DEFAULT_TITLE_LEVEL = "levels/misc/menu_remastered.stl";
 
 TitleScreen::TitleScreen(Savegame& savegame, bool christmas) :
   m_savegame(savegame),
@@ -58,6 +61,7 @@ TitleScreen::TitleScreen(Savegame& savegame, bool christmas) :
   m_copyright_text(),
   m_videosystem_name(VideoSystem::current()->get_name()),
   m_logo_opacity(1.0),
+  m_title_shift(0.0f),
   m_jump_was_released(false),
   m_fully_initialized(false)
 {
@@ -194,17 +198,46 @@ TitleScreen::draw(Compositor& compositor)
   m_logo_opacity += (MenuManager::instance().get_menu_stack_size() == 1 ? 0.1 : -0.1);
   m_logo_opacity = math::clamp<float>(m_logo_opacity, 0.0, 1.0);
 
+  // The title block (logo, subtitle, hat) normally sits above the main menu.
+  // A larger Accessibility text scale makes the menu taller, so lift the block
+  // just enough that the subtitle is not hidden behind the menu panel.
+  const float logo_top = context.get_height() / 2 - static_cast<float>(m_logo->get_height()) / 2 - 200.f;
+  const float logo_bottom = logo_top + static_cast<float>(m_logo->get_height());
+  const std::string subtitle = _("Remastered");
+  const float subtitle_height = Resources::big_font->get_height();
+  if (MenuManager::instance().get_menu_stack_size() == 1)
+  {
+    if (const Menu* menu = MenuManager::instance().current_menu())
+    {
+      // The panel's border reaches ~11 px above the first item; the glyphs fill
+      // about 90% of the font's line height.
+      const float menu_top = menu->get_center_pos().y - menu->get_height() / 2.0f - 11.0f;
+      m_title_shift = std::min(0.0f, menu_top + 2.0f - (logo_bottom + 2.0f + subtitle_height * 0.9f));
+    }
+  }
+  const Vector shift(0.0f, m_title_shift);
+
   context.set_alpha(m_logo_opacity);
   context.color().draw_surface(m_logo,
-                               Vector(context.get_width() / 2 - static_cast<float>(m_logo->get_width()) / 2,
-                                      context.get_height() / 2 - static_cast<float>(m_logo->get_height()) / 2 - 200.f),
+                               Vector(context.get_width() / 2 - static_cast<float>(m_logo->get_width()) / 2, logo_top) + shift,
                                LAYER_GUI + 1);
   if (m_christmas)
   {
     context.color().draw_surface(m_santahat,
                                  Vector(context.get_width() / 2 - static_cast<float>(m_santahat->get_width()) / 2 + 35.f,
-                                        context.get_height() / 2 - static_cast<float>(m_santahat->get_height()) / 2 - 255.f),
+                                        context.get_height() / 2 - static_cast<float>(m_santahat->get_height()) / 2 - 255.f) + shift,
                                  LAYER_GUI + 2);
+  }
+
+  // "Remastered" subtitle directly beneath the (untouched) logo. It is drawn
+  // at LAYER_GUI+, so it is UI: native resolution under FSR, and it follows
+  // the Accessibility text scale because it uses Resources::big_font.
+  {
+    const Vector pos(context.get_width() / 2, logo_bottom + 2.f);
+    context.color().draw_text(Resources::big_font, subtitle, pos + shift + Vector(0.f, 2.f),
+                              ALIGN_CENTER, LAYER_GUI + 2, Color(0.05f, 0.12f, 0.25f, 0.75f));
+    context.color().draw_text(Resources::big_font, subtitle, pos + shift,
+                              ALIGN_CENTER, LAYER_GUI + 2, Color(0.6f, 0.84f, 1.0f));
   }
   context.set_alpha(1.0);
 
@@ -212,7 +245,7 @@ TitleScreen::draw(Compositor& compositor)
 
   context.color().draw_text(Resources::small_font,
                             m_copyright_text,
-                            Vector(5.0f, context.get_height() - 50.0f),
+                            Vector(5.0f, context.get_height() - 6.0f - Resources::small_font->get_text_height(m_copyright_text)),
                             ALIGN_LEFT, LAYER_GUI + 4);
 
   context.color().draw_text(Resources::small_font,
@@ -298,6 +331,7 @@ TitleScreen::refresh_copyright_text()
   // cppcheck-suppress unknownMacro
   m_copyright_text = "SuperTux\n" +
     _("Copyright") + " (c) 2003-2026 SuperTux Devel Team\n" +
+    _("SuperTux Remastered, a fan remaster. Not an official SuperTux release.") + "\n" +
     _("This game comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to\n"
       "redistribute it under certain conditions; see the license file for details.\n");
 }

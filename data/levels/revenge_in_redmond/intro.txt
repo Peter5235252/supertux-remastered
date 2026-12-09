@@ -1,5 +1,5 @@
 (supertux-text			
-  (background	"retro/intro.jpg")
+  (background	"retro/intro.png")
   (music	"music/retro/theme_old.music")
   (text (_ "-A Blast From The Past!
  Or was it a dream?

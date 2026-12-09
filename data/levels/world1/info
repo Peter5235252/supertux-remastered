@@ -3,5 +3,5 @@
   (description (_ "Where your adventure begins."))
   (levelset #f)
   (hide-from-contribs #t)
-  (title-level "/levels/misc/menu.stl")
+  (title-level "/levels/misc/menu_remastered.stl")
 )

@@ -1549,5 +1549,134 @@
   )
 
   (blank)
+
+  (blank 12)
+
+  (text
+    (type "heading")
+    (string (_ "SuperTux Remastered"))
+  )
+
+  (blank)
+
+  (text
+    (type "normal")
+    (string (_ "An unofficial fan remaster,"))
+  )
+  (text
+    (type "normal")
+    (string (_ "made with love and a lot of snow."))
+  )
+
+  (blank 3)
+
+  (text
+    (type "heading")
+    (string (_ "Thank you, SuperTux Team"))
+  )
+
+  (blank)
+
+  (text
+    (type "normal")
+    (string (_ "Every level, tile, tune and waddle"))
+  )
+  (text
+    (type "normal")
+    (string (_ "you just scrolled past is theirs."))
+  )
+
+  (blank)
+
+  (text
+    (type "normal")
+    (string (_ "Thank you to the SuperTux team and community"))
+  )
+  (text
+    (type "normal")
+    (string (_ "for building a game worth coming back to."))
+  )
+
+  (blank 3)
+
+  (text
+    (type "heading")
+    (string (_ "Remaster Maintainer"))
+  )
+
+  (blank)
+
+  (person
+    (name "Peter5235252")
+    (info (_ "Direction, Review, Testing"))
+  )
+
+  (blank 3)
+
+  (text
+    (type "heading")
+    (string (_ "Made With AI Assistance"))
+  )
+
+  (blank)
+
+  (text
+    (type "normal")
+    (string (_ "Much of the remaster's code and the World 3"))
+  )
+  (text
+    (type "normal")
+    (string (_ "level layouts were written with AI assistance."))
+  )
+  (text
+    (type "normal")
+    (string (_ "The original artwork, music and sound are untouched."))
+  )
+  (text
+    (type "normal")
+    (string (_ "World 3 is brand new, so expect a few rough edges."))
+  )
+
+  (blank 3)
+
+  (text
+    (type "heading")
+    (string (_ "What's New"))
+  )
+
+  (blank)
+
+  (text
+    (type "normal")
+    (string (_ "A new renderer for desktop and browser"))
+  )
+  (text
+    (type "normal")
+    (string (_ "Accessibility options for text, motion and timing"))
+  )
+  (text
+    (type "normal")
+    (string (_ "World 3, for Tux to explore"))
+  )
+
+  (blank 3)
+
+  (text
+    (type "normal")
+    (string (_ "Found a bug in the remaster?"))
+  )
+  (text
+    (type "normal")
+    (string (_ "That one is ours, not the SuperTux team's."))
+  )
+
+  (blank 3)
+
+  (text
+    (type "reference")
+    (string "https://github.com/Peter5235252/supertux-remastered")
+  )
+
+  (blank 3)
   )
 )

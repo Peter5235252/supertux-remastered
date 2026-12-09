@@ -14,24 +14,6 @@ function remove_key(key)
   update_keys();
 }
 
-function treasure_init()
-{
-  foreach(name in ["air", "earth", "wood", "fire", "water"])
-  {
-    add_key(name);
-  }
-  Tux.deactivate();
-  Effect.sixteen_to_nine(2);
-  Text.set_text(translate("---Insert Cutscene Here---"));
-  Tux.walk(100);
-  Text.fade_in(2);
-  wait(4);
-  Text.fade_out(1);
-  wait(1);
-  Effect.four_to_three();
-  Tux.activate();
-}
-
 /***************************************
  * Handling of the "keys" in the world *
  ***************************************/

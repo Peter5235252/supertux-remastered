@@ -43,10 +43,36 @@ function initialize()
   local t = ::newthread(shake_bush_thread);
   t.call(this); // Nolok's waiting...
   // meanwhile... Tux dances!
-  // TODO: add some more dance moves besides jumps, ducks, & flips
-  // and fill in the parts where he just stands still
-  wait(6); // music intro - 6 seconds
-Tux.do_duck();
+  // Even the quiet bars have moves: a bounce, a shuffle, a kick or two.
+  // All the little routines below add up to exactly the original waits,
+  // so the dance still lines up with the song.
+  wait(0.75); // music intro - 6 seconds
+  Tux.set_dir(false);
+  wait(0.40625);
+  Tux.set_dir(true);
+  wait(0.40625);
+  Tux.do_jump(-180); // bounce to the beat
+  wait(0.59375);
+  Tux.do_jump(-180);
+  wait(0.59375);
+  Tux.do_jump(-180);
+  wait(0.59375);
+  Tux.do_duck();
+  wait(0.3125);
+  Tux.do_standup();
+  wait(0.3125);
+  Tux.kick();
+  wait(0.40625);
+  Tux.set_dir(false);
+  wait(0.203125);
+  Tux.set_dir(true);
+  wait(0.203125);
+  Tux.set_dir(false);
+  wait(0.203125);
+  Tux.set_dir(true);
+  wait(0.203125);
+  wait(0.8125); // hold it... wait for the drop
+  Tux.do_duck();
   Tux.set_dir(false);
   wait(0.40625); // all times rounded to nearest 1/64 of a second
   Tux.do_standup();
@@ -96,7 +122,27 @@ Tux.do_duck();
   Tux.walk(200);
   wait(38.0/64);
   Tux.walk(0);
-  wait(184.0/64);
+  // 184/64 seconds of side-shuffle instead of standing around
+  Tux.set_dir(false);
+  Tux.walk(-90);
+  wait(0.3125);
+  Tux.walk(0);
+  Tux.set_dir(true);
+  wait(0.203125);
+  Tux.do_jump(-250);
+  wait(0.65625);
+  Tux.set_dir(false);
+  wait(0.203125);
+  Tux.set_dir(true);
+  wait(0.203125);
+  Tux.walk(90);
+  wait(0.3125);
+  Tux.walk(0);
+  Tux.do_duck();
+  wait(0.40625);
+  Tux.do_standup();
+  Tux.kick();
+  wait(0.578125);
   Tux.set_dir(false); //t=18.0
   wait(0.3)
   Tux.kick();

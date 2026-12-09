@@ -1,5 +1,5 @@
 (supertux-text			
-  (background	"retro/intro.jpg")
+  (background	"retro/intro.png")
   (music	"music/retro/theme_old.music")
   (text (_ "-Where Is Everyone?
 

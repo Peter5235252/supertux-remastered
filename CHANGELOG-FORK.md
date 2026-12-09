@@ -1,5 +1,22 @@
 # Fork Changelog
 
+## 2026-12 — Remaster identity (batch A)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Title screen:** a "Remastered" subtitle under the untouched logo (UI text, follows
+  the text scale), a fan-remaster notice next to the original copyright, and a new
+  default title level, a night-to-dawn winter scene (`levels/misc/menu_remastered.stl`)
+  built only from existing assets.
+- **Names:** the window, desktop entry, AppStream name, Android label and page title say
+  "SuperTux Remastered"; save locations, binary name and package ids are unchanged.
+- **Credits:** a closing "SuperTux Remastered" chapter with thanks to the original team,
+  the maintainer and the AI-assistance disclosure.
+- **Fixes:** World 2's missing title level, Revenge in Redmond's missing intro and outro
+  background, a literal `\\n` in a World 1 cutscene, World 4's `***TODO***` background and
+  author; dead `treasure_init()` removed; the World 1 intro no longer stands still during
+  the rap. A new unit test guards against dangling title levels and backgrounds.
+
 ## 2026-12 — Improvement pass (phases 0 to 7)
 
 Details, hashes and open decisions are in [docs/progress.md](docs/progress.md).

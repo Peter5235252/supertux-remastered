@@ -197,7 +197,7 @@ function crystal_mine_outlook()
   wait(0.1);
   Tux.walk(0);
   wait(1);
-  Text.set_text(_("Tux: The thing over there must be the\\n     crystal mine the Yeti was talking\\n     about."));
+  Text.set_text(_("Tux: The thing over there must be the\n     crystal mine the Yeti was talking\n     about."));
   Text.fade_in(1);
   wait(3);
   Text.fade_out(1);

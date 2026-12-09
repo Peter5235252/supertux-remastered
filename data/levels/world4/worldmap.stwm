@@ -1,10 +1,10 @@
 (supertux-level
   (version 3)
   (name (_ "Mountain Peak"))
-  (author "Nobody!")
+  (author "SuperTux Remastered")
   (contact "https://supertux.org")
   (license "CC-BY-SA 4.0 International")
   (icon "/images/worlds/icon/mountainpeak.png")
   (icon-locked "/images/worlds/locked/mountainpeak.png")
-  (bkg "/images/worlds/background/***TODO***.png")
+  (bkg "/images/worlds/background/default.png")
 )

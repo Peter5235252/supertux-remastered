@@ -9,7 +9,7 @@ msgstr ""
 "#-#-#-#-#  main.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-08 08:07+0000\n"
+"POT-Creation-Date: 2026-12-09 12:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,7 @@ msgstr ""
 "#-#-#-#-#  credits.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-08 08:07+0000\n"
+"POT-Creation-Date: 2026-12-09 12:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,7 @@ msgstr ""
 "#-#-#-#-#  objects.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-08 08:07+0000\n"
+"POT-Creation-Date: 2026-12-09 12:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -43,7 +43,7 @@ msgstr ""
 "#-#-#-#-#  tilesets.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-08 08:07+0000\n"
+"POT-Creation-Date: 2026-12-09 12:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -54,7 +54,7 @@ msgstr ""
 "#-#-#-#-#  converters.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-08 08:07+0000\n"
+"POT-Creation-Date: 2026-12-09 12:57+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -220,6 +220,74 @@ msgstr ""
 msgid "Penny awaits you in a tropical paradise..."
 msgstr ""
 
+#: data/credits.stxt:1557
+msgid "SuperTux Remastered"
+msgstr ""
+
+#: data/credits.stxt:1564
+msgid "An unofficial fan remaster, made with love and a lot of snow."
+msgstr ""
+
+#: data/credits.stxt:1571
+msgid "Thank you, SuperTux Team"
+msgstr ""
+
+#: data/credits.stxt:1578
+msgid "Every level, tile, tune and waddle you just scrolled past is theirs."
+msgstr ""
+
+#: data/credits.stxt:1582
+msgid ""
+"Thank you to the SuperTux team and community for building a game worth "
+"coming back to."
+msgstr ""
+
+#: data/credits.stxt:1589
+msgid "Remaster Maintainer"
+msgstr ""
+
+#: data/credits.stxt:1596
+msgid "Direction, Review, Testing"
+msgstr ""
+
+#: data/credits.stxt:1603
+msgid "Made With AI Assistance"
+msgstr ""
+
+#: data/credits.stxt:1610
+msgid ""
+"Much of the remaster's code, and the World 3 level layouts, were written "
+"with AI assistance."
+msgstr ""
+
+#: data/credits.stxt:1614
+msgid "The original artwork, music and sound are untouched."
+msgstr ""
+
+#: data/credits.stxt:1618
+msgid "World 3 is brand new, so expect a few rough edges."
+msgstr ""
+
+#: data/credits.stxt:1625
+msgid "What's New"
+msgstr ""
+
+#: data/credits.stxt:1632
+msgid "A new renderer, with sharper upscaling"
+msgstr ""
+
+#: data/credits.stxt:1636
+msgid "Accessibility options for text, motion and timing"
+msgstr ""
+
+#: data/credits.stxt:1640
+msgid "World 3, for Tux to explore"
+msgstr ""
+
+#: data/credits.stxt:1647
+msgid "Found a bug in the remaster? That one is ours, not the SuperTux team's."
+msgstr ""
+
 #: data/images/converters/data.stcd:3
 msgid "Pre-0.6.3 Crystal Tiles"
 msgstr ""
@@ -270,7 +338,7 @@ msgstr ""
 
 #: data/images/ice_world.strf:10 data/images/tiles.strf:28
 #: data/images/worldmap.strf:41 src/badguy/fish_swimming.cpp:58
-#: src/badguy/jumpy.cpp:44
+#: src/badguy/jumpy.cpp:45
 msgid "Snow"
 msgstr ""
 
@@ -312,7 +380,7 @@ msgid "Water"
 msgstr ""
 
 #: data/images/ice_world.strf:908 src/object/background.cpp:314
-#: src/object/gradient.cpp:107 src/object/tilemap.cpp:352
+#: src/object/gradient.cpp:107 src/object/tilemap.cpp:355
 msgid "Lightmap"
 msgstr ""
 
@@ -507,14 +575,14 @@ msgstr ""
 msgid "The script that gets run when pinch mode is activated"
 msgstr ""
 
-#: src/badguy/bouncing_snowball.cpp:96 src/badguy/igel.cpp:194
+#: src/badguy/bouncing_snowball.cpp:96 src/badguy/igel.cpp:195
 #: src/badguy/kamikazesnowball.cpp:118 src/badguy/mrbomb.cpp:67
 #: src/badguy/mriceblock.cpp:63 src/badguy/mrtree.cpp:50
-#: src/badguy/smartball.cpp:34 src/badguy/snail.cpp:70
+#: src/badguy/smartball.cpp:34 src/badguy/snail.cpp:71
 #: src/badguy/snowball.cpp:40 src/badguy/viciousivy.cpp:46
 #: src/object/background.cpp:314 src/object/brick.cpp:63 src/object/coin.cpp:70
 #: src/object/gradient.cpp:107 src/object/invisible_block.cpp:37
-#: src/object/tilemap.cpp:352
+#: src/object/tilemap.cpp:355
 msgid "Normal"
 msgstr ""
 
@@ -749,9 +817,9 @@ msgstr ""
 msgid "Jumping Fish"
 msgstr ""
 
-#: src/badguy/fish_swimming.cpp:60 src/badguy/igel.cpp:195
-#: src/badguy/jumpy.cpp:46 src/badguy/kamikazesnowball.cpp:119
-#: src/badguy/mrtree.cpp:51 src/badguy/snail.cpp:71
+#: src/badguy/fish_swimming.cpp:60 src/badguy/igel.cpp:196
+#: src/badguy/jumpy.cpp:47 src/badguy/kamikazesnowball.cpp:119
+#: src/badguy/mrtree.cpp:51 src/badguy/snail.cpp:72
 #: src/badguy/viciousivy.cpp:47
 msgid "Corrupted"
 msgstr ""
@@ -877,15 +945,15 @@ msgstr ""
 msgid "Igel"
 msgstr ""
 
-#: src/badguy/jumpy.cpp:45
+#: src/badguy/jumpy.cpp:46
 msgid "Wooden"
 msgstr ""
 
-#: src/badguy/jumpy.cpp:47
+#: src/badguy/jumpy.cpp:48
 msgid "Metal"
 msgstr ""
 
-#: src/badguy/jumpy.cpp:48
+#: src/badguy/jumpy.cpp:49
 msgid "Bag"
 msgstr ""
 
@@ -1079,7 +1147,7 @@ msgstr ""
 
 #: src/badguy/walking_candle.cpp:97 src/badguy/willowisp.cpp:407
 #: src/object/ambient_light.cpp:111 src/object/candle.cpp:78
-#: src/object/key.cpp:198 src/object/lantern.cpp:62
+#: src/object/key.cpp:197 src/object/lantern.cpp:62
 #: src/object/magicblock.cpp:85 src/object/rublight.cpp:55
 #: src/object/spotlight.cpp:106 src/object/torch.cpp:97
 msgid "Color"
@@ -1093,7 +1161,7 @@ msgstr ""
 msgid "Walking Leaf"
 msgstr ""
 
-#: src/badguy/willowisp.cpp:399 src/trigger/door.cpp:80
+#: src/badguy/willowisp.cpp:399 src/trigger/door.cpp:79
 #: src/worldmap/teleporter.cpp:47
 msgid "Sector"
 msgstr ""
@@ -1122,36 +1190,36 @@ msgstr ""
 #: src/badguy/willowisp.cpp:405 src/object/camera.cpp:175
 #: src/object/coin.cpp:338 src/object/path_gameobject.cpp:175
 #: src/object/path_gameobject.hpp:44 src/object/platform.cpp:78
-#: src/object/tilemap.cpp:357
+#: src/object/tilemap.cpp:360
 msgid "Path"
 msgstr ""
 
 #: src/badguy/willowisp.cpp:406 src/object/coin.cpp:345
-#: src/object/platform.cpp:83 src/object/tilemap.cpp:358
+#: src/object/platform.cpp:83 src/object/tilemap.cpp:361
 msgid "Starting Node"
 msgstr ""
 
 #: src/badguy/willowisp.cpp:411 src/object/camera.cpp:178
 #: src/object/coin.cpp:343 src/object/platform.cpp:79
-#: src/object/tilemap.cpp:364
+#: src/object/tilemap.cpp:367
 msgid "Path Mode"
 msgstr ""
 
 #: src/badguy/willowisp.cpp:412 src/object/camera.cpp:179
 #: src/object/coin.cpp:344 src/object/platform.cpp:80
-#: src/object/tilemap.cpp:365
+#: src/object/tilemap.cpp:368
 msgid "Adapt Speed"
 msgstr ""
 
 #: src/badguy/willowisp.cpp:413 src/object/camera.cpp:180
 #: src/object/coin.cpp:346 src/object/platform.cpp:84
-#: src/object/tilemap.cpp:367
+#: src/object/tilemap.cpp:370
 msgid "Handle"
 msgstr ""
 
 #: src/badguy/willowisp.cpp:414 src/object/conveyor_belt.cpp:64
 #: src/object/platform.cpp:82 src/object/thunderstorm.cpp:82
-#: src/object/tilemap.cpp:366
+#: src/object/tilemap.cpp:369
 msgid "Running"
 msgstr ""
 
@@ -1331,7 +1399,7 @@ msgstr ""
 #: src/supertux/menu/integrations_menu.cpp:60
 #: src/supertux/menu/joystick_menu.cpp:107
 #: src/supertux/menu/keyboard_menu.cpp:85
-#: src/supertux/menu/language_menu.cpp:151
+#: src/supertux/menu/language_menu.cpp:156
 #: src/supertux/menu/multiplayer_menu.cpp:42
 #: src/supertux/menu/multiplayer_player_menu.cpp:189
 #: src/supertux/menu/multiplayer_players_menu.cpp:106
@@ -1423,7 +1491,7 @@ msgid "Replace"
 msgstr ""
 
 #: src/control/joystick_manager.cpp:302 src/control/keyboard_manager.cpp:208
-#: src/editor/editor.cpp:1061 src/editor/particle_editor.cpp:783
+#: src/editor/editor.cpp:1063 src/editor/particle_editor.cpp:783
 #: src/gui/menu_filesystem.cpp:123 src/gui/menu_list.cpp:38
 #: src/gui/menu_paths.cpp:48 src/supertux/menu/editor_level_select_menu.cpp:183
 #: src/supertux/menu/editor_objectgroup_menu.cpp:42
@@ -1448,36 +1516,36 @@ msgid ""
 "Replace it? That action will lose this key."
 msgstr ""
 
-#: src/editor/editor.cpp:347
+#: src/editor/editor.cpp:349
 msgid "Note: Draggables are now hidden. Press Ctrl+H to show again."
 msgstr ""
 
-#: src/editor/editor.cpp:597
+#: src/editor/editor.cpp:599
 msgid ""
 "Failed to save the level:\n"
 "\n"
 "{}"
 msgstr ""
 
-#: src/editor/editor.cpp:604
+#: src/editor/editor.cpp:606
 msgid "Level saved!"
 msgstr ""
 
-#: src/editor/editor.cpp:634
+#: src/editor/editor.cpp:636
 msgid ""
 "You cannot test a level when playing from the worldmap.\n"
 "\n"
 "Exit the level editor instead."
 msgstr ""
 
-#: src/editor/editor.cpp:716
+#: src/editor/editor.cpp:718
 msgid ""
 "Failed to save the level for testing:\n"
 "\n"
 "{}"
 msgstr ""
 
-#: src/editor/editor.cpp:1006
+#: src/editor/editor.cpp:1008
 msgid ""
 "Don't forget that your levels and assets\n"
 "aren't saved between sessions!\n"
@@ -1485,33 +1553,33 @@ msgid ""
 "from the \"Manage Assets\" menu."
 msgstr ""
 
-#: src/editor/editor.cpp:1047
+#: src/editor/editor.cpp:1049
 msgid "This level hasn't been saved yet. Do you want to save it instead?"
 msgstr ""
 
-#: src/editor/editor.cpp:1049
+#: src/editor/editor.cpp:1051
 msgid "This level contains unsaved changes, do you want to save?"
 msgstr ""
 
-#: src/editor/editor.cpp:1050
+#: src/editor/editor.cpp:1052
 msgid "This level may contain unsaved changes, do you want to save?"
 msgstr ""
 
-#: src/editor/editor.cpp:1051 src/gui/dialog.hpp:95
+#: src/editor/editor.cpp:1053 src/gui/dialog.hpp:95
 #: src/supertux/menu/addon_preview_menu.cpp:140
 #: src/supertux/menu/editor_level_menu.cpp:40
 #: src/supertux/menu/editor_level_select_menu.cpp:174
 msgid "Yes"
 msgstr ""
 
-#: src/editor/editor.cpp:1057 src/editor/particle_editor.cpp:779
+#: src/editor/editor.cpp:1059 src/editor/particle_editor.cpp:779
 #: src/gui/dialog.hpp:96 src/supertux/menu/addon_preview_menu.cpp:140
 #: src/supertux/menu/editor_level_menu.cpp:40
 #: src/supertux/menu/editor_level_select_menu.cpp:178
 msgid "No"
 msgstr ""
 
-#: src/editor/editor.cpp:1092
+#: src/editor/editor.cpp:1094
 msgid ""
 "Some obsolete add-ons are still active\n"
 "and might cause collisions with the default SuperTux structure.\n"
@@ -1519,21 +1587,21 @@ msgid ""
 "Disabling these add-ons will not delete your game progress."
 msgstr ""
 
-#: src/editor/editor.cpp:1095
+#: src/editor/editor.cpp:1097
 msgid "Disable add-ons"
 msgstr ""
 
-#: src/editor/editor.cpp:1100
+#: src/editor/editor.cpp:1102
 msgid "Ignore (not advised)"
 msgstr ""
 
-#: src/editor/editor.cpp:1104
+#: src/editor/editor.cpp:1106
 msgid "Leave editor"
 msgstr ""
 
 #. l10n: When translating this message, please keep "main" untranslated (the game expects the name of the sector to be "main").
 #.
-#: src/editor/editor.cpp:1477
+#: src/editor/editor.cpp:1479
 msgid ""
 "Couldn't find a sector with the name \"main\".\n"
 "Please change the name of the sector where\n"
@@ -1542,7 +1610,7 @@ msgstr ""
 
 #. l10n: When translating this message, please keep "main" untranslated (the game expects the name of the spawnpoint to be "main").
 #.
-#: src/editor/editor.cpp:1484
+#: src/editor/editor.cpp:1486
 msgid ""
 "Couldn't find a spawnpoint with the name \"main\".\n"
 "Please change the name of the spawnpoint where\n"
@@ -1934,35 +2002,35 @@ msgstr ""
 msgid "Cannot select deprecated tiles"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1819
+#: src/editor/overlay_widget.cpp:1824
 msgid "Autotile erasing mode is on (\"{}\")"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1823
+#: src/editor/overlay_widget.cpp:1828
 msgid "Autotile erasing cannot be performed here"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1828
+#: src/editor/overlay_widget.cpp:1833
 msgid "Autotile mode is on (\"{}\")"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1832
+#: src/editor/overlay_widget.cpp:1837
 msgid "Selected tile isn't autotileable"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1838
+#: src/editor/overlay_widget.cpp:1843
 msgid "Hold Ctrl to enable autotile erasing"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1840
+#: src/editor/overlay_widget.cpp:1845
 msgid "Release Ctrl to use autotile erasing"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1845
+#: src/editor/overlay_widget.cpp:1850
 msgid "Hold Ctrl to enable autotile"
 msgstr ""
 
-#: src/editor/overlay_widget.cpp:1847
+#: src/editor/overlay_widget.cpp:1852
 msgid "Release Ctrl to autotile"
 msgstr ""
 
@@ -2252,7 +2320,7 @@ msgstr ""
 msgid "Duplicate mode (Clicking duplicates the object under the mouse)"
 msgstr ""
 
-#: src/editor/toolbox_widget.cpp:86 src/object/tilemap.cpp:370
+#: src/editor/toolbox_widget.cpp:86 src/object/tilemap.cpp:373
 #: src/supertux/menu/editor_tilegroup_menu.cpp:26
 msgid "Tiles"
 msgstr ""
@@ -2424,7 +2492,7 @@ msgstr ""
 #: src/object/background.cpp:298 src/object/gradient.cpp:99
 #: src/object/moving_sprite.cpp:203 src/object/particlesystem.cpp:65
 #: src/object/spotlight.cpp:112 src/object/thunderstorm.cpp:81
-#: src/object/tilemap.cpp:350 src/object/wind.cpp:84
+#: src/object/tilemap.cpp:353 src/object/wind.cpp:84
 msgid "Z-pos"
 msgstr ""
 
@@ -2493,7 +2561,7 @@ msgid "Colour"
 msgstr ""
 
 #: src/object/background.cpp:313 src/object/gradient.cpp:106
-#: src/object/tilemap.cpp:351
+#: src/object/tilemap.cpp:354
 msgid "Draw target"
 msgstr ""
 
@@ -2548,7 +2616,7 @@ msgstr ""
 
 #: src/object/bonus_block.cpp:264 src/object/bonus_block.cpp:268
 #: src/object/ispy.cpp:55 src/object/powerup.cpp:349
-#: src/object/pushbutton.cpp:66 src/trigger/door.cpp:79
+#: src/object/pushbutton.cpp:66 src/trigger/door.cpp:78
 #: src/trigger/scripttrigger.cpp:51 src/trigger/secretarea_trigger.cpp:58
 #: src/worldmap/special_tile.cpp:81
 msgid "Script"
@@ -2723,7 +2791,7 @@ msgstr ""
 msgid "Cloud Particles"
 msgstr ""
 
-#: src/object/coin.cpp:340 src/object/tilemap.cpp:360
+#: src/object/coin.cpp:340 src/object/tilemap.cpp:363
 msgid "Following path"
 msgstr ""
 
@@ -2872,7 +2940,7 @@ msgid "Custom Particles from file"
 msgstr ""
 
 #: src/object/decal.cpp:50 src/object/scripted_object.cpp:72
-#: src/object/tilemap.cpp:339
+#: src/object/tilemap.cpp:342
 msgid "Solid"
 msgstr ""
 
@@ -3284,37 +3352,37 @@ msgstr ""
 msgid "Thunderstorm"
 msgstr ""
 
-#: src/object/tilemap.cpp:340
+#: src/object/tilemap.cpp:343
 msgid "Resize offset x"
 msgstr ""
 
-#: src/object/tilemap.cpp:341
+#: src/object/tilemap.cpp:344
 msgid "Resize offset y"
 msgstr ""
 
-#: src/object/tilemap.cpp:343 src/supertux/menu/editor_sector_menu.cpp:42
+#: src/object/tilemap.cpp:346 src/supertux/menu/editor_sector_menu.cpp:42
 #: src/supertux/moving_object.cpp:68
 msgid "Width"
 msgstr ""
 
-#: src/object/tilemap.cpp:344 src/supertux/menu/editor_sector_menu.cpp:43
+#: src/object/tilemap.cpp:347 src/supertux/menu/editor_sector_menu.cpp:43
 #: src/supertux/moving_object.cpp:69
 msgid "Height"
 msgstr ""
 
-#: src/object/tilemap.cpp:346
+#: src/object/tilemap.cpp:349
 msgid "Alpha"
 msgstr ""
 
-#: src/object/tilemap.cpp:347
+#: src/object/tilemap.cpp:350
 msgid "Speed x"
 msgstr ""
 
-#: src/object/tilemap.cpp:348
+#: src/object/tilemap.cpp:351
 msgid "Speed y"
 msgstr ""
 
-#: src/object/tilemap.cpp:349
+#: src/object/tilemap.cpp:352
 msgid "Tint"
 msgstr ""
 
@@ -3615,39 +3683,39 @@ msgstr ""
 msgid "Unknown object"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:140
+#: src/supertux/levelintro.cpp:144
 msgid "contributed by {}"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:178 src/supertux/statistics.cpp:186
+#: src/supertux/levelintro.cpp:182 src/supertux/statistics.cpp:186
 msgid "Best Level Statistics"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:187 src/supertux/statistics.cpp:325
+#: src/supertux/levelintro.cpp:191 src/supertux/statistics.cpp:325
 msgid "Coins"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:193 src/supertux/statistics.cpp:353
+#: src/supertux/levelintro.cpp:197 src/supertux/statistics.cpp:353
 msgid "Secrets"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:199
+#: src/supertux/levelintro.cpp:203
 msgid "Best time"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:203
+#: src/supertux/levelintro.cpp:207
 msgid "Level target time"
 msgstr ""
 
-#: src/supertux/main.cpp:935
+#: src/supertux/main.cpp:937
 msgid "New release: SuperTux {}!"
 msgstr ""
 
-#: src/supertux/main.cpp:936
+#: src/supertux/main.cpp:938
 msgid "Click for more details."
 msgstr ""
 
-#: src/supertux/main.cpp:939
+#: src/supertux/main.cpp:941
 msgid ""
 "A new release of SuperTux ({}) is available!\n"
 "For more information, you can visit the SuperTux website.\n"
@@ -3655,7 +3723,7 @@ msgid ""
 "Do you want to visit the website now?"
 msgstr ""
 
-#: src/supertux/main.cpp:950
+#: src/supertux/main.cpp:952
 msgid "Checking for new releases..."
 msgstr ""
 
@@ -4833,23 +4901,23 @@ msgstr ""
 msgid "Reset all keyboard bindings to their defaults?"
 msgstr ""
 
-#: src/supertux/menu/language_menu.cpp:117
+#: src/supertux/menu/language_menu.cpp:122
 msgid "Language"
 msgstr ""
 
-#: src/supertux/menu/language_menu.cpp:119
+#: src/supertux/menu/language_menu.cpp:124
 msgid "<auto-detect>"
 msgstr ""
 
-#: src/supertux/menu/language_menu.cpp:137
+#: src/supertux/menu/language_menu.cpp:142
 msgid "{name} ({percent}%)"
 msgstr ""
 
-#: src/supertux/menu/language_menu.cpp:148
+#: src/supertux/menu/language_menu.cpp:153
 msgid "Show all languages"
 msgstr ""
 
-#: src/supertux/menu/language_menu.cpp:149
+#: src/supertux/menu/language_menu.cpp:154
 #, c-format
 msgid ""
 "Languages with less than {percent}% of the game translated are hidden by "
@@ -5846,11 +5914,19 @@ msgstr ""
 msgid "Others"
 msgstr ""
 
-#: src/supertux/title_screen.cpp:296
+#: src/supertux/title_screen.cpp:206
+msgid "Remastered"
+msgstr ""
+
+#: src/supertux/title_screen.cpp:333
 msgid "Copyright"
 msgstr ""
 
-#: src/supertux/title_screen.cpp:297
+#: src/supertux/title_screen.cpp:334
+msgid "SuperTux Remastered, a fan remaster. Not an official SuperTux release."
+msgstr ""
+
+#: src/supertux/title_screen.cpp:335
 msgid ""
 "This game comes with ABSOLUTELY NO WARRANTY. This is free software, and you "
 "are welcome to\n"
@@ -5861,15 +5937,15 @@ msgstr ""
 msgid "Climbable"
 msgstr ""
 
-#: src/trigger/door.cpp:81 src/worldmap/spawn_point.hpp:57
+#: src/trigger/door.cpp:80 src/worldmap/spawn_point.hpp:57
 msgid "Spawn point"
 msgstr ""
 
-#: src/trigger/door.cpp:82
+#: src/trigger/door.cpp:81
 msgid "Locked?"
 msgstr ""
 
-#: src/trigger/door.cpp:83
+#: src/trigger/door.cpp:82
 msgid "Lock Color"
 msgstr ""
 

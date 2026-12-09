@@ -530,7 +530,7 @@ SDLSubsystem::~SDLSubsystem()
 void
 Main::init_video()
 {
-  VideoSystem::current()->set_title("SuperTux");
+  VideoSystem::current()->set_title("SuperTux Remastered");
 
   const char* icon_fname = "images/engine/icons/supertux-256x256.png";
 
