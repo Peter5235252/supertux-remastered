@@ -244,7 +244,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: Retro Vault (batch C) (Done)
 
-- `pending` A gated bonus world, "Retro Vault", with four short levels, an intro and an outro, built only from existing art, music and sounds (the retro tiles, the retro tunes and the old Tux, Penny and picnic decals). A previous agent left it as an unbuilt WIP commit (`abe3996`); it was reviewed as untrusted, kept where sound, fixed where not.
+- `25dc96c` A gated bonus world, "Retro Vault", with four short levels, an intro and an outro, built only from existing art, music and sounds (the retro tiles, the retro tunes and the old Tux, Penny and picnic decals). A previous agent left it as an unbuilt WIP commit (`abe3996`); it was reviewed as untrusted, kept where sound, fixed where not.
 - Levels (`data/levels/retro_vault/`): `welcome_back` (flat ice, a first pit, friendly), `cold_feet` (floating ice blocks over water, a secret), `cave_of_early_builds` (cave tiles, a secret chamber), `fortress_of_fond_memories` (stone fortress, short, two spiky enemies, the goal). Each has a pit trigger that plays the old fall sound, plus an end sequence. Intro and outro are text-scroller cutscenes.
 - Unlocking: the world's `info` file sets `(unlock-worldmap "/levels/world3/worldmap.stwm")` and `(unlock-level "nolok_finale.stl")`. The Contrib menu shows the vault locked until the player has solved `nolok_finale.stl` on the World 3 map in Story Mode (read from the `world1` savegame), and says "Finish the story in Story Mode to unlock!". Developer mode unlocks everything. The existing `tuxdolls-required` key still works and combines with the story requirement (both must hold).
 - Engine (small): `World::is_unlocked()` (pure, unit-tested), the two new info keys in `world.*`, `Savegame::is_level_solved()` in `savegame.*`, and a `story_locked` display state in `sorted_contrib_menu.cpp`.
@@ -295,7 +295,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 45b28d8 | Post-Phase 7: CI fixes (private vcpkg root, missing include, Android triplet overlay) |
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 | 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
-| pending | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
+| 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
 
 ## Open decisions for the owner
 

@@ -36,7 +36,7 @@ Last updated: 2026-12-09. Detailed history lives in `docs/progress.md`; this is 
    - The worldmap gets tropical music, ruins, and a tower.
    - Engine fix: the scripting call `load_level()` used to crash every time.
    - Floating decals in the first draft were fixed. Nolok's note is now pinned onto the signpost (`6e72c11`). The signpost fix was checked on screen at 1280x720 in batch C.
-6. **Retro Vault, batch C** (hash pending)
+6. **Retro Vault, batch C** (`25dc96c`)
    - A gated bonus world of four short levels, an intro and an outro, from existing retro art, music and sounds.
    - Unlocks after the World 3 finale; the Contrib menu shows a lock and a hint until then.
    - Small engine change (`World::is_unlocked`, `Savegame::is_level_solved`), unit-tested; also fixes a `--spawn-pos` crash.
