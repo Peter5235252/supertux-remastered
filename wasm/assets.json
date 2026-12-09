@@ -1,20 +1,20 @@
 {
- "build": "db8e8d1d258d",
+ "build": "50b52f44f039",
  "bulk": {
-  "files": 4560,
-  "rawSize": 85662642,
-  "size": 63503965,
-  "url": "bulk.7f9ebdb693.pack.gz"
+  "files": 4563,
+  "rawSize": 86042538,
+  "size": 63803530,
+  "url": "bulk.54d7360cc4.pack.gz"
  },
  "core": {
-  "files": 239,
-  "rawSize": 11453477,
-  "size": 9776412,
-  "url": "core.9ea19aec16.pack.gz"
+  "files": 240,
+  "rawSize": 11746654,
+  "size": 10110548,
+  "url": "core.aaa536e97c.pack.gz"
  },
  "js": {
   "size": 351916,
-  "url": "supertux2.4e322dc907.js"
+  "url": "supertux2.850b67af53.js"
  },
  "lazy": {
   "fonts/MapoBackpacking.ttf": {
@@ -196,10 +196,6 @@
   "images/background/misc/distortion/source/distortion_disp_big.png": {
    "size": 379407,
    "url": "lazy/images/background/misc/distortion/source/distortion_disp_big.1a5915e5f4.png"
-  },
-  "images/background/misc/moon_glow.png": {
-   "size": 424351,
-   "url": "lazy/images/background/misc/moon_glow.82b7fcfb2a.png"
   },
   "images/background/misc/oiltux.png": {
    "size": 1367847,
@@ -928,8 +924,8 @@
  },
  "version": 1,
  "wasm": {
-  "rawSize": 13278739,
-  "size": 3523661,
-  "url": "supertux2.093f01a891.wasm.gz"
+  "rawSize": 13282288,
+  "size": 3525469,
+  "url": "supertux2.b3d1b56904.wasm.gz"
  }
 }
