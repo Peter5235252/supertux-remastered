@@ -1,20 +1,20 @@
 {
- "build": "137ff2f357dd",
+ "build": "1f45447fccee",
  "bulk": {
   "files": 4582,
-  "rawSize": 86120547,
-  "size": 63814200,
-  "url": "bulk.858131b7e8.pack.gz"
+  "rawSize": 86126434,
+  "size": 63816285,
+  "url": "bulk.e63d0518d1.pack.gz"
  },
  "core": {
   "files": 240,
   "rawSize": 11748109,
-  "size": 10110952,
-  "url": "core.a52e6031ee.pack.gz"
+  "size": 10110951,
+  "url": "core.45c154da83.pack.gz"
  },
  "js": {
   "size": 351916,
-  "url": "supertux2.9a38e30edd.js"
+  "url": "supertux2.f1523a8500.js"
  },
  "lazy": {
   "fonts/MapoBackpacking.ttf": {
@@ -924,8 +924,8 @@
  },
  "version": 1,
  "wasm": {
-  "rawSize": 13287205,
-  "size": 3526670,
-  "url": "supertux2.5ae7c68f4a.wasm.gz"
+  "rawSize": 13428736,
+  "size": 3567297,
+  "url": "supertux2.6e51624dd9.wasm.gz"
  }
 }
