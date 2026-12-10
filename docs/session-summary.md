@@ -46,7 +46,7 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - 13 local achievements (offline, stored per profile in the config file), "???" while locked, with a small unlock toast that follows Reduce Flashes, captions and the high-contrast HUD.
    - Built on data the game already saves; the hooks in `player.cpp`, `badguy.cpp` and `game_session.cpp` only count events. Checked at 150% text scale.
    - It began as an unreviewed WIP commit (`c6b57b3`); it was reviewed, the Records layout was reworked, and it was verified headlessly (unit tests, smoke, both wasm renderers). No person has earned an achievement in play.
-8. **Museum, jukebox and gallery, batch D2** (hash pending)
+8. **Museum, jukebox and gallery, batch D2** (`00265da`)
    - A "Museum" submenu on the Records screen (kept off the main menu so it stays short) with two parts.
    - Jukebox: 52 tracks in six groups (Antarctic, Forest, Castle, Tropical, Misc, Retro), with titles and composers read from the `.music` files. A track unlocks once it has played in the game (stored per profile in the config file), the Retro tracks open with the Retro Vault, developer mode opens all, and locked ones read "???". In the browser build a track still downloading plays silence and shows "The band is warming up..." rather than stalling.
    - "Then and Now": six classic-versus-current pairs (Tux, Penny, coins, bonus blocks, Nolok's statue, the title screen) with short captions, drawn crisp at whole-number scales.

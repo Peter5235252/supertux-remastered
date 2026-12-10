@@ -274,7 +274,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: Museum, jukebox and gallery (batch D2) (Done)
 
-- `pending` A "Museum" submenu on the Records screen with a jukebox and a "Then and Now" gallery. No new art, music or sounds; no network.
+- `00265da` A "Museum" submenu on the Records screen with a jukebox and a "Then and Now" gallery. No new art, music or sounds; no network.
 - Where it sits: on the Records screen, between the world rows and "Achievements". It is a look-back screen like Records and Credits, it works with no save, and it keeps the main menu at its current length. The main menu was the alternative; it would add a ninth row for something most players open once.
 - Jukebox (`src/supertux/museum.*` for the data, `src/supertux/menu/museum_menu.*` for the screens): Museum, then Jukebox (six groups with "N of M"), then a track list per group. A group is the folder in `data/music/` (Antarctic, Forest, Castle, Tropical, Misc, Retro). Titles and composers are read from the `.music` descriptor (`title`, `authors`); 32 of the 52 descriptors have no title, so the file name is made readable ("forest_midday_alt" gives "Forest Midday Alt"), and 8 name no composer ("Composer unknown"). Unlocked tracks come first, by title; locked ones read "???" with a lock icon, and the help line under the menu says how to unlock them. Select a track to play it (the row turns to "Stop" in green) and select it again to stop. A "Now playing" block shows the title and "by <composer>". The music that was playing (the title music) returns when the last jukebox menu closes.
 - Which tracks are listed: the 52 tracks that a shipped level, worldmap or script plays, plus the invincibility theme (heard with a star). 20 descriptors in `data/music/` are played by nothing (for example `voc-*`, `salcon`, `jewels`, `battle_theme`, `halloween_1`); they are left out because a locked row nobody can ever unlock would be a tease. A unit test fails if a level starts using a track that is not in the catalog.
@@ -328,7 +328,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
 | 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
 | 3f59919 | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
-| pending | Post-Phase 7: Museum, jukebox and gallery (batch D2) |
+| 00265da | Post-Phase 7: Museum, jukebox and gallery (batch D2) |
 
 ## Open decisions for the owner
 
