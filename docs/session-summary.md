@@ -66,6 +66,10 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - Two World 3 levels, "Leaf It to Tux" (teaches wall-cling and wall-jump in safe pits) and "Canopy Clamber" (a remix with a secret alcove), on the worldmap before the finale; Records counts 7 World 3 levels. No engine change was needed (the move works and 42 shipped levels already use the tiles, but none teaches it).
    - Verified by bot runs, headless screenshots, 261 of 261 tests, smoke and both wasm renderers; not played by a person.
 
+12. **End-sequence fix** (hash pending)
+   - Tux walked in place after the finish pole: a stopped Tux froze the sector while his walk sprite kept animating. The sector now keeps updating so he stands (one small change in `GameSession::update`). World 3 `stoptux` triggers moved (one was behind an invisible wall); new data test.
+   - Verified by traces on six levels, 262 of 262 tests, smoke and both wasm renderers; not played by a person.
+
 ## What's next
 
 All planned batches are done. What is left is the owner decisions and playtests below, plus:

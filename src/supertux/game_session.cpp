@@ -719,23 +719,11 @@ GameSession::update(float dt_sec, const Controller& controller)
       m_currentsector->update(dt_sec);
 
     } else {
-      bool are_all_stopped = true;
-
-      for (const auto& player : players)
-      {
-        if (!(m_end_sequence->is_tux_stopped(player->get_id())
-            || player->get_ending_direction() == 0))
-        {
-          are_all_stopped = false;
-          break;
-        }
-      }
-
-      if (!are_all_stopped) {
-        m_currentsector->update(dt_sec);
-      } else {
-        m_end_sequence->update(dt_sec);
-      }
+      // Keep updating the sector after Tux has been stopped by a "stoptux" trigger, too. A frozen
+      // sector leaves his walk action set, so the walk cycle kept animating in place until the
+      // sequence ended. Without input he now slows down and stands. The EndSequence is a sector
+      // object, so its timer runs from this update (and it has no player-specific state to wait for).
+      m_currentsector->update(dt_sec);
     }
   }
 

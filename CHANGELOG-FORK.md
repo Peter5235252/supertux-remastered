@@ -1,5 +1,12 @@
 # Fork Changelog
 
+## 2026-12 — End-sequence fix
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Tux no longer walks in place after the finish pole.** Once a "stoptux" trigger stopped him, the game froze the whole sector, so his walk animation kept cycling until the level ended. The sector now keeps running and he stands. This affects every level, upstream ones slightly.
+- **World 3 end triggers:** "Leaf It to Tux" had its stop trigger behind an invisible wall; the other World 3 levels had it too far from the pole. Moved. A new data test guards this for the fork's levels.
+
 ## 2026-12 — Wall-jump levels (batch E)
 
 Details are in [docs/progress.md](docs/progress.md).

@@ -440,3 +440,13 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 - Leftovers from the upstream tree: `tools/upload_supertux_wiki.sh` (uploads to the upstream wiki) and the `external/shared-modules` submodule (Flathub modules; Flatpak was removed). Delete if unwanted.
 - Refresh the private "SuperTux Remastered WebGPU preview" artifact; the staging scripts did not survive the session (see [session-summary.md](session-summary.md)).
 | 1c8f910 | Post-Phase 7: wall-jump levels (batch E): Leaf It to Tux and Canopy Clamber in World 3, worldmap and Records hookup, data test |
+
+## Post-Phase 7: end-sequence fix (Done, hash pending)
+
+- **Symptom:** after the finish pole Tux walked in place until the level ended, in every new level (worst in the Retro Vault and Menagerie).
+- **Cause (engine):** once a `stoptux` trigger stopped Tux, `GameSession::update` stopped updating the sector. His walk action stayed set and the sprite kept animating from the game clock, so he walked in place for the rest of the 7.3 s end-sequence timer. The new levels put `stoptux` close to the pole (96 to 288 px against about 736 in World 1 and 2), so the frozen phase was long. Traced on `cold_feet`: stopped at tick 60, then `small-walk-right` with constant x for about 400 ticks.
+- **Fix:** the "all stopped" branch now keeps updating the sector (the `EndSequence` is a sector object, so its timer still runs). With no input Tux slows down and stands. Verified headlessly on `cold_feet`, `chilly_embers`, `eyes_on_the_prize`, `canopy_clamber`, `leaf_it_to_tux` and World 1 `welcome_antarctica`: all end in `small-stand-right`, slide at most about 50 px past `stoptux` (inside the edge wall) and the level exits on the timer.
+- **Data (earlier, e69c796):** `leaf_it_to_tux` had `stoptux` past the sector width and behind an invisible wall; the other five World 3 levels had it 1280 px past the pole, more than Tux walks before the timer. All moved to the pole plus 736 px (leaf) or in line with the others. New test `LevelDataTest.endsequence_leads_to_reachable_stoptux` covers World 3, Retro Vault and Menagerie.
+- Fireworks sequence: its controller presses Jump until stopped; it now also keeps animating after a stop. Multiplayer: the all-players-stopped wait is gone, a stopped player stands while others finish walking.
+- Not played by a person; WASM runs were smoke only (default and WebGL2), no in-browser playthrough of the end.
+
