@@ -27,6 +27,7 @@
 #include "audio/sound_file.hpp"
 #include "audio/stream_sound_source.hpp"
 #include "port/web_assets.hpp"
+#include "supertux/museum.hpp"
 #include "util/log.hpp"
 
 SoundManager::SoundManager() :
@@ -319,6 +320,7 @@ SoundManager::play_music(const std::string& filename, float fadetime)
     m_music_source.reset();
     return;
   }
+  museum::note_music_played(filename); // unlocks the track in the Museum's jukebox
 
 #ifdef __EMSCRIPTEN__
   // The browser build fetches tracks on first use. Do not stall the frame loop

@@ -460,6 +460,10 @@ Config::load()
   if (config_mapping.get("achievements", achievements_section))
     achievements::read_store(*achievements_section, achievements);
 
+  std::optional<ReaderCollection> museum_section;
+  if (config_mapping.get("museum", museum_section))
+    museum::read_store(*museum_section, museum_heard);
+
   check_values();
   m_initial = false;
 }
@@ -651,6 +655,10 @@ Config::save()
   writer.start_list("achievements");
   achievements::write_store(writer, achievements);
   writer.end_list("achievements");
+
+  writer.start_list("museum");
+  museum::write_store(writer, museum_heard);
+  writer.end_list("museum");
 
   writer.start_list("editor");
   {

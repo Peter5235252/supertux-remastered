@@ -21,6 +21,7 @@
 
 #include "gui/menu_item.hpp"
 #include "gui/menu_manager.hpp"
+#include "supertux/menu/museum_menu.hpp"
 #include "supertux/achievements.hpp"
 #include "supertux/colorscheme.hpp"
 #include "supertux/gameconfig.hpp"
@@ -398,6 +399,7 @@ RecordsMenu::RecordsMenu() :
                                      fmt::format(fmt::runtime(_("{} coins, {} secrets, {} Tux Dolls")),
                                                  total.coins, total.secrets, m_data->tuxdolls),
                                      ColorScheme::Menu::inactive_color, -1, true));
+  add_entry(MNID_MUSEUM, _("Museum"));
   add_entry(MNID_ACHIEVEMENTS,
             fmt::format(fmt::runtime(_("Achievements ({} of {})")), achievements::unlocked_count(), static_cast<int>(achievements::COUNT)));
   add_hl();
@@ -413,6 +415,8 @@ RecordsMenu::menu_action(MenuItem& item)
   const int id = item.get_id();
   if (id == MNID_ACHIEVEMENTS)
     MenuManager::instance().push_menu(std::make_unique<AchievementsMenu>());
+  else if (id == MNID_MUSEUM)
+    MenuManager::instance().push_menu(std::make_unique<MuseumMenu>(!m_data->vault_locked));
   else if (id >= 0 && static_cast<size_t>(id) < m_data->worlds.size())
     MenuManager::instance().push_menu(std::make_unique<RecordsWorldMenu>(m_data->worlds[static_cast<size_t>(id)]));
 }

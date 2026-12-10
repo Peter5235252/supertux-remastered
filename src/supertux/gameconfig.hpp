@@ -25,6 +25,7 @@
 #include "math/size.hpp"
 #include "math/vector.hpp"
 #include "supertux/achievements.hpp"
+#include "supertux/museum.hpp"
 #include "video/drawing_context.hpp"
 #include "video/video_system.hpp"
 
@@ -167,6 +168,8 @@ public:
 
   /** Unlocked achievements and their counters, per profile (see supertux/achievements.hpp). */
   achievements::Store achievements;
+  /** Jukebox tracks heard, per profile (see supertux/museum.hpp). */
+  museum::Store museum_heard;
 
   bool developer_mode;
   bool christmas_mode;

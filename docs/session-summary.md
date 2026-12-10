@@ -1,4 +1,4 @@
-# Session summary: loading, redesign, CI, the remaster identity, and the records screen
+# Session summary: loading, redesign, CI, the remaster identity, the records screen, and the museum
 
 Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is the short version.
 
@@ -46,18 +46,23 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - 13 local achievements (offline, stored per profile in the config file), "???" while locked, with a small unlock toast that follows Reduce Flashes, captions and the high-contrast HUD.
    - Built on data the game already saves; the hooks in `player.cpp`, `badguy.cpp` and `game_session.cpp` only count events. Checked at 150% text scale.
    - It began as an unreviewed WIP commit (`c6b57b3`); it was reviewed, the Records layout was reworked, and it was verified headlessly (unit tests, smoke, both wasm renderers). No person has earned an achievement in play.
+8. **Museum, jukebox and gallery, batch D2** (hash pending)
+   - A "Museum" submenu on the Records screen (kept off the main menu so it stays short) with two parts.
+   - Jukebox: 52 tracks in six groups (Antarctic, Forest, Castle, Tropical, Misc, Retro), with titles and composers read from the `.music` files. A track unlocks once it has played in the game (stored per profile in the config file), the Retro tracks open with the Retro Vault, developer mode opens all, and locked ones read "???". In the browser build a track still downloading plays silence and shows "The band is warming up..." rather than stalling.
+   - "Then and Now": six classic-versus-current pairs (Tux, Penny, coins, bonus blocks, Nolok's statue, the title screen) with short captions, drawn crisp at whole-number scales.
+   - Existing art, music and sounds only. Checked at 150% text, High Contrast, with seeded progress and in developer mode; unit-tested (224 of 224), smoke and both wasm renderers pass. It was not played by a person, and the browser jukebox was not opened by hand.
 
-## What's next (after D1)
+## What's next (after D2)
 
-1. **Batch D2:** a museum or jukebox menu (old and new sprites, the retro music).
-2. **Batch D3:** levels for the 12 enemies placed in no level (dart, ghostflame, iceflame, mole_rock, root, ispy, spidermite, poisonivy, and others).
-3. **Batch D4:** finishing the Santa hat and Tux recolor stubs in `player.cpp`.
-4. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
+1. **Batch D3:** levels for the 12 enemies placed in no level (dart, ghostflame, iceflame, mole_rock, root, ispy, spidermite, poisonivy, and others).
+2. **Batch D4:** finishing the Santa hat and Tux recolor stubs in `player.cpp`.
+3. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
 
 ## Owner decisions still open
 
 - **Playtesting:** play World 3, its levels and the AI-written story text. Decide whether "Nolok flees, then credits" is the ending you want.
 - **Feel:** coin drain (now 1 per second), the 1100 px/s fall cap, and ice friction.
+- **Museum:** playtest the jukebox and read the text. Decide whether the 20 tracks no level plays (for example `voc-*`, `salcon`, `jewels`, `battle_theme`, `halloween_1`) should get an unlock rule instead of being left out, whether the title music counting as heard on the first launch is right, and whether the Museum should also have a main menu entry.
 - **Records and achievements:** playtest them and read the text; decide whether "Records" stays in the main menu, and whether achievements should reset with a savegame (they live in the config file, per profile).
 - **World 4:** build it, keep it hidden, or delete it.
 - **Windows installer name:** it still says "SuperTux", because changing it could break upgrading over an existing install.

@@ -94,6 +94,8 @@ public:
 
   inline bool is_audio_enabled() const { return m_device != nullptr && m_context != nullptr; }
   inline const std::string& get_current_music() const { return m_current_music; }
+  /** True while the browser build is still fetching the current track (it plays silence until it arrives). */
+  inline bool is_music_pending() const { return !m_pending_music.empty(); }
   void update();
 
   /** Tell soundmanager to call update() for stream_sound_source. */

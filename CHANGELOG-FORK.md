@@ -1,5 +1,30 @@
 # Fork Changelog
 
+## 2026-12 — Museum, jukebox and gallery (batch D2)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Museum:** a new "Museum" entry on the Records screen (Records, then Museum). It is a look-back
+  screen like Records, so it sits there and keeps the main menu short.
+- **Jukebox:** 52 of the game's tracks, grouped as Antarctic, Forest, Castle, Tropical, Misc and
+  Retro. Titles and composers come from the `.music` files. Select a track to play it and select it
+  again to stop; the title music comes back when you leave. A track unlocks once you have heard it
+  in the game, and locked ones read "???" with a lock. The Retro tracks unlock with the Retro Vault,
+  and developer mode unlocks everything. Heard tracks are stored in your config file, per profile
+  (nothing goes online). In the browser build a track that has not arrived yet plays silence and
+  shows "The band is warming up..." instead of freezing the menu.
+- **Then and Now:** six side-by-side pairs of classic and current art (Tux, Penny, coins, bonus
+  blocks, Nolok's statue, the title screen), each with a short caption. Next, Previous, Left and
+  Right turn the page. Pixel art is drawn at a whole-number scale with no smoothing.
+- **Accessibility:** all text follows the text scale setting (checked at 150%); High Contrast
+  makes locked rows and the image plates stronger; keyboard and gamepad navigation work. The
+  captions option covers narration only, so music changes are shown by the on-screen "Now playing"
+  line instead.
+- **Under the hood:** `SoundManager::play_music` notes each track that starts (jukebox previews are
+  not counted). Unit tests cover the catalog (checked against the shipped levels and music files),
+  the unlock rule, the descriptor reader, the config round trip and the gallery pairs.
+- The new text is AI-written; see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — Records, Tux Doll shelf, achievements (batch D1)
 
 Details are in [docs/progress.md](docs/progress.md).
