@@ -57,7 +57,7 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - Adds a Records row (and a locked row), the "Meet the Creatures" achievement (14 total) and six data tests.
    - Verified headlessly (231 of 231 tests, native smoke, both wasm renderers); not played through by a person. `root` is not placed (it needs a root sapling).
 
-10. **Santa hat and Tux colors, batch D4** (hash pending)
+10. **Santa hat and Tux colors, batch D4** (`fafe42a`)
    - Tux wears a Santa hat (Dec 6 to 31 by default, or Always or Never) that follows his frames, and a palette of Tux colors: two free, others from achievements, the story and the Retro Vault. A new Wardrobe screen under Records; saved per profile.
    - Colors are recolored on the CPU at texture load, so every renderer matches; they apply to plain Tux only, so power-up cues stay clear. Existing art only.
    - Verified headlessly (260 of 260 tests, smoke, both wasm renderers, zoomed screenshots of each state); not played by a person.
