@@ -289,7 +289,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: Nolok's Menagerie (batch D3) (Done)
 
-- `pending` A second gated bonus world, "Nolok's Menagerie" (`data/levels/menagerie/`), that gives the original team's never-used enemies a home. Four short levels, an intro, an outro and a worldmap, built only from existing art, music and sounds (castle tiles, the ice and forest castle backgrounds, tracks already in the museum catalog).
+- `e405c1f` A second gated bonus world, "Nolok's Menagerie" (`data/levels/menagerie/`), that gives the original team's never-used enemies a home. Four short levels, an intro, an outro and a worldmap, built only from existing art, music and sounds (castle tiles, the ice and forest castle backgrounds, tracks already in the museum catalog).
 - Levels: `chilly_embers` (ice and ghost flames orbiting over a castle floor; a fire flower and firegrow blocks come first, because ice flames die to fireballs and ghost flames are immune), `bullseye_hall` (cannon dispensers firing darts, plus a treasure ledge of heavy coins), `pebble_dash` (floor-level "rock vents" that pop `mole_rock` up and down, each marked by a crack decal), `eyes_on_the_prize` (a wall-mounted `ispy` that wakes a named cannon when it spots Tux; cover walls block both sight and darts; heavy coins at the end). Each level teaches its enemy with info blocks and a safe stretch first.
 - Placed: ice flame, ghost flame (as `flame` types), dart (inside cannon dispensers), mole_rock (inside point dispensers), heavycoin, ispy. Not placed: `root`, a one-shot that fires when Tux is 1280 px away, so it only makes sense as a child of `root_sapling` (already in World 2). The legacy aliases `ghostflame`, `iceflame`, `spidermite` (tarantula, in bonus1), `poisonivy` (viciousivy, in World 2), `skullyhop` and `icecrusher` are not placed under those names.
 - Unlocking: the same rule as the Retro Vault (`unlock-worldmap "/levels/world3/worldmap.stwm"`, `unlock-level "nolok_finale.stl"`), so it opens when the story is finished. A rule such as "finish the Retro Vault first" would need the world rule to read another world's savegame, which means engine changes; story-only keeps one rule for both bonus worlds.
@@ -342,7 +342,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
 | 3f59919 | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
 | 00265da | Post-Phase 7: Museum, jukebox and gallery (batch D2) |
-| pending | Post-Phase 7: Nolok's Menagerie (batch D3): four levels for the unused enemies, story-gated unlock, Records row, achievement, tests |
+| e405c1f | Post-Phase 7: Nolok's Menagerie (batch D3): four levels for the unused enemies, story-gated unlock, Records row, achievement, tests |
 
 ## Open decisions for the owner
 
