@@ -274,7 +274,7 @@
       (sequence "stoptux")
       (width 64)
       (height 1536)
-      (x 3680)
+      (x 3136)
       (y 0)
     )
     (tilemap

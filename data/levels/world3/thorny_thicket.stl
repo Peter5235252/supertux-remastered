@@ -302,7 +302,7 @@
       (sequence "stoptux")
       (width 64)
       (height 1024)
-      (x 7520)
+      (x 6976)
       (y 0)
     )
     (spawnpoint
