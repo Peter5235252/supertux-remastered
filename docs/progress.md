@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-10. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign, the post-Phase 7 remaster identity (batch A), the post-Phase 7 World 3 story and finale (batch B), the post-Phase 7 Retro Vault (batch C) the post-Phase 7 records, Tux Doll shelf and achievements (batch D1) and the post-Phase 7 Museum, jukebox and gallery (batch D2) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-10. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign, the post-Phase 7 remaster identity (batch A), the post-Phase 7 World 3 story and finale (batch B), the post-Phase 7 Retro Vault (batch C) the post-Phase 7 records, Tux Doll shelf and achievements (batch D1) and the post-Phase 7 Museum, jukebox and gallery (batch D2) and the post-Phase 7 Nolok's Menagerie (batch D3) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -287,6 +287,19 @@ Session handoff: [session-summary.md](session-summary.md).
 - Verification (headless: Xvfb, lavapipe, headless Chromium): `native`, `test-build` (224 of 224 ctest tests pass), `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL2 `wasm-smoke` all pass, with no `[assets] waiting` line. Screenshots (native, 1280x720) of the Museum, the jukebox on a fresh profile and with seeded progress, a track playing, the retro group in developer mode, all six gallery pages, 150% text scale and High Contrast were checked and the layout was iterated (bottom-aligned sprites, integer scale, 150% height).
 - Not verified: no person played a level and then opened the jukebox; unlocking by play is covered by unit tests and the seeded configs, not a played level. The browser jukebox (silence until a lazy track arrives) and the gallery were not opened in the browser, only the first frame; the "arrives later" path is the existing, already-tested sound manager path. Audio was a null device, so nobody listened.
 
+## Post-Phase 7: Nolok's Menagerie (batch D3) (Done)
+
+- `pending` A second gated bonus world, "Nolok's Menagerie" (`data/levels/menagerie/`), that gives the original team's never-used enemies a home. Four short levels, an intro, an outro and a worldmap, built only from existing art, music and sounds (castle tiles, the ice and forest castle backgrounds, tracks already in the museum catalog).
+- Levels: `chilly_embers` (ice and ghost flames orbiting over a castle floor; a fire flower and firegrow blocks come first, because ice flames die to fireballs and ghost flames are immune), `bullseye_hall` (cannon dispensers firing darts, plus a treasure ledge of heavy coins), `pebble_dash` (floor-level "rock vents" that pop `mole_rock` up and down, each marked by a crack decal), `eyes_on_the_prize` (a wall-mounted `ispy` that wakes a named cannon when it spots Tux; cover walls block both sight and darts; heavy coins at the end). Each level teaches its enemy with info blocks and a safe stretch first.
+- Placed: ice flame, ghost flame (as `flame` types), dart (inside cannon dispensers), mole_rock (inside point dispensers), heavycoin, ispy. Not placed: `root`, a one-shot that fires when Tux is 1280 px away, so it only makes sense as a child of `root_sapling` (already in World 2). The legacy aliases `ghostflame`, `iceflame`, `spidermite` (tarantula, in bonus1), `poisonivy` (viciousivy, in World 2), `skullyhop` and `icecrusher` are not placed under those names.
+- Unlocking: the same rule as the Retro Vault (`unlock-worldmap "/levels/world3/worldmap.stwm"`, `unlock-level "nolok_finale.stl"`), so it opens when the story is finished. A rule such as "finish the Retro Vault first" would need the world rule to read another world's savegame, which means engine changes; story-only keeps one rule for both bonus worlds.
+- Records: the Menagerie has a row like the other worlds. While it is locked it shows one extra row, "Finish the story to unlock" (`records::Data::locked_titles`, `records_menu.cpp`).
+- Achievement: "Meet the Creatures" (finish every level in the Menagerie, cutscenes excluded), the 14th local achievement.
+- Tests: `tests/unit/data_references_test.cpp` has six Menagerie tests (gated world, worldmap nodes, levels parse and have a goal, every asset exists, the unused creatures are all placed, ispy scripts name real cannons); `tests/unit/achievements_test.cpp` covers the new achievement.
+- Strings: `data/locale/messages.pot` regenerated with only the global block of `makepot.sh`; `data/levels/menagerie/messages.pot` is new.
+- Verification (headless: Xvfb, lavapipe, headless Chromium): `native`, `test-build` (231 of 231 ctest tests pass), `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL2 `wasm-smoke` all pass. Every level was screenshotted at several x positions and checked for floating objects; the locked and unlocked Contrib menu, the worldmap, intro and title beat were screenshotted and the world was launched from the menu; the end sequence was run.
+- Not verified: no person or bot played any level start to finish. Fairness rests on jump-distance reasoning (jumps of at most 3 tiles against about 4.2 to 5.2 available, a continuous floor, no pits) and behavior prototypes (dart height against big and small Tux, rock-vent period of 1.7 to 2.5 s against 0.8 s of airtime). The Records screen with the new rows was covered by code and tests, not a screenshot.
+
 ## Commit log
 
 | Commit | What |
@@ -329,6 +342,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
 | 3f59919 | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
 | 00265da | Post-Phase 7: Museum, jukebox and gallery (batch D2) |
+| pending | Post-Phase 7: Nolok's Menagerie (batch D3): four levels for the unused enemies, story-gated unlock, Records row, achievement, tests |
 
 ## Open decisions for the owner
 

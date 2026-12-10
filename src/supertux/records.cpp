@@ -51,6 +51,7 @@ const WorldSpec WORLD_SPECS[] = {
   {"bonus1", "bonus1"},
   {"revenge_in_redmond", "revenge_in_redmond"},
   {"retro_vault", "retro_vault"},
+  {"menagerie", "menagerie"},
 };
 
 /** Level files are read down to the second nesting level only: the name and the
@@ -282,11 +283,11 @@ load()
 
   for (const WorldSpec& spec : WORLD_SPECS)
   {
-    if (std::string(spec.dir) == "retro_vault")
+    if (std::string(spec.dir) == "retro_vault" || std::string(spec.dir) == "menagerie")
     {
       // Same rule as the Contrib menu: open after the story level it waits for
       // (and enough Tux Dolls); developer mode opens everything.
-      auto world = World::from_directory("levels/retro_vault");
+      auto world = World::from_directory(std::string("levels/") + spec.dir);
       bool open = true;
       if (!g_config->developer_mode)
       {
@@ -298,8 +299,13 @@ load()
       }
       if (!open)
       {
-        data.vault_locked = true;
-        data.vault_title = world->get_title();
+        if (std::string(spec.dir) == "retro_vault")
+        {
+          data.vault_locked = true;
+          data.vault_title = world->get_title();
+        }
+        else
+          data.locked_titles.push_back(world->get_title());
         continue;
       }
     }

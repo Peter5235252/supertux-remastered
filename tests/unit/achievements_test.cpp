@@ -128,6 +128,7 @@ TEST(AchievementsTest, each_flag_unlocks_only_its_own_achievement)
     {FISHCRUMBS, &Progress::found_fishcrumbs},
     {VAULT_VISITOR, &Progress::entered_vault},
     {VAULT_FINISHED, &Progress::finished_vault},
+    {MENAGERIE_FINISHED, &Progress::finished_menagerie},
   };
   for (const Case& c : cases)
   {
@@ -237,6 +238,17 @@ TEST(AchievementsTest, retro_vault_visit_and_finish)
 
   Progress done = progress_from_records(vault(true, true, true), {});
   EXPECT_TRUE(done.finished_vault);
+}
+
+TEST(AchievementsTest, menagerie_is_finished_when_every_level_is_solved)
+{
+  auto zoo = [](bool intro, bool l1, bool l2) {
+    return std::vector<records::WorldRecord>{world("menagerie", {
+      cutscene("intro.stl", intro), lvl("a.stl", l1), lvl("b.stl", l2)})};
+  };
+  EXPECT_FALSE(progress_from_records(zoo(false, false, false), {}).finished_menagerie);
+  EXPECT_FALSE(progress_from_records(zoo(true, true, false), {}).finished_menagerie);
+  EXPECT_TRUE(progress_from_records(zoo(true, true, true), {}).finished_menagerie);
 }
 
 TEST(AchievementsTest, coin_progress_is_the_larger_of_counter_and_savegame_sum)

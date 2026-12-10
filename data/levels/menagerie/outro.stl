@@ -1,0 +1,61 @@
+(supertux-level
+  (version 3)
+  (name (_ "Come Again Soon"))
+  (author "SuperTux Remastered")
+  (license "CC-BY-SA 4.0 International")
+  (allow-item-pocket "off")
+  (icon "")
+  (icon-locked "")
+  (statistics
+    (enable-coins #f)
+    (enable-badguys #f)
+    (enable-secrets #f)
+  )
+  (sector
+    (name "main")
+    (init-script "import(\"levels/menagerie/outro.nut\");\n\nText.set_anchor_point(7);\nText.set_anchor_offset(0, -120);\n\ntrigger_state(\"start\");")
+    (ambient-light
+      (color 0.6 0.65 0.9)
+    )
+    (background
+      (color 1 1 1)
+      (speed 0)
+      (image "/images/background/misc/skybox_storm.png")
+      (z-pos -240)
+    )
+    (background
+      (color 0.6 0.6 0.7)
+      (speed 0.7)
+      (image-top "/images/background/castle/ice_castle.png")
+      (image "/images/background/castle/ice_castle.png")
+      (image-bottom "/images/background/castle/ice_castle.png")
+      (z-pos -230)
+    )
+    (camera
+      (name "Camera")
+      (mode "normal")
+    )
+    (music
+      (file "/music/castle/icecastle.music")
+    )
+    (spawnpoint
+      (name "main")
+      (x 448)
+      (y 448)
+    )
+    (decal
+      (z-pos 10)
+      (sprite "/images/decal/misc/nolok-statue-big.png")
+      (x 448)
+      (y 256)
+    )
+    (tilemap
+      (solid #t)
+      (z-pos 0)
+      (name "terrain")
+      (width 30)
+      (height 20)
+      (tiles -450 0 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4569 4555 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 -2 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 -2 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 -2 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565 4566 4565)
+    )
+  )
+)

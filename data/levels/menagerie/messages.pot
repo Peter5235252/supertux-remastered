@@ -1,0 +1,190 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the SuperTux package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: SuperTux remastered\n"
+"Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
+"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=CHARSET\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: data/levels/menagerie/bullseye_hall.stl:3
+msgid "Bullseye Hall"
+msgstr ""
+
+#: data/levels/menagerie/bullseye_hall.stl:62
+msgid ""
+"Darts! The castle's old dart traps never got a level, so here are their "
+"little arrows. A cannon pops one off every few seconds, right at head "
+"height. Duck, hop, or just wait. Cannons are solid, so a cannon is a fine "
+"step."
+msgstr ""
+
+#: data/levels/menagerie/bullseye_hall.stl:99
+msgid ""
+"Two cannons now, facing each other across the hall. The darts cross in the "
+"middle like polite strangers. Hop up on a cannon top to stay out of the way: "
+"darts fly below your feet there."
+msgstr ""
+
+#: data/levels/menagerie/bullseye_hall.stl:151
+msgid ""
+"Heavy coins! Regular coins float on air. These ones are heavy, so they fall, "
+"bounce, and roll about. Catch them before they wander off."
+msgstr ""
+
+#: data/levels/menagerie/chilly_embers.stl:3
+msgid "Chilly Embers"
+msgstr ""
+
+#: data/levels/menagerie/chilly_embers.stl:62
+msgid ""
+"Meet the ice flame. It circles one spot forever, like a very cold clock "
+"hand. Touching it hurts, but a fireball melts it right down. There is a fire "
+"flower just ahead, so help yourself."
+msgstr ""
+
+#: data/levels/menagerie/chilly_embers.stl:106
+msgid ""
+"Ghost flames are the ice flame's spooky cousins. Fireballs pass right "
+"through them, so no melting. Watch the circle, wait for the gap, then scoot."
+msgstr ""
+
+#: data/levels/menagerie/chilly_embers.stl:143
+msgid ""
+"Both kinds at once! Take your time: the flames never get tired, but you can "
+"rest here. A spare fire flower is up in the blocks."
+msgstr ""
+
+#: data/levels/menagerie/eyes_on_the_prize.stl:3
+msgid "Eyes on the Prize"
+msgstr ""
+
+#: data/levels/menagerie/eyes_on_the_prize.stl:62
+msgid ""
+"Meet Ispy, the wall's most dedicated employee. When he spots you, an alarm "
+"trips and the nearby cannon fires. He only looks straight ahead, so duck "
+"behind a wall to be out of sight. Walls stop darts too."
+msgstr ""
+
+#: data/levels/menagerie/eyes_on_the_prize.stl:102
+msgid ""
+"One down. Ispy number two works the next hall, and he brought a friend: the "
+"cannon. Same rules: stay out of sight, or stay fast."
+msgstr ""
+
+#: data/levels/menagerie/eyes_on_the_prize.stl:146
+msgid ""
+"Eyes on the prize! The heavy coins ahead are yours. Ispy has seen worse."
+msgstr ""
+
+#: data/levels/menagerie/info:2 data/levels/menagerie/scripts_intro.txt:2
+#: data/levels/menagerie/worldmap.stwm:3
+msgid "Nolok's Menagerie"
+msgstr ""
+
+#: data/levels/menagerie/info:3
+msgid ""
+"Creatures the original team drew, coded and then never gave a level to: cold "
+"flames, darts, hopping rocks and a wall-mounted spy. Four short rooms in "
+"Nolok's castle. Unlocks after the story."
+msgstr ""
+
+#: data/levels/menagerie/intro.stl:3
+msgid "Into the Menagerie"
+msgstr ""
+
+#: data/levels/menagerie/intro.txt:4
+msgid ""
+"-Nolok's Menagerie\n"
+"\t\n"
+"\tPenny is safe, and the credits have rolled.\n"
+"\tTime for a little housekeeping.\n"
+"\t\n"
+"\tOver the years, the original SuperTux team\n"
+"\tdrew, coded and sound-checked a whole zoo\n"
+"\tof creatures that never got a level of their own.\n"
+"\tFlames that glow cold. Rocks with no one to throw them.\n"
+"\tDarts. A spy built into the wall.\n"
+"\tThey sat in the game files, patiently waiting.\n"
+"\t\n"
+"\tNolok found them, gave them a roof,\n"
+"\tand put them to work in four short rooms.\n"
+"\tEach creature is introduced politely\n"
+"\tbefore it asks anything of you.\n"
+"\t\n"
+"\tTake your time. Nobody is in a hurry here.\n"
+"\tThese guys have waited years.\n"
+"\t\n"
+"\tThank you, original SuperTux team,\n"
+"\tfor every creature, even the shy ones.\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"*Say hi, and watch your step!"
+msgstr ""
+
+#: data/levels/menagerie/outro.stl:3
+msgid "Come Again Soon"
+msgstr ""
+
+#: data/levels/menagerie/outro.txt:4
+msgid ""
+"-Everyone Has Been Met!\n"
+"\t\n"
+"\tThat is the whole menagerie:\n"
+"\ttwo flames, one cannon crew,\n"
+"\ta handful of hopping rocks,\n"
+"\tone very watchful eye\n"
+"\tand a pile of coins heavy enough to fall.\n"
+"\t\n"
+"\tNot one of them is a villain, really.\n"
+"\tThey were just waiting for someone\n"
+"\tto come and say hello.\n"
+"\t\n"
+"\tEvery creature in here was made\n"
+"\tby the original SuperTux team.\n"
+"\tThis little zoo was set up with care\n"
+"\tby the SuperTux Remastered project,\n"
+"\twith a little help from an AI.\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"\t\n"
+"*Thanks for stopping by, Tux!"
+msgstr ""
+
+#: data/levels/menagerie/pebble_dash.stl:3
+msgid "Pebble Dash"
+msgstr ""
+
+#: data/levels/menagerie/pebble_dash.stl:62
+msgid ""
+"Rock vents! The original moles used to throw these pebbles, but the moles "
+"never showed up, so the rocks hop out of the floor on their own. Each rock "
+"pops up, falls back, and vanishes. Wait for it to land, then step through."
+msgstr ""
+
+#: data/levels/menagerie/pebble_dash.stl:101
+msgid ""
+"Two vents, two rhythms. They are a little out of step on purpose. Find the "
+"beat, or hop clean over the top."
+msgstr ""
+
+#: data/levels/menagerie/pebble_dash.stl:169
+msgid ""
+"Last set: three vents in a row. The ledge back there is a shortcut for the "
+"cautious, and the coins up top are a thank-you for being cautious."
+msgstr ""

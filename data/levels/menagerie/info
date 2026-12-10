@@ -1,0 +1,9 @@
+(supertux-level-subset
+  (title (_ "Nolok's Menagerie"))
+  (description (_ "Creatures the original team drew, coded and then never gave a level to: cold flames, darts, hopping rocks and a wall-mounted spy. Four short rooms in Nolok's castle. Unlocks after the story."))
+  (levelset #f)
+  (contrib-type "official")
+  (hide-from-contribs #f)
+  (unlock-worldmap "/levels/world3/worldmap.stwm")
+  (unlock-level "nolok_finale.stl")
+)

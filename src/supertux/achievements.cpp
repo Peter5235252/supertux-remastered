@@ -51,6 +51,7 @@ const char* const KEYS[COUNT] = {
   "vault_visitor",
   "vault_finished",
   "fishcrumbs",
+  "menagerie_finished",
 };
 
 bool level_solved(const std::vector<records::WorldRecord>& worlds, const char* world, const char* file)
@@ -97,6 +98,7 @@ is_met(Id id, const Progress& p)
     case VAULT_VISITOR: return p.entered_vault;
     case VAULT_FINISHED: return p.finished_vault;
     case FISHCRUMBS: return p.found_fishcrumbs;
+    case MENAGERIE_FINISHED: return p.finished_menagerie;
     case COUNT: break;
   }
   return false;
@@ -148,6 +150,12 @@ progress_from_records(const std::vector<records::WorldRecord>& worlds, const Cou
         p.entered_vault = true;
     const records::Summary s = records::summarize(*vault);
     p.finished_vault = s.levels > 0 && s.solved == s.levels;
+  }
+
+  if (const records::WorldRecord* zoo = records::find_world(worlds, "menagerie"))
+  {
+    const records::Summary s = records::summarize(*zoo);
+    p.finished_menagerie = s.levels > 0 && s.solved == s.levels;
   }
 
   p.counters.coins = std::max(counters.coins, records::summarize(worlds).coins);
@@ -241,6 +249,11 @@ definition(Id id)
       d.title = _("Smells Fishy");
       d.description = _("Find Penny's fishcrumbs in the tropics. Clever girl.");
       d.hint = _("Look for something fishy in the jungle.");
+      break;
+    case MENAGERIE_FINISHED:
+      d.title = _("Meet the Creatures");
+      d.description = _("Finish every level in Nolok's Menagerie. Say hi to the shy ones.");
+      d.hint = _("A second bonus world opens for those who finish the story.");
       break;
     case COUNT:
       break;

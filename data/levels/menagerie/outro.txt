@@ -1,0 +1,27 @@
+(supertux-text
+  (background "misc/skybox_storm.png")
+  (music "music/castle/icecastle.music")
+  (text (_ "-Everyone Has Been Met!
+	
+	That is the whole menagerie:
+	two flames, one cannon crew,
+	a handful of hopping rocks,
+	one very watchful eye
+	and a pile of coins heavy enough to fall.
+	
+	Not one of them is a villain, really.
+	They were just waiting for someone
+	to come and say hello.
+	
+	Every creature in here was made
+	by the original SuperTux team.
+	This little zoo was set up with care
+	by the SuperTux Remastered project,
+	with a little help from an AI.
+	
+	
+	
+	
+	
+*Thanks for stopping by, Tux!"))
+)

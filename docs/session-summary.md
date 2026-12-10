@@ -52,11 +52,15 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - "Then and Now": six classic-versus-current pairs (Tux, Penny, coins, bonus blocks, Nolok's statue, the title screen) with short captions, drawn crisp at whole-number scales.
    - Existing art, music and sounds only. Checked at 150% text, High Contrast, with seeded progress and in developer mode; unit-tested (224 of 224), smoke and both wasm renderers pass. It was not played by a person, and the browser jukebox was not opened by hand.
 
-## What's next (after D2)
+9. **Nolok's Menagerie, batch D3** (hash pending)
+   - A second gated bonus world of four short levels, an intro and an outro, spotlighting ice and ghost flames, darts, hopping rocks, heavy coins and the wall-mounted spy; unlocks with the story, like the Retro Vault.
+   - Adds a Records row (and a locked row), the "Meet the Creatures" achievement (14 total) and six data tests.
+   - Verified headlessly (231 of 231 tests, native smoke, both wasm renderers); not played through by a person. `root` is not placed (it needs a root sapling).
 
-1. **Batch D3:** levels for the 12 enemies placed in no level (dart, ghostflame, iceflame, mole_rock, root, ispy, spidermite, poisonivy, and others).
-2. **Batch D4:** finishing the Santa hat and Tux recolor stubs in `player.cpp`.
-3. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
+## What's next (after D3)
+
+1. **Batch D4:** finishing the Santa hat and Tux recolor stubs in `player.cpp`.
+2. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
 
 ## Owner decisions still open
 

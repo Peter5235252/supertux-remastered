@@ -393,6 +393,9 @@ RecordsMenu::RecordsMenu() :
     add_item(std::make_unique<ItemRow>(m_data->vault_title, _("Finish the story to unlock"), ColorScheme::Menu::inactive_color, -1, true));
   }
 
+  for (const std::string& title : m_data->locked_titles)
+    add_item(std::make_unique<ItemRow>(title, _("Finish the story to unlock"), ColorScheme::Menu::inactive_color, -1, true));
+
   const records::Summary total = records::summarize(m_data->worlds);
   add_hl();
   add_item(std::make_unique<ItemRow>(_("Collected"),

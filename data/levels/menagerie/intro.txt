@@ -1,0 +1,32 @@
+(supertux-text
+  (background "misc/skybox_storm.png")
+  (music "music/castle/darkforestkeep.music")
+  (text (_ "-Nolok's Menagerie
+	
+	Penny is safe, and the credits have rolled.
+	Time for a little housekeeping.
+	
+	Over the years, the original SuperTux team
+	drew, coded and sound-checked a whole zoo
+	of creatures that never got a level of their own.
+	Flames that glow cold. Rocks with no one to throw them.
+	Darts. A spy built into the wall.
+	They sat in the game files, patiently waiting.
+	
+	Nolok found them, gave them a roof,
+	and put them to work in four short rooms.
+	Each creature is introduced politely
+	before it asks anything of you.
+	
+	Take your time. Nobody is in a hurry here.
+	These guys have waited years.
+	
+	Thank you, original SuperTux team,
+	for every creature, even the shy ones.
+	
+	
+	
+	
+	
+*Say hi, and watch your step!"))
+)

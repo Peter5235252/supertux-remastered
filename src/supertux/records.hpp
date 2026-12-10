@@ -76,6 +76,7 @@ struct Data
   bool vault_locked = false;       //< the Retro Vault exists but is not open yet
   int tuxdolls = 0;                //< Tux Dolls in the player status of every savegame read (the global count)
   std::string vault_title;         //< its name, for the locked row
+  std::vector<std::string> locked_titles; //< other story-gated bonus worlds (Nolok's Menagerie) that are not open yet
 };
 
 /** Whether `perfect` means something for this level: a level with nothing to

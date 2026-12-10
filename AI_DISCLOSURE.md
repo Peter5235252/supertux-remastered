@@ -46,7 +46,10 @@ distributors, and reviewers know exactly where AI was involved.
   Retro Vault (December 2026, "batch C": four levels, intro and outro text, a worldmap and
   the unlock logic), written by Claude from existing art, music and sounds. It was checked
   headlessly (unit tests, screenshots, end-sequence runs), not played start to finish by a
-  person. The Records screen, the Tux Doll shelf and the 13 local achievements (December 2026,
+  person. Nolok's Menagerie (December 2026, "batch D3": four levels, intro and outro text, a
+  worldmap, the "Meet the Creatures" achievement and its Records rows) was likewise written by
+  Claude from existing art, music and sounds, and checked with unit tests, screenshots and
+  behavior prototypes, not played start to finish by a person. The Records screen, the Tux Doll shelf and the 13 local achievements (December 2026,
   "batch D1": their titles, descriptions and hints, the Records menu and the unlock toast) were
   also written by Claude; they were checked with unit tests and headless screenshots, and no
   person has earned an achievement in play.

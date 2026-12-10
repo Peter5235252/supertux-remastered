@@ -53,6 +53,7 @@ enum Id
   VAULT_VISITOR,
   VAULT_FINISHED,
   FISHCRUMBS,
+  MENAGERIE_FINISHED,
   COUNT
 };
 
@@ -83,6 +84,7 @@ struct Progress
   bool found_fishcrumbs = false;
   bool entered_vault = false;
   bool finished_vault = false;
+  bool finished_menagerie = false;
   Counters counters;
 };
 

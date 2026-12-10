@@ -1,5 +1,21 @@
 # Fork Changelog
 
+## 2026-12 — Nolok's Menagerie (batch D3)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **New bonus world:** "Nolok's Menagerie", four short levels (`chilly_embers`, `bullseye_hall`,
+  `pebble_dash`, `eyes_on_the_prize`) plus an intro and an outro. It gives enemies that no level used
+  a home: ice and ghost flames, darts, hopping rocks, heavy coins and the wall-mounted spy. Each is
+  introduced safely before it is tested.
+- **Unlocking:** like the Retro Vault, it opens after you finish the story (the World 3 finale).
+  Until then the Contrib menu shows a lock.
+- **Records and achievements:** a Menagerie row on the Records screen (with a "Finish the story to
+  unlock" row while locked) and a new achievement, "Meet the Creatures".
+- **Not placed:** the root (it only makes sense when a root sapling spawns it).
+- Existing art, music and sounds only. The new text and levels are AI-written; see
+  [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — Museum, jukebox and gallery (batch D2)
 
 Details are in [docs/progress.md](docs/progress.md).
