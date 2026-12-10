@@ -41,7 +41,7 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - Unlocks after the World 3 finale; the Contrib menu shows a lock and a hint until then.
    - Small engine change (`World::is_unlocked`, `Savegame::is_level_solved`), unit-tested; also fixes a `--spawn-pos` crash.
    - Verified headlessly (170 of 170 tests, native smoke, both wasm renderers); not played through by a person.
-7. **Records, Tux Doll shelf, achievements, batch D1** (hash pending)
+7. **Records, Tux Doll shelf, achievements, batch D1** (`3f59919`)
    - A "Records" entry in the main menu: levels solved per world, a Tux Doll shelf (one doll per world, lit when the world is perfect), coin, secret and Tux Doll totals, and each finished level's best and target time.
    - 13 local achievements (offline, stored per profile in the config file), "???" while locked, with a small unlock toast that follows Reduce Flashes, captions and the high-contrast HUD.
    - Built on data the game already saves; the hooks in `player.cpp`, `badguy.cpp` and `game_session.cpp` only count events. Checked at 150% text scale.

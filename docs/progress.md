@@ -259,7 +259,7 @@ Session handoff: [session-summary.md](session-summary.md).
 
 ## Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) (Done)
 
-- `pending` A "Records" screen in the main menu, a Tux Doll shelf on it, and 13 local achievements with an unlock toast, all built on data the game already saves. A previous agent left it as an unbuilt, unreviewed WIP commit (`c6b57b3`); it was reviewed as untrusted, kept where sound, reworked where not. No network, no outside service, no new art or sounds (the existing 1up Tux Doll sprite is the shelf doll, the achievement icon and the toast icon).
+- `3f59919` A "Records" screen in the main menu, a Tux Doll shelf on it, and 13 local achievements with an unlock toast, all built on data the game already saves. A previous agent left it as an unbuilt, unreviewed WIP commit (`c6b57b3`); it was reviewed as untrusted, kept where sound, reworked where not. No network, no outside service, no new art or sounds (the existing 1up Tux Doll sprite is the shelf doll, the achievement icon and the toast icon).
 - Where it sits: between "Level Editor" and "Credits" in the main menu. It is a look-back screen like Credits, and it must not crowd "Start Game", "Contrib Levels" or "Options". It is reachable without a save.
 - Records screen (`src/supertux/menu/records_menu.*`, data in `src/supertux/records.*`): the shelf (one Tux Doll per world, bright with a gold count when every level of the world is perfect, otherwise dim with "N of M perfect"), one row per world ("N of M solved"; each opens that world's details), a "Collected" line (coins, secrets and the global Tux Doll count from `PlayerStatus`), and the achievements list. A world's details screen shows solved, perfect, coin, secret and Tux Doll totals and, for every finished level, its best time and target time (best time turns green on or under the target). Worlds: Icy Island, Rooted Forest, Tropical Paradise, Bonus Island I, Revenge in Redmond, and the Retro Vault once `World::is_unlocked()` (the same rule as the Contrib menu; developer mode opens it). While it is locked there is one "Finish the story to unlock" row instead.
 - Data sources (nothing is tracked twice): per-level `Statistics` as saved in each worldmap sector of the savegame (`coins-collected`, `secrets-found`, `tuxdolls-collected`, `time-needed` and the two `-total` keys), the `solved` and `perfect` flags, and `PlayerStatus::tuxdolls`. The story worlds share the `world1` savegame; the other worlds each have their own. `Savegame::get_worldmap_level_states()` reads them. Worldmap files give the level list (auto-play cutscene nodes are not counted); a level file is opened only for levels the player finished, to read its name and `target-time`, so a fresh save reads no level file. It works with no save, a partial save and a complete save (screenshots below).
@@ -312,7 +312,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 | 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
 | 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
-| pending | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
+| 3f59919 | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
 
 ## Open decisions for the owner
 
