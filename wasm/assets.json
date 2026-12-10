@@ -1,20 +1,20 @@
 {
- "build": "73cc3dae7ef2",
+ "build": "5df5847d2629",
  "bulk": {
-  "files": 4596,
-  "rawSize": 86222804,
-  "size": 63826287,
-  "url": "bulk.192785e051.pack.gz"
+  "files": 4610,
+  "rawSize": 86737554,
+  "size": 64322766,
+  "url": "bulk.a17024613a.pack.gz"
  },
  "core": {
-  "files": 241,
-  "rawSize": 11750976,
-  "size": 10113558,
-  "url": "core.4d8ee0ce9e.pack.gz"
+  "files": 225,
+  "rawSize": 6099037,
+  "size": 4538327,
+  "url": "core.015e79f0e8.pack.gz"
  },
  "js": {
   "size": 352218,
-  "url": "supertux2.e6e78aec84.js"
+  "url": "supertux2.354d2049db.js"
  },
  "lazy": {
   "fonts/MapoBackpacking.ttf": {
@@ -256,6 +256,10 @@
   "images/engine/fonts/zh/white-big.png": {
    "size": 977594,
    "url": "lazy/images/engine/fonts/zh/white-big.b5966736a1.png"
+  },
+  "images/engine/fonts/zh/white.png": {
+   "size": 766745,
+   "url": "lazy/images/engine/fonts/zh/white.50695de0bd.png"
   },
   "images/engine/menu/bg_editor.png": {
    "size": 386541,
@@ -829,6 +833,10 @@
    "size": 2670161,
    "url": "lazy/music/misc/calm_ocean.b9a25846e9.ogg"
   },
+  "music/misc/christmas_theme.ogg": {
+   "size": 4371483,
+   "url": "lazy/music/misc/christmas_theme.25f5bf554a.ogg"
+  },
   "music/misc/credits.ogg": {
    "size": 2662912,
    "url": "lazy/music/misc/credits.169b13e876.ogg"
@@ -924,8 +932,8 @@
  },
  "version": 1,
  "wasm": {
-  "rawSize": 13624213,
-  "size": 3627055,
-  "url": "supertux2.82eedc9320.wasm.gz"
+  "rawSize": 13624293,
+  "size": 3627402,
+  "url": "supertux2.64ff77d6d8.wasm.gz"
  }
 }
