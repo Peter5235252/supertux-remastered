@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   normalizePath, parsePack, manifestUrls, staleCacheKeys, localeCandidates,
-  formatBytes, blockingBytes, MANIFEST_NAME,
+  formatBytes, blockingBytes, MANIFEST_NAME, AssetStore,
 } from '../../web/supertux-assets.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -86,6 +86,16 @@ test('localeCandidates prefers the region, then the language, only for listed fi
   assert.deepEqual(localeCandidates(['pt-BR', 'pt'], manifest.lazy), ['locale/pt_BR.po']);
   assert.deepEqual(localeCandidates(['en-US', 'xx'], manifest.lazy), []);
   assert.deepEqual(localeCandidates(undefined, manifest.lazy), []);
+});
+
+test('adoptManifest takes the inlined manifest only when versions match', () => {
+  const store = new AssetStore({});
+  assert.equal(store.adoptManifest({ version: 1, core: { url: 'core.x.pack.gz' } }), true);
+  assert.equal(store.manifest.core.url, 'core.x.pack.gz');
+  store.manifest = null;
+  assert.equal(store.adoptManifest({ version: 2 }), false);
+  assert.equal(store.manifest, null);
+  assert.equal(store.adoptManifest(undefined), false);
 });
 
 test('formatBytes and blockingBytes', () => {

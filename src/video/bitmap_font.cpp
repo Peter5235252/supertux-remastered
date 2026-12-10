@@ -56,7 +56,8 @@ bool vline_empty(const SDLSurfacePtr& surface, int x, int start_y, int end_y, Ui
 
 BitmapFont::BitmapFont(GlyphWidth glyph_width_,
            const std::string& filename,
-           int shadowsize_) :
+           int shadowsize_,
+           bool scan_variants_) :
   glyph_width(glyph_width_),
   glyph_surfaces(),
   shadow_surfaces(),
@@ -70,6 +71,19 @@ BitmapFont::BitmapFont(GlyphWidth glyph_width_,
 
   const std::string fontdir = FileSystem::dirname(filename);
   const std::string fontname = FileSystem::basename(filename);
+
+  if (!scan_variants_)
+  {
+    try
+    {
+      loadFontFile(filename);
+    }
+    catch(const std::exception& e)
+    {
+      log_fatal << "Couldn't load font file: " << e.what() << std::endl;
+    }
+    return;
+  }
 
   // scan for prefix-filename in addons search path.
   physfsutil::enumerate_files(fontdir, [fontdir, fontname, this](const std::string& file) {

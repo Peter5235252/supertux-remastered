@@ -42,8 +42,13 @@ public:
    *  @param glyph_width  VARIABLE for proportional fonts, VARIABLE for monospace ones
    *  @param fontfile     file in format supertux-font
    *  @param sgadowsize   offset of shadow
+   *  @param scan_variants  also load the script variants that share the name
+   *                      (zh-white.stf and friends). Set to false for text that
+   *                      only uses the base glyphs: the variants carry their own
+   *                      megabytes of glyph images.
    */
-  BitmapFont(GlyphWidth glyph_width, const std::string& fontfile, int shadowsize = 2);
+  BitmapFont(GlyphWidth glyph_width, const std::string& fontfile, int shadowsize = 2,
+             bool scan_variants = true);
   ~BitmapFont() override;
 
   inline int get_shadow_size() const { return shadowsize; }

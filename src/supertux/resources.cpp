@@ -98,7 +98,10 @@ Resources::load(bool reload)
       const int scale = g_config ? g_config->text_scale : 100;
       fixed_font.reset(new TTFFont(font, accessibility::scaled_font_size(18, scale), 1.25f, 2, 1));
       normal_font = fixed_font;
-      normal_bitmap_font.reset(new BitmapFont(BitmapFont::VARIABLE, "fonts/white.stf"));
+      // Only the level timer draws with this font: digits, ':' and '.'. The
+      // script variants (zh-white.stf and friends) would decode about a megabyte
+      // of glyph images at startup for glyphs that never appear here.
+      normal_bitmap_font.reset(new BitmapFont(BitmapFont::VARIABLE, "fonts/white.stf", 2, false));
       small_font.reset(new TTFFont(font, accessibility::scaled_font_size(10, scale), 1.25f, 2, 1));
       big_font.reset(new TTFFont(font, accessibility::scaled_font_size(22, scale), 1.25f, 2, 1));
       control_font.reset(new TTFFont("fonts/Roboto-Regular.ttf", 15, 1.25f, 0, 0));

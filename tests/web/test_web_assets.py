@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -136,59 +137,86 @@ class StraceTest(unittest.TestCase):
             self.assertEqual(web_assets.core_list_from_strace(trace, data), ["images/a.png"])
 
 
+class BootstrapTest(unittest.TestCase):
+    def test_marker_is_replaced_with_manifest_and_hints(self):
+        manifest = {"version": 1, "js": {"url": "supertux2.aaaaaaaaaa.js"},
+                    "core": {"url": "core.bbbbbbbbbb.pack.gz"}}
+        block = web_assets.bootstrap_html(manifest, "supertux-assets.cccccccccc.js")
+        self.assertIn('<script id="supertux-manifest" type="application/json">', block)
+        self.assertIn('"core": {"url": "core.bbbbbbbbbb.pack.gz"}', block)
+        self.assertIn('rel="modulepreload" href="./supertux-assets.cccccccccc.js"', block)
+        self.assertIn('rel="preload" as="script" href="./supertux2.aaaaaaaaaa.js"', block)
+        self.assertNotIn("</script></script>", block)
+
+
 class PackageTest(unittest.TestCase):
+    def package(self, shell_text):
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root, True)
+        data = os.path.join(root, "data")
+        for rel, content in {
+            "scripts/default.nut": b"// core",
+            "images/small.png": b"x" * 100,
+            "images/background/huge.png": b"y" * (web_assets.LAZY_THRESHOLD + 1),
+            "music/m.music": b'(supertux-music (file "m.ogg"))',
+            "music/m.ogg": b"OggS" + b"z" * 500,
+        }.items():
+            path = os.path.join(data, rel)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as handle:
+                handle.write(content)
+        build = os.path.join(root, "build")
+        os.makedirs(build)
+        open(os.path.join(build, "supertux2.wasm"), "wb").write(b"\0asm" + b"\1" * 64)
+        open(os.path.join(build, "supertux2.js"), "wb").write(b"// glue")
+        core_list = os.path.join(root, "core.txt")
+        open(core_list, "w").write("scripts/*\n")
+        shell = os.path.join(root, "shell.html")
+        open(shell, "w").write(shell_text)
+        module = os.path.join(root, "supertux-assets.js")
+        open(module, "w").write("export {}")
+        out = os.path.join(root, "out")
+        web_assets.main(["package", "--build", build, "--data", data, "--shell", shell,
+                         "--module", module, "--out", out, "--core-list", core_list])
+        return out
+
     def test_package_layout(self):
-        with tempfile.TemporaryDirectory() as root:
-            data = os.path.join(root, "data")
-            for rel, content in {
-                "scripts/default.nut": b"// core",
-                "images/small.png": b"x" * 100,
-                "images/background/huge.png": b"y" * (web_assets.LAZY_THRESHOLD + 1),
-                "music/m.music": b'(supertux-music (file "m.ogg"))',
-                "music/m.ogg": b"OggS" + b"z" * 500,
-            }.items():
-                path = os.path.join(data, rel)
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path, "wb") as handle:
-                    handle.write(content)
-            build = os.path.join(root, "build")
-            os.makedirs(build)
-            open(os.path.join(build, "supertux2.wasm"), "wb").write(b"\0asm" + b"\1" * 64)
-            open(os.path.join(build, "supertux2.js"), "wb").write(b"// glue")
-            core_list = os.path.join(root, "core.txt")
-            open(core_list, "w").write("scripts/*\n")
-            shell = os.path.join(root, "shell.html")
-            open(shell, "w").write("<script type=module>import './supertux-assets.js'</script>")
-            module = os.path.join(root, "supertux-assets.js")
-            open(module, "w").write("export {}")
-            out = os.path.join(root, "out")
-            web_assets.main(["package", "--build", build, "--data", data, "--shell", shell,
-                             "--module", module, "--out", out, "--core-list", core_list])
+        out = self.package("<script type=module>import './supertux-assets.js'</script>")
 
-            manifest = json.load(open(os.path.join(out, "assets.json")))
-            self.assertEqual(sorted(manifest["lazy"]), ["images/background/huge.png", "music/m.ogg"])
-            for entry in manifest["lazy"].values():
-                self.assertTrue(os.path.isfile(os.path.join(out, entry["url"])), entry)
-            # The hash is part of every name, so a changed file can never be served stale.
-            self.assertRegex(manifest["lazy"]["music/m.ogg"]["url"], r"^lazy/music/m\.[0-9a-f]{10}\.ogg$")
-            self.assertRegex(manifest["core"]["url"], r"^core\.[0-9a-f]{10}\.pack\.gz$")
+        manifest = json.load(open(os.path.join(out, "assets.json")))
+        self.assertEqual(sorted(manifest["lazy"]), ["images/background/huge.png", "music/m.ogg"])
+        for entry in manifest["lazy"].values():
+            self.assertTrue(os.path.isfile(os.path.join(out, entry["url"])), entry)
+        # The hash is part of every name, so a changed file can never be served stale.
+        self.assertRegex(manifest["lazy"]["music/m.ogg"]["url"], r"^lazy/music/m\.[0-9a-f]{10}\.ogg$")
+        self.assertRegex(manifest["core"]["url"], r"^core\.[0-9a-f]{10}\.pack\.gz$")
 
-            import gzip
-            core_files, core_stubs = web_assets.read_pack(gzip.decompress(open(os.path.join(out, manifest["core"]["url"]), "rb").read()))
-            self.assertIn("scripts/default.nut", core_files)
-            self.assertIn("music/m.music", core_files)  # descriptors are always core
-            self.assertNotIn("images/small.png", core_files)
-            self.assertEqual(sorted(core_stubs), ["images/background/huge.png", "images/small.png", "music/m.ogg"])
-            cpp = core_files["web-assets.txt"].decode()
-            self.assertIn("bulk\timages/small.png\t100", cpp)
-            self.assertIn("lazy\tmusic/m.ogg\t504", cpp)
-            self.assertIn("dep\tmusic/m.music\tmusic/m.ogg", cpp)
+        import gzip
+        core_files, core_stubs = web_assets.read_pack(gzip.decompress(open(os.path.join(out, manifest["core"]["url"]), "rb").read()))
+        self.assertIn("scripts/default.nut", core_files)
+        self.assertIn("music/m.music", core_files)  # descriptors are always core
+        self.assertNotIn("images/small.png", core_files)
+        self.assertEqual(sorted(core_stubs), ["images/background/huge.png", "images/small.png", "music/m.ogg"])
+        cpp = core_files["web-assets.txt"].decode()
+        self.assertIn("bulk\timages/small.png\t100", cpp)
+        self.assertIn("lazy\tmusic/m.ogg\t504", cpp)
+        self.assertIn("dep\tmusic/m.music\tmusic/m.ogg", cpp)
 
-            bulk_files, _ = web_assets.read_pack(gzip.decompress(open(os.path.join(out, manifest["bulk"]["url"]), "rb").read()))
-            self.assertEqual(sorted(bulk_files), ["images/small.png"])
+        bulk_files, _ = web_assets.read_pack(gzip.decompress(open(os.path.join(out, manifest["bulk"]["url"]), "rb").read()))
+        self.assertEqual(sorted(bulk_files), ["images/small.png"])
 
-            html = open(os.path.join(out, "supertux2.html")).read()
-            self.assertRegex(html, r"\./supertux-assets\.[0-9a-f]{10}\.js")
+        html = open(os.path.join(out, "supertux2.html")).read()
+        self.assertRegex(html, r"\./supertux-assets\.[0-9a-f]{10}\.js")
+
+    def test_package_inlines_the_manifest(self):
+        out = self.package("<head>\n<!--SUPERTUX-BOOTSTRAP-->\n</head>\n"
+                           "<script type=module>import './supertux-assets.js'</script>")
+        html = open(os.path.join(out, "supertux2.html")).read()
+        manifest = json.load(open(os.path.join(out, "assets.json")))
+        self.assertIn('<script id="supertux-manifest" type="application/json">', html)
+        self.assertIn('"url": "%s"' % manifest["core"]["url"], html)
+        self.assertIn('rel="preload" as="script" href="./%s"' % manifest["js"]["url"], html)
+        self.assertNotIn(web_assets.BOOTSTRAP_MARKER, html)
 
 
 if __name__ == "__main__":

@@ -101,8 +101,8 @@ Console::Console(ConsoleBuffer& buffer) :
   m_inputBufferPosition(0),
   m_history(),
   m_history_position(m_history.end()),
-  m_background(Surface::from_file("images/engine/console.png")),
-  m_background2(Surface::from_file("images/engine/console2.png")),
+  m_background(),
+  m_background2(),
   m_vm(),
   m_backgroundOffset(0),
   m_height(0),
@@ -490,6 +490,14 @@ Console::toggle()
 void
 Console::update(float dt_sec)
 {
+  // The console only exists in developer mode and is rarely open: loading its
+  // background when it first shows up keeps 230 KiB out of the browser build's
+  // first download (the file is fetched on demand instead).
+  if (m_height > 0 && !m_background) {
+    m_background = Surface::from_file("images/engine/console.png");
+    m_background2 = Surface::from_file("images/engine/console2.png");
+  }
+
   if (m_stayOpen > 0) {
     m_stayOpen -= dt_sec;
     if (m_stayOpen < 0)
@@ -503,13 +511,13 @@ Console::update(float dt_sec)
   }
 
   m_backgroundOffset += static_cast<int>(600.0f * dt_sec);
-  if (m_backgroundOffset > static_cast<int>(m_background->get_width())) m_backgroundOffset -= static_cast<int>(m_background->get_width());
+  if (m_background && m_backgroundOffset > static_cast<int>(m_background->get_width())) m_backgroundOffset -= static_cast<int>(m_background->get_width());
 }
 
 void
 Console::draw(DrawingContext& context) const
 {
-  if (m_height == 0)
+  if (m_height == 0 || !m_background)
     return;
 
   const int layer = LAYER_GUI + 1;

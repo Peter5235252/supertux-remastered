@@ -532,10 +532,13 @@ Main::init_video()
 {
   VideoSystem::current()->set_title("SuperTux Remastered");
 
+#ifndef __EMSCRIPTEN__
+  // A browser tab has no window icon; loading it would only cost a download.
   const char* icon_fname = "images/engine/icons/supertux-256x256.png";
 
   SDLSurfacePtr icon = SDLSurface::from_file(icon_fname);
   VideoSystem::current()->set_icon(*icon);
+#endif
 
   if (g_config->custom_mouse_cursor && !g_config->custom_system_cursor)
   {

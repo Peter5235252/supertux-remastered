@@ -13,6 +13,7 @@
 export const PACK_MAGIC = 'STPACK1\n';
 export const CACHE_NAME = 'supertux-assets-v1';
 export const MANIFEST_NAME = 'assets.json';
+export const MANIFEST_VERSION = 1;
 
 // Collapses '.', '..' and duplicate slashes; the result has no leading slash.
 // Mirrors LazyAssets::normalize in src/util/lazy_assets.cpp.
@@ -172,9 +173,35 @@ export class AssetStore {
       this.log('Offline: using the cached asset manifest (' + error.message + ')');
       manifest = await cached.json();
     }
-    if (manifest.version !== 1) throw new Error('Unsupported asset manifest version ' + manifest.version);
+    if (manifest.version !== MANIFEST_VERSION) throw new Error('Unsupported asset manifest version ' + manifest.version);
     this.manifest = manifest;
+    this.inlined = false;
     return manifest;
+  }
+
+  // Uses the manifest that tools/web-assets.py inlined into the page, so the
+  // downloads can start before assets.json has made its round trip. A page older
+  // than the published files is caught by startBlocking().
+  adoptManifest(manifest) {
+    if (!manifest || manifest.version !== MANIFEST_VERSION) return false;
+    this.manifest = manifest;
+    this.inlined = true;
+    return true;
+  }
+
+  // Runs one of the downloads that block the first frame. When the page was
+  // served from a cache and names files that a later release pruned, fall back
+  // to the published manifest and try once more.
+  async startBlocking(start) {
+    try {
+      return await start();
+    } catch (error) {
+      if (!this.inlined) throw error;
+      this.log('The page inlined an outdated asset manifest (' + error.message + '); reloading it');
+      this.inlined = false;
+      await this.loadManifest();
+      return start();
+    }
   }
 
   // The cached response for an entry, or a fresh one that is also stored.
@@ -290,6 +317,21 @@ export class AssetStore {
     })();
   }
 
+  // The runtime script defines FS as soon as it is parsed, but the file system
+  // only works after FS.init(). Files prefetched before that (the player's
+  // translation) wait here instead of failing halfway, and are written as soon
+  // as it is ready.
+  async waitForFS() {
+    const ready = () => {
+      const FS = this.getFS();
+      return FS && FS.initialized ? FS : null;
+    };
+    for (let waited = 0; !ready() && waited < 30000; waited += 25) {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    if (!ready()) throw new Error('The game file system did not start');
+  }
+
   // Replaces a placeholder (or creates the file) with downloaded contents.
   writeFile(path, bytes) {
     const FS = this.getFS();
@@ -329,7 +371,9 @@ export class AssetStore {
       state.promise = (async () => {
         try {
           if (!entry) throw new Error('not in the manifest');
-          this.writeFile(path, await this.fetchRaw(entry));
+          const bytes = await this.fetchRaw(entry);
+          await this.waitForFS();
+          this.writeFile(path, bytes);
           state.ok = true;
         } catch (error) {
           console.error('[superTux] Could not fetch ' + path + ':', error);

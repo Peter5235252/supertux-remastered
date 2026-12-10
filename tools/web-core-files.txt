@@ -8,17 +8,18 @@
 # Regenerate the candidates after changing the title screen or its level:
 #   strace -f -e trace=openat -o trace.out build/supertux2 ...   (let it reach the title)
 #   tools/web-assets.py core-list --strace trace.out --data data
-fonts/Deva-voy-white.stf
-fonts/Deva-white.stf
+#
+# The list is a suggestion, not the raw trace: anything the trace opened that is
+# not needed before the first frame makes the first download bigger for everyone.
+# The title music (it starts after the first frame), the script variants of the
+# HUD font, the window icon (a browser tab has none) and the developer console
+# background are deliberately left out, which keeps about 6 MiB out of the first
+# download. Check with the browser console: a file that really is needed before
+# the first frame logs "[assets] waiting for ...".
 fonts/Roboto-Regular.ttf
 fonts/SourceCodePro-Medium.ttf
 fonts/SuperTux-Medium.ttf
-fonts/ara-white.stf
-fonts/cyr-white.stf
-fonts/greek-white.stf
-fonts/ko-white.stf
 fonts/white.stf
-fonts/zh-white.stf
 images/autotiles.satc
 images/background/antarctic/snow_bottom.png
 images/background/antarctic/snow_hills.png
@@ -52,17 +53,9 @@ images/decal/snow/igloo_bg.png
 images/decal/snow/igloo_fg.png
 images/decal/snow/snowman1.png
 images/decal/snow/snowman_special1.png
-images/engine/console.png
-images/engine/fonts/arabic/white.png
-images/engine/fonts/cyr/white.png
-images/engine/fonts/devanagari/white-voy.png
-images/engine/fonts/devanagari/white.png
-images/engine/fonts/greek/white.png
-images/engine/fonts/ko/white.png
 images/engine/fonts/white.png
-images/engine/fonts/zh/white.png
+images/engine/fonts/shadow.png
 images/engine/hud/arrowdown.png
-images/engine/icons/supertux-256x256.png
 images/engine/menu/frame.png
 images/engine/menu/logo.png
 images/engine/menu/logo_santahat.png
@@ -152,7 +145,6 @@ images/tiles/water/antarctic-8.png
 images/tiles/water/antarctic-displacement.png
 levels/misc/menu_remastered.stl
 music/misc/christmas_theme.music
-music/misc/christmas_theme.ogg
 scripts/default.nut
 shader/gpu_fsr_easu.frag.spv
 shader/gpu_fsr_rcas.frag.spv

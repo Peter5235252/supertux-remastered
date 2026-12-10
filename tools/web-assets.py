@@ -44,6 +44,26 @@ MANIFEST_VERSION = 1
 # The C++ side (src/util/lazy_assets.cpp) reads this file from the core pack.
 CPP_MANIFEST_NAME = "web-assets.txt"
 CPP_MANIFEST_HEADER = "supertux-assets-manifest 1"
+# Where the page wants the inlined manifest and its preload hints.
+BOOTSTRAP_MARKER = "<!--SUPERTUX-BOOTSTRAP-->"
+
+
+def bootstrap_html(manifest, module_name):
+    """The inline block that lets the downloads start while the page is parsed.
+
+    The loader otherwise waits for its module, then for assets.json: three round
+    trips before the first byte of the game arrives. The manifest content is the
+    same one assets.json carries (a stale page falls back to it, see
+    AssetStore.startBlocking in web/supertux-assets.js)."""
+    # "</" cannot appear in JSON here, but an escape keeps the browser's parser
+    # from ending the inline script early if a file name ever contains it.
+    data = json.dumps(manifest, sort_keys=True).replace("</", "<\\/")
+    return (
+        '<script id="supertux-manifest" type="application/json">%s</script>\n'
+        '  <link rel="modulepreload" href="./%s">\n'
+        '  <link rel="preload" as="script" href="./%s">'
+        % (data, module_name, manifest["js"]["url"])
+    )
 
 
 def short_hash(data, length=10):
@@ -285,9 +305,14 @@ def package(args):
     if "./supertux-assets.js" not in html:
         raise SystemExit("shell does not import ./supertux-assets.js")
     html = html.replace("./supertux-assets.js", "./" + module_name)
+    manifest["build"] = short_hash(json.dumps(manifest, sort_keys=True).encode("utf-8"), 12)
+    if BOOTSTRAP_MARKER in html:
+        html = html.replace(BOOTSTRAP_MARKER, bootstrap_html(manifest, module_name))
+    else:
+        print("warning: %s has no %s marker; the page will wait for assets.json before downloading"
+              % (args.shell, BOOTSTRAP_MARKER), file=sys.stderr)
     write_file(os.path.join(out, "supertux2.html"), html.encode("utf-8"))
 
-    manifest["build"] = short_hash(json.dumps(manifest, sort_keys=True).encode("utf-8"), 12)
     write_file(os.path.join(out, "assets.json"), json.dumps(manifest, indent=1, sort_keys=True).encode("utf-8"))
 
     # Loading-page artwork, logo and the game's menu font the page links.

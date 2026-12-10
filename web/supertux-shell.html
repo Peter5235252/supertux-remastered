@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0a1530" />
   <meta name="description" content="SuperTux Remastered, the classic penguin platformer, loading in your browser." />
   <title>SuperTux Remastered — WebGPU / WebGL 2 / WASM</title>
+  <!--SUPERTUX-BOOTSTRAP-->
   <style>
     /* The game's own menu font (data/fonts/SuperTux-Medium.ttf). If it fails to
        load, the system rounded fonts below take over; nothing waits for it. */
@@ -685,7 +686,7 @@
   </div>
 
   <script type="module">
-    import { AssetStore, formatBytes } from './supertux-assets.js';
+    import { AssetStore, MANIFEST_VERSION, formatBytes } from './supertux-assets.js';
 
     const progressBar = document.getElementById('progress-bar');
     const progressText = document.getElementById('progress-text');
@@ -1090,11 +1091,17 @@
     // Filled in by init(): the compiled engine and the unpacked core data.
     let wasmModulePromise = null;
     let corePackPromise = null;
+    // The renderer probe: it decides which renderer and GPU hooks the engine
+    // uses, so main() waits for it (a run dependency like the core pack).
+    let rendererPromise = null;
 
     // Runs before main(): the game cannot start until the core pack is in the
     // file system (the run dependency holds it back).
     function installCorePack() {
       Module.addRunDependency('supertux-core-pack');
+      Module.addRunDependency('supertux-renderer');
+      const rendererDone = () => Module.removeRunDependency('supertux-renderer');
+      rendererPromise.then(rendererDone, rendererDone);
       corePackPromise.then((bytes) => {
         setStage('engine');
         setProgress(62, 'Unpacking the game', 'Setting up the game files…');
@@ -1196,21 +1203,48 @@
       window.supertux_saveFiles();
     });
 
+    // The manifest tools/web-assets.py inlines into the page (absent when the
+    // shell is opened before packaging). Using it saves the assets.json round
+    // trip before the downloads can start.
+    function inlinedManifest() {
+      const element = document.getElementById('supertux-manifest');
+      if (!element) return null;
+      try {
+        const manifest = JSON.parse(element.textContent);
+        return manifest && manifest.version === MANIFEST_VERSION ? manifest : null;
+      } catch (error) {
+        return null;
+      }
+    }
+
     async function init() {
-      await selectRenderer();
-      setProgress(3, 'Preparing the world…', 'Checking for the latest game files…');
-      const manifest = await assetStore.loadManifest();
+      const inlined = inlinedManifest();
+      if (inlined) assetStore.adoptManifest(inlined);
+
+      // The renderer probe takes a while. Run it while the game's files
+      // download; main() waits for it through a run dependency, not here.
+      rendererPromise = selectRenderer();
+      rendererPromise.catch(() => {});
+
+      if (!inlined) {
+        setProgress(3, 'Preparing the world…', 'Checking for the latest game files…');
+        await assetStore.loadManifest();
+      } else {
+        setProgress(3, 'Preparing the world…', 'Starting the game…');
+      }
 
       // Everything that blocks the first frame downloads at the same time: the
-      // game engine (compiled as it arrives) and the core data. The cache is
-      // keyed by content hash, so a returning visitor downloads nothing.
+      // game engine (compiled as it arrives), its glue script and the core data.
+      // The cache is keyed by content hash, so a returning visitor downloads
+      // nothing.
       setStage('data');
-      wasmModulePromise = assetStore.compileWasm();
-      corePackPromise = assetStore.fetchCore();
+      wasmModulePromise = assetStore.startBlocking(() => assetStore.compileWasm());
+      corePackPromise = assetStore.startBlocking(() => assetStore.fetchCore());
       wasmModulePromise.catch(() => {});
       corePackPromise.catch(() => {});
       assetStore.prefetchLocale(navigator.languages || [navigator.language]);
 
+      const manifest = assetStore.manifest;
       return new Promise((resolve, reject) => {
         const script = document.createElement('script');
         script.src = manifest.js.url;
