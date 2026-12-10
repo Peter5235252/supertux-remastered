@@ -1,5 +1,13 @@
 # Fork Changelog
 
+## 2026-12 — Wall-jump levels (batch E)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Two new World 3 levels:** "Leaf It to Tux" teaches wall-cling and wall-jump in safe pits with info signs; "Canopy Clamber" remixes it with shafts, a corridor, patchy leaves and a secret alcove with a 1up. They sit before and after Ruins of Rage; the finale stays last. World 3 now has seven levels.
+- **No engine change:** the move already worked and 42 shipped levels already use the leaf tiles; none taught it.
+- Existing art, music and sounds only. The new levels and text are AI-written; see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — Santa hat and Tux colors (batch D4)
 
 Details are in [docs/progress.md](docs/progress.md).

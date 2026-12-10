@@ -222,7 +222,7 @@ TEST(RecordsTest, shipped_worldmaps_have_the_expected_level_counts)
   // Counts of real levels (cutscene nodes excluded) as the Records screen shows them.
   EXPECT_EQ(count_real_levels(shipped_nodes("world1")), 27);
   EXPECT_EQ(count_real_levels(shipped_nodes("world2")), 34);
-  EXPECT_EQ(count_real_levels(shipped_nodes("world3")), 5);
+  EXPECT_EQ(count_real_levels(shipped_nodes("world3")), 7);
   EXPECT_EQ(count_real_levels(shipped_nodes("bonus1")), 30);
   EXPECT_EQ(count_real_levels(shipped_nodes("revenge_in_redmond")), 6);
   EXPECT_EQ(count_real_levels(shipped_nodes("retro_vault")), 4);

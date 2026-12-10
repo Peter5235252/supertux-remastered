@@ -198,3 +198,101 @@ TEST(LevelDataTest, world3_levels_are_finishable_by_construction)
   }
   EXPECT_GE(levels, 5);
 }
+
+namespace {
+
+// Tile ids that carry Tile::WALLJUMP (attribute bit 0x1000), read straight from tiles.strf.
+std::set<int> walljump_tile_ids()
+{
+  std::ifstream in(fs::path(SUPERTUX_GAME_DATA_DIR) / "images" / "tiles.strf");
+  const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  auto numbers_after = [&](const std::string& key, size_t from, size_t to) {
+    std::vector<int> out;
+    const size_t pos = text.find(key, from);
+    if (pos == std::string::npos || pos >= to)
+      return out;
+    const size_t end = text.find(')', pos);
+    std::istringstream list(text.substr(pos + key.size(), end - pos - key.size()));
+    int n;
+    while (list >> n)
+      out.push_back(n);
+    return out;
+  };
+  std::set<int> ids;
+  size_t block = 0;
+  while ((block = text.find("(tiles", block)) != std::string::npos)
+  {
+    size_t next = text.find("(tiles", block + 1);
+    if (next == std::string::npos)
+      next = text.size();
+    const auto block_ids = numbers_after("(ids", block, next);
+    const auto attrs = numbers_after("(attributes", block, next);
+    if (!block_ids.empty() && block_ids.size() == attrs.size())
+      for (size_t i = 0; i < attrs.size(); ++i)
+        if (attrs[i] & 0x1000)
+          ids.insert(block_ids[i]);
+    block = next;
+  }
+  return ids;
+}
+
+// Counts the cells of the solid tilemaps (the only ones Tux's wall-cling looks at) that hold a WALLJUMP tile.
+int solid_walljump_cells(const fs::path& level_file, const std::set<int>& walljump)
+{
+  ReaderDocument doc = load(level_file);
+  int cells = 0;
+  auto iter = doc.get_root().get_mapping().get_iter();
+  while (iter.next())
+  {
+    if (iter.get_key() != "sector")
+      continue;
+    auto objects = iter.as_mapping().get_iter();
+    while (objects.next())
+    {
+      if (objects.get_key() != "tilemap")
+        continue;
+      bool solid = false;
+      objects.as_mapping().get("solid", solid);
+      std::vector<int> raw;
+      objects.as_mapping().get("tiles", raw);
+      if (!solid)
+        continue;
+      for (size_t i = 0; i < raw.size(); ++i)
+      {
+        if (raw[i] < 0 && i + 1 < raw.size())  // run-length: -count value
+        {
+          if (walljump.count(raw[i + 1]))
+            cells += -raw[i];
+          ++i;
+        }
+        else if (walljump.count(raw[i]))
+          ++cells;
+      }
+    }
+  }
+  return cells;
+}
+
+} // namespace
+
+TEST(LevelDataTest, world3_wall_jump_levels_have_wall_jump_tiles_and_are_on_the_worldmap)
+{
+  // Batch E: the two levels that teach and then test the wall-cling / wall-jump
+  // move. Cling only works where a solid tilemap holds a WALLJUMP tile.
+  const std::set<int> walljump = walljump_tile_ids();
+  ASSERT_GE(walljump.size(), 10u) << "tiles.strf lost its WALLJUMP tiles";
+  EXPECT_TRUE(walljump.count(4119)) << "leaf-walljump tile";
+
+  std::string worldmap;
+  {
+    std::ifstream in(LEVELS / "world3" / "worldmap.stwm");
+    worldmap.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  }
+  for (const char* name : {"leaf_it_to_tux.stl", "canopy_clamber.stl"})
+  {
+    SCOPED_TRACE(name);
+    EXPECT_GE(solid_walljump_cells(LEVELS / "world3" / name, walljump), 40);
+    EXPECT_NE(worldmap.find(std::string("(level \"") + name + "\")"), std::string::npos)
+        << "not on the World 3 worldmap";
+  }
+}

@@ -62,9 +62,16 @@ Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is 
    - Colors are recolored on the CPU at texture load, so every renderer matches; they apply to plain Tux only, so power-up cues stay clear. Existing art only.
    - Verified headlessly (260 of 260 tests, smoke, both wasm renderers, zoomed screenshots of each state); not played by a person.
 
-## What's next (after D4)
+11. **Wall-jump levels, batch E** (hash pending)
+   - Two World 3 levels, "Leaf It to Tux" (teaches wall-cling and wall-jump in safe pits) and "Canopy Clamber" (a remix with a secret alcove), on the worldmap before the finale; Records counts 7 World 3 levels. No engine change was needed (the move works and 42 shipped levels already use the tiles, but none teaches it).
+   - Verified by bot runs, headless screenshots, 261 of 261 tests, smoke and both wasm renderers; not played by a person.
 
-1. **Batch E:** a few levels built around wall-clinging, which is coded but not used by any confirmed level.
+## What's next
+
+All planned batches are done. What is left is the owner decisions and playtests below, plus:
+
+1. Playtest the two wall-jump levels (the 15-row pit in "Leaf It to Tux" and the corridor in "Canopy Clamber") and decide whether the order on the worldmap and the 1up in the secret are right.
+2. Decide whether the README and the website level counts (107 levels) should mention the seven World 3 levels.
 
 ## Owner decisions still open
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 14:08+0000\n"
+"POT-Creation-Date: 2026-12-10 12:13+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,6 +16,28 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=CHARSET\n"
 "Content-Transfer-Encoding: 8bit\n"
+
+#: data/levels/world3/canopy_clamber.stl:3
+msgid "Canopy Clamber"
+msgstr ""
+
+#: data/levels/world3/canopy_clamber.stl:87
+msgid ""
+"Hollow Hill! Leafy walls, you remember: hold toward one, press Jump to kick "
+"off, zigzag up. In here the leaves grow in patches, so aim your kicks."
+msgstr ""
+
+#: data/levels/world3/canopy_clamber.stl:128
+msgid ""
+"Straight on is the short way. But if you come out of the first shaft on the "
+"other side, somebody stashed some snacks back there."
+msgstr ""
+
+#: data/levels/world3/canopy_clamber.stl:186
+#: data/levels/world3/jungle_gateway.stl:258
+#: data/levels/world3/totem_trail.stl:298
+msgid "You found a secret area!"
+msgstr ""
 
 #: data/levels/world3/info:2 data/levels/world3/worldmap.stwm:4
 msgid "Tropical Paradise"
@@ -25,9 +47,34 @@ msgstr ""
 msgid "Jungle Gateway"
 msgstr ""
 
-#: data/levels/world3/jungle_gateway.stl:258
-#: data/levels/world3/totem_trail.stl:298
-msgid "You found a secret area!"
+#: data/levels/world3/leaf_it_to_tux.stl:3
+msgid "Leaf It to Tux"
+msgstr ""
+
+#: data/levels/world3/leaf_it_to_tux.stl:87
+msgid ""
+"Psst! Leafy walls are sticky, and Tux knows it. Jump at one and hold toward "
+"it: you cling and slide down slowly. Walk off the ledge and try it on the "
+"way down."
+msgstr ""
+
+#: data/levels/world3/leaf_it_to_tux.stl:103
+msgid ""
+"While you cling, press Jump to kick off the wall. Kick toward the wall "
+"across from you, cling again, kick again. Left, right, left, right, up! The "
+"floor is right there if you slip."
+msgstr ""
+
+#: data/levels/world3/leaf_it_to_tux.stl:139
+msgid ""
+"Taller shaft, same trick. Hold toward the wall while you wait: clinging "
+"slows your slide to a crawl, so there is no rush."
+msgstr ""
+
+#: data/levels/world3/leaf_it_to_tux.stl:175
+msgid ""
+"One more! The deeper the pit, the more hops, and the more coins on the way "
+"up. You have got this, Tux."
 msgstr ""
 
 #: data/levels/world3/midway_note.stl:3
@@ -191,6 +238,6 @@ msgstr ""
 msgid "Wisp Lagoon"
 msgstr ""
 
-#: data/levels/world3/worldmap.stwm:80
+#: data/levels/world3/worldmap.stwm:92
 msgid "Nolok's hideout is just ahead. Penny is close!"
 msgstr ""
