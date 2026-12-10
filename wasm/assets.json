@@ -1,5 +1,5 @@
 {
- "build": "fdaa0f55b6ad",
+ "build": "73cc3dae7ef2",
  "bulk": {
   "files": 4596,
   "rawSize": 86222804,
@@ -14,7 +14,7 @@
  },
  "js": {
   "size": 352218,
-  "url": "supertux2.354d2049db.js"
+  "url": "supertux2.e6e78aec84.js"
  },
  "lazy": {
   "fonts/MapoBackpacking.ttf": {
@@ -924,8 +924,8 @@
  },
  "version": 1,
  "wasm": {
-  "rawSize": 13618444,
-  "size": 3625377,
-  "url": "supertux2.3f847a3025.wasm.gz"
+  "rawSize": 13624213,
+  "size": 3627055,
+  "url": "supertux2.82eedc9320.wasm.gz"
  }
 }
