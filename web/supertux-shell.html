@@ -1095,8 +1095,9 @@
     // uses, so main() waits for it (a run dependency like the core pack).
     let rendererPromise = null;
 
-    // Runs before main(): the game cannot start until the core pack is in the
-    // file system (the run dependency holds it back).
+    // Runs before main(): the game cannot start until the core data is in the
+    // file system and the renderer probe has chosen a renderer (these run
+    // dependencies hold it back).
     function installCorePack() {
       Module.addRunDependency('supertux-core-pack');
       Module.addRunDependency('supertux-renderer');

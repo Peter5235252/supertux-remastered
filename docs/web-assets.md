@@ -136,11 +136,13 @@ Native startup (xvfb plus lavapipe, 3 frames, median of 3 wall-clock runs): 8.3 
 1.2 s after (lazy tile and sprite textures, batched uploads).
 
 A later round moved the title music, the script font variants, the window icon and the console
-background out of the core tier and stopped waiting for `assets.json` before downloading: the
-first download is now 8.1 MiB compressed (core 4.3 + wasm 3.4 + page and artwork), measured with
-the packaged files served locally at 10 Mbit/s. The bytes come straight from the manifest; the
-timing depends on the host and could not be measured against the published build before it is
-rebuilt with these changes.
+background out of the core tier and stopped waiting for `assets.json` before downloading. The CI
+smoke run after the change reports 8.40 MiB before the first frame (core 4.33, wasm 3.46, the
+page's own artwork and font 0.48) and 1.98 s to the first frame, against 13.1 MiB before. The
+title music shows up in the transfer report of the WebGPU run (12.57 MiB) even though it does not
+block the first frame: it is fetched like any other track once the menu asks for it, and
+`music_ready()` plays silence until it arrives. Locally at 10 Mbit/s, with the previous engine
+(which still needed the files removed above), the first frame came at 9.6 s instead of 12.8 s.
 
 ## Testing
 
