@@ -316,7 +316,7 @@ Session handoff: [session-summary.md](session-summary.md).
 - Verification (headless): `native`, `test-build` (260 of 260 ctest tests pass), `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL2 `wasm-smoke` all pass. The first wasm-smoke failed with an `[assets] waiting` warning for `santahat/big/stand.png` (the title screen's Tux wears the hat in December), so that file is now in `tools/web-core-files.txt`. Zoomed native screenshots of small, big, walking, jumping, ducking, sliding, swimming (rotated and left-facing) and climbing Tux, all seven colors on plain and power-up Tux, and the Wardrobe menu (unlocked, locked with hint, 150% text).
 - Not verified: no person played with it; Metal and D3D12 not run (no shader changes); the intro card, multiplayer and high-contrast mode were not screenshotted with the hat; the worldmap Tux has no hat or color (different sprite).
 
-## Post-Phase 7: wall-jump levels (batch E) (Done, hash pending)
+## Post-Phase 7: wall-jump levels (batch E) (Done, 1c8f910)
 
 - Finding, against the brief's premise: wall-jump is not unused. `Tile::WALLJUMP` (0x1000) is on 24 tiles in `data/images/tiles.strf` (as the number 4096 in `(attributes ...)`; the `(walljump #t)` form in `tile_set_parser.cpp` is not used): `test/walljump-test` 2523 to 2528, snow 4104 to 4116, `forest/leaf-walljump` 4119 to 4124 and `ghostwood/root-walljump` 6699 to 6704. A scan of every shipped `.stl` (`scan_walljump.py` in the scratchpad) finds them in 42 levels (bonus1 13, world1 7, world2 22), always in a separate solid tilemap at z -1 next to a real solid wall. What was missing is any level that teaches the move: no info text mentions it.
 - Cling works with no engine change. Conditions (`player.cpp`): a solid tile within 8 px on the left or right, not on the ground, not swimming, not in earth-flower stone form, and a solid tilemap cell with the WALLJUMP attribute overlapping Tux. No power-up or config flag. Holding toward (or both) walls slides at 64 px/s; Jump kicks off at 380 px/s sideways (480 with air) and -520 vertical. Checked with a temporary trace (reverted): `cw=1 vy=64` while sliding, `vx=-380 vy=-520` on a kick. No source file changed.
@@ -439,4 +439,4 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 
 - Leftovers from the upstream tree: `tools/upload_supertux_wiki.sh` (uploads to the upstream wiki) and the `external/shared-modules` submodule (Flathub modules; Flatpak was removed). Delete if unwanted.
 - Refresh the private "SuperTux Remastered WebGPU preview" artifact; the staging scripts did not survive the session (see [session-summary.md](session-summary.md)).
-| pending | Post-Phase 7: wall-jump levels (batch E): Leaf It to Tux and Canopy Clamber in World 3, worldmap and Records hookup, data test |
+| 1c8f910 | Post-Phase 7: wall-jump levels (batch E): Leaf It to Tux and Canopy Clamber in World 3, worldmap and Records hookup, data test |
