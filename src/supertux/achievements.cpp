@@ -324,7 +324,7 @@ void apply(const Progress& progress)
   {
     // Old progress catching up (a save from before achievements): one toast, not a parade.
     s_toasts.push_back({_("Achievements unlocked!"),
-                        fmt::format(fmt::runtime(_("{} from your adventures so far")), added.size())});
+                        fmt::format(fmt::runtime(_("{} earned along the way")), added.size())});
   }
   else
   {

@@ -307,6 +307,10 @@ load()
     data.worlds.push_back(load_world(spec, savegame_for(spec.savegame)));
   }
 
+  // The global Tux Doll count lives in each savegame's player status.
+  for (const auto& entry : savegames)
+    data.tuxdolls += std::max(0, entry.second->get_player_status().tuxdolls);
+
   return data;
 }
 

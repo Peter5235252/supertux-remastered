@@ -9,7 +9,7 @@ msgstr ""
 "#-#-#-#-#  main.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 18:34+0000\n"
+"POT-Creation-Date: 2026-12-10 06:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,7 @@ msgstr ""
 "#-#-#-#-#  credits.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 18:34+0000\n"
+"POT-Creation-Date: 2026-12-10 06:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,7 @@ msgstr ""
 "#-#-#-#-#  objects.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 18:34+0000\n"
+"POT-Creation-Date: 2026-12-10 06:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -43,7 +43,7 @@ msgstr ""
 "#-#-#-#-#  tilesets.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 18:34+0000\n"
+"POT-Creation-Date: 2026-12-10 06:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -54,7 +54,7 @@ msgstr ""
 "#-#-#-#-#  converters.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-09 18:34+0000\n"
+"POT-Creation-Date: 2026-12-10 06:33+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1423,10 +1423,9 @@ msgstr ""
 #: src/supertux/menu/options_select_menu.cpp:45
 #: src/supertux/menu/profile_menu.cpp:121
 #: src/supertux/menu/profile_name_menu.cpp:45
-#: src/supertux/menu/records_menu.cpp:369
-#: src/supertux/menu/records_menu.cpp:396
-#: src/supertux/menu/records_menu.cpp:449
-#: src/supertux/menu/records_menu.cpp:471
+#: src/supertux/menu/records_menu.cpp:404
+#: src/supertux/menu/records_menu.cpp:472
+#: src/supertux/menu/records_menu.cpp:496
 #: src/supertux/menu/sorted_contrib_menu.cpp:159
 #: src/supertux/menu/video_system_menu.cpp:52
 #: src/supertux/menu/web_asset_menu.cpp:48
@@ -5126,7 +5125,7 @@ msgstr ""
 msgid "Manage Assets"
 msgstr ""
 
-#: src/supertux/menu/main_menu.cpp:69 src/supertux/menu/records_menu.cpp:329
+#: src/supertux/menu/main_menu.cpp:69 src/supertux/menu/records_menu.cpp:368
 msgid "Records"
 msgstr ""
 
@@ -5996,91 +5995,79 @@ msgstr ""
 msgid "An error occurred while creating the profile."
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:164
-#: src/supertux/menu/records_menu.cpp:190
+#: src/supertux/menu/records_menu.cpp:177
+#: src/supertux/menu/records_menu.cpp:224
 msgid "{} of {}"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:167
-#: src/supertux/menu/records_menu.cpp:191
+#: src/supertux/menu/records_menu.cpp:180
+#: src/supertux/menu/records_menu.cpp:225
 msgid "perfect"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:339
-msgid "A Tux Doll lights up when every level in that world is perfect."
+#: src/supertux/menu/records_menu.cpp:213
+msgid "A doll lights up when its world is perfect."
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:346
-msgid "{} of {} solved, {} perfect"
+#: src/supertux/menu/records_menu.cpp:357
+msgid "{} of {} solved"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:348
-msgid "Perfect: every coin, every secret, under the target time."
+#: src/supertux/menu/records_menu.cpp:392
+msgid "Finish the story to unlock"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:352
-msgid "locked"
+#: src/supertux/menu/records_menu.cpp:397
+#: src/supertux/menu/records_menu.cpp:429
+msgid "Collected"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:353
-#: src/supertux/menu/sorted_contrib_menu.cpp:47
-msgid "Finish the story in Story Mode to unlock!"
+#: src/supertux/menu/records_menu.cpp:398
+#: src/supertux/menu/records_menu.cpp:430
+msgid "{} coins, {} secrets, {} Tux Dolls"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:358
-msgid "Counted from the best run of every level you finished."
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:359
-msgid "Coins collected"
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:360
-msgid "Secrets found"
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:361
-msgid "Tux Dolls found"
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:362
-msgid "Collect enough Tux Dolls in Story Mode to open Bonus Island I."
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:365
-#: src/supertux/menu/records_menu.cpp:391
-msgid "Best Times"
-msgstr ""
-
-#: src/supertux/menu/records_menu.cpp:367
+#: src/supertux/menu/records_menu.cpp:402
 msgid "Achievements ({} of {})"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:426 src/supertux/statistics.cpp:301
+#: src/supertux/menu/records_menu.cpp:426
+msgid "Solved"
+msgstr ""
+
+#: src/supertux/menu/records_menu.cpp:427
+msgid "{} of {} solved, {} perfect"
+msgstr ""
+
+#: src/supertux/menu/records_menu.cpp:449 src/supertux/statistics.cpp:301
 msgid "Best"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:426 src/worldmap/level_tile.cpp:153
+#: src/supertux/menu/records_menu.cpp:449 src/worldmap/level_tile.cpp:153
 #: src/worldmap/level_tile.hpp:35
 msgid "Level"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:426
+#: src/supertux/menu/records_menu.cpp:449
 msgid "Target"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:440
+#: src/supertux/menu/records_menu.cpp:463
 msgid "No finished levels here yet. Go set a record!"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:445
+#: src/supertux/menu/records_menu.cpp:468
 msgid "{} more level is waiting for you."
 msgid_plural "{} more levels are waiting for you."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/supertux/menu/records_menu.cpp:459
+#: src/supertux/menu/records_menu.cpp:484
 msgid "Achievements"
+msgstr ""
+
+#: src/supertux/menu/sorted_contrib_menu.cpp:47
+msgid "Finish the story in Story Mode to unlock!"
 msgstr ""
 
 #: src/supertux/menu/sorted_contrib_menu.cpp:49

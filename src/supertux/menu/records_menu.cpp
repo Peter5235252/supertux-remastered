@@ -67,31 +67,43 @@ std::vector<std::string> wrap_lines(const FontPtr& font, const std::string& text
   return lines;
 }
 
-float widest_word(const FontPtr& font, const std::string& text)
+/** Splits a short name into at most two lines of similar length at a space ("Bonus / Island I"
+ *  rather than "Bonus Island / I"). A name without a space stays whole. */
+std::vector<std::string> balanced_lines(const std::string& text)
 {
-  float widest = 0.0f;
-  size_t start = 0;
-  while (start <= text.size())
+  size_t best = std::string::npos;
+  size_t best_gap = text.size();
+  for (size_t i = 0; i < text.size(); ++i)
   {
-    size_t end = text.find(' ', start);
-    if (end == std::string::npos)
-      end = text.size();
-    widest = std::max(widest, font->get_text_width(text.substr(start, end - start)));
-    start = end + 1;
+    if (text[i] != ' ')
+      continue;
+    const size_t gap = i > text.size() / 2 ? i - text.size() / 2 : text.size() / 2 - i;
+    if (gap < best_gap)
+    {
+      best = i;
+      best_gap = gap;
+    }
   }
-  return widest;
+  if (best == std::string::npos)
+    return {text};
+  return {text.substr(0, best), text.substr(best + 1)};
 }
 
-/** A selectable row with text on the left and a value on the right. Selecting it does nothing;
- *  rows are selectable only so the arrow keys can scroll a long menu. */
+/** A row with text on the left and a value on the right. With an id it opens something;
+ *  without one it does nothing, and is selectable only so the arrow keys can scroll a long menu. */
 class ItemRow final : public MenuItem
 {
 public:
-  ItemRow(const std::string& left, const std::string& right, const Color& right_color) :
-    MenuItem(left),
+  ItemRow(const std::string& left, const std::string& right, const Color& right_color, int id = -1,
+          bool display_only = false) :
+    MenuItem(left, id),
     m_right(right),
-    m_right_color(right_color)
+    m_right_color(right_color),
+    m_display_only(display_only)
   {}
+
+  /** A display-only row is passed over by the arrow keys. */
+  bool skippable() const override { return m_display_only; }
 
   void draw(DrawingContext& context, const Vector& pos, int menu_width, bool active) override
   {
@@ -112,6 +124,7 @@ public:
 private:
   std::string m_right;
   Color m_right_color;
+  bool m_display_only;
 };
 
 /** The Tux Doll shelf: one doll per world, lit when the world is perfect. */
@@ -131,7 +144,7 @@ public:
     m_doll(load_doll())
   {}
 
-  void draw(DrawingContext& context, const Vector& pos, int menu_width, bool active) override
+  void draw(DrawingContext& context, const Vector& pos, int menu_width, bool) override
   {
     const FontPtr& small = Resources::normal_font;
     const float cell_w = cell_width();
@@ -153,10 +166,10 @@ public:
       draw_doll(context, m_doll, Rectf(cx - icon / 2.0f, top, cx + icon / 2.0f, top + icon), filled ? 1.0f : 0.28f);
 
       float y = top + icon + 9.0f;
-      for (const std::string& line : wrap_lines(small, cell.name, cell_w - 6.0f))
+      for (const std::string& line : balanced_lines(cell.name))
       {
         context.color().draw_text(small, line, Vector(cx, y), ALIGN_CENTER, LAYER_GUI,
-                                  active ? g_config->activetextcolor : ColorScheme::Menu::default_color);
+                                  ColorScheme::Menu::default_color);
         y += small->get_height();
       }
       // Names are padded to the same number of lines so the counts line up in a row.
@@ -168,6 +181,16 @@ public:
                                 ALIGN_CENTER, LAYER_GUI,
                                 filled ? GOLD_COLOR : ColorScheme::Menu::inactive_color);
     }
+
+    // What the shelf means, under the dolls.
+    const float caption_top = top + static_cast<float>(get_height()) - 4.0f - caption_height() - 4.0f;
+    float cy = caption_top;
+    for (const std::string& line : caption_lines())
+    {
+      context.color().draw_text(Resources::normal_font, line, Vector(pos.x + static_cast<float>(menu_width) / 2.0f, cy),
+                                ALIGN_CENTER, LAYER_GUI, ColorScheme::Menu::inactive_color);
+      cy += Resources::normal_font->get_height();
+    }
   }
 
   int get_width() const override
@@ -178,11 +201,22 @@ public:
   int get_height() const override
   {
     const FontPtr& small = Resources::normal_font;
-    return static_cast<int>(4.0f + icon_size() + 9.0f + small->get_height() * static_cast<float>(name_lines() + 2) + 8.0f);
+    return static_cast<int>(4.0f + icon_size() + 9.0f + small->get_height() * static_cast<float>(name_lines() + 2) +
+                            6.0f + caption_height() + 8.0f);
   }
 
 private:
   float icon_size() const { return 44.0f * text_scale(); }
+
+  std::vector<std::string> caption_lines() const
+  {
+    return wrap_lines(Resources::normal_font, _("A doll lights up when its world is perfect."),
+                      cell_width() * static_cast<float>(m_cells.size()) - 16.0f);
+  }
+  float caption_height() const
+  {
+    return Resources::normal_font->get_height() * static_cast<float>(caption_lines().size());
+  }
 
   float cell_width() const
   {
@@ -190,16 +224,16 @@ private:
     float w = std::max(small->get_text_width(fmt::format(fmt::runtime(_("{} of {}")), 99, 99)),
                        small->get_text_width(_("perfect")));
     for (const Cell& cell : m_cells)
-      w = std::max(w, widest_word(small, cell.name));
-    return std::max(w + 18.0f, 112.0f * text_scale()); // wide enough for "Revenge in" on one line
+      for (const std::string& line : balanced_lines(cell.name))
+        w = std::max(w, small->get_text_width(line));
+    return std::max(w + 12.0f, 96.0f * text_scale());
   }
 
   int name_lines() const
   {
-    const FontPtr& small = Resources::normal_font;
     size_t lines = 1;
     for (const Cell& cell : m_cells)
-      lines = std::max(lines, wrap_lines(small, cell.name, cell_width() - 6.0f).size());
+      lines = std::max(lines, balanced_lines(cell.name).size());
     return static_cast<int>(lines);
   }
 
@@ -318,6 +352,11 @@ private:
 
 std::string world_label(const records::WorldRecord& world) { return world.title; }
 
+std::string solved_text(const records::Summary& s)
+{
+  return fmt::format(fmt::runtime(_("{} of {} solved")), s.solved, s.levels);
+}
+
 } // namespace
 
 RecordsMenu::RecordsMenu() :
@@ -335,78 +374,62 @@ RecordsMenu::RecordsMenu() :
     const records::Summary s = records::summarize(world);
     cells.push_back({world_label(world), s.perfect, s.levels});
   }
-  add_item(std::make_unique<ItemShelf>(std::move(cells)))
-    .set_help(_("A Tux Doll lights up when every level in that world is perfect."));
+  add_item(std::make_unique<ItemShelf>(std::move(cells)));
   add_hl();
 
-  for (const records::WorldRecord& world : m_data->worlds)
+  // One row per world, each opening that world's details and best times.
+  for (size_t i = 0; i < m_data->worlds.size(); ++i)
   {
+    const records::WorldRecord& world = m_data->worlds[i];
     const records::Summary s = records::summarize(world);
-    add_item(std::make_unique<ItemRow>(world_label(world),
-                                       fmt::format(fmt::runtime(_("{} of {} solved, {} perfect")), s.solved, s.levels, s.perfect),
-                                       s.all_perfect() ? GOLD_COLOR : ColorScheme::Menu::inactive_color))
-      .set_help(_("Perfect: every coin, every secret, under the target time."));
+    add_item(std::make_unique<ItemRow>(world_label(world), solved_text(s),
+                                       s.all_perfect() ? GOLD_COLOR : ColorScheme::Menu::inactive_color,
+                                       static_cast<int>(i)));
   }
   if (m_data->vault_locked)
   {
-    add_item(std::make_unique<ItemRow>(m_data->vault_title, _("locked"), ColorScheme::Menu::inactive_color))
-      .set_help(_("Finish the story in Story Mode to unlock!"));
+    // Not a row to open: the Retro Vault shows up here once the story has opened it.
+    add_item(std::make_unique<ItemRow>(m_data->vault_title, _("Finish the story to unlock"), ColorScheme::Menu::inactive_color, -1, true));
   }
-  add_hl();
 
   const records::Summary total = records::summarize(m_data->worlds);
-  const std::string counted = _("Counted from the best run of every level you finished.");
-  add_item(std::make_unique<ItemRow>(_("Coins collected"), std::to_string(total.coins), ColorScheme::Menu::inactive_color)).set_help(counted);
-  add_item(std::make_unique<ItemRow>(_("Secrets found"), std::to_string(total.secrets), ColorScheme::Menu::inactive_color)).set_help(counted);
-  add_item(std::make_unique<ItemRow>(_("Tux Dolls found"), std::to_string(total.tuxdolls), ColorScheme::Menu::inactive_color))
-    .set_help(_("Collect enough Tux Dolls in Story Mode to open Bonus Island I."));
   add_hl();
-
-  add_entry(MNID_TIMES, _("Best Times"));
+  add_item(std::make_unique<ItemRow>(_("Collected"),
+                                     fmt::format(fmt::runtime(_("{} coins, {} secrets, {} Tux Dolls")),
+                                                 total.coins, total.secrets, m_data->tuxdolls),
+                                     ColorScheme::Menu::inactive_color, -1, true));
   add_entry(MNID_ACHIEVEMENTS,
             fmt::format(fmt::runtime(_("Achievements ({} of {})")), achievements::unlocked_count(), static_cast<int>(achievements::COUNT)));
   add_hl();
   add_back(_("Back"));
+
+  // Start at the top, even when the menu is taller than the screen (large text).
+  process_action(MenuAction::SELECT);
 }
 
 void
 RecordsMenu::menu_action(MenuItem& item)
 {
-  switch (item.get_id())
-  {
-    case MNID_TIMES:
-      MenuManager::instance().push_menu(std::make_unique<RecordsTimesMenu>(m_data));
-      break;
-    case MNID_ACHIEVEMENTS:
-      MenuManager::instance().push_menu(std::make_unique<AchievementsMenu>());
-      break;
-    default:
-      break;
-  }
+  const int id = item.get_id();
+  if (id == MNID_ACHIEVEMENTS)
+    MenuManager::instance().push_menu(std::make_unique<AchievementsMenu>());
+  else if (id >= 0 && static_cast<size_t>(id) < m_data->worlds.size())
+    MenuManager::instance().push_menu(std::make_unique<RecordsWorldMenu>(m_data->worlds[static_cast<size_t>(id)]));
 }
 
-RecordsTimesMenu::RecordsTimesMenu(std::shared_ptr<records::Data> data) :
-  m_data(std::move(data))
-{
-  add_label(_("Best Times"));
-  add_hl();
-  for (size_t i = 0; i < m_data->worlds.size(); ++i)
-    add_entry(static_cast<int>(i), m_data->worlds[i].title);
-  add_hl();
-  add_back(_("Back"));
-}
-
-void
-RecordsTimesMenu::menu_action(MenuItem& item)
-{
-  const int index = item.get_id();
-  if (index >= 0 && static_cast<size_t>(index) < m_data->worlds.size())
-    MenuManager::instance().push_menu(std::make_unique<RecordsWorldTimesMenu>(m_data->worlds[static_cast<size_t>(index)]));
-}
-
-RecordsWorldTimesMenu::RecordsWorldTimesMenu(const records::WorldRecord& world)
+RecordsWorldMenu::RecordsWorldMenu(const records::WorldRecord& world)
 {
   add_label(world.title);
+  add_hl();
+
+  const records::Summary s = records::summarize(world);
+  add_item(std::make_unique<ItemRow>(_("Solved"),
+                                     fmt::format(fmt::runtime(_("{} of {} solved, {} perfect")), s.solved, s.levels, s.perfect),
+                                     s.all_perfect() ? GOLD_COLOR : ColorScheme::Menu::inactive_color));
+  add_item(std::make_unique<ItemRow>(_("Collected"),
+                                     fmt::format(fmt::runtime(_("{} coins, {} secrets, {} Tux Dolls")),
+                                                 s.coins, s.secrets, s.tuxdolls),
+                                     ColorScheme::Menu::inactive_color));
   add_hl();
 
   int finished = 0;
@@ -447,10 +470,12 @@ RecordsWorldTimesMenu::RecordsWorldTimesMenu(const records::WorldRecord& world)
 
   add_hl();
   add_back(_("Back"));
+
+  process_action(MenuAction::SELECT); // start at the top
 }
 
 void
-RecordsWorldTimesMenu::menu_action(MenuItem&)
+RecordsWorldMenu::menu_action(MenuItem&)
 {
 }
 
@@ -469,6 +494,8 @@ AchievementsMenu::AchievementsMenu()
   }
   add_hl();
   add_back(_("Back"));
+
+  process_action(MenuAction::SELECT); // start at the top
 }
 
 void

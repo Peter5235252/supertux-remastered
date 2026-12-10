@@ -21,8 +21,8 @@
 #include "gui/menu.hpp"
 #include "supertux/records.hpp"
 
-/** The Records screen: levels solved and perfected per world, the Tux Doll shelf,
- *  coin, secret and Tux Doll totals, and links to the best times and the achievements. */
+/** The Records screen: the Tux Doll shelf, levels solved per world (each opens that world's
+ *  details and best times), the Tux Doll total and the achievements. */
 class RecordsMenu final : public Menu
 {
 public:
@@ -32,8 +32,7 @@ public:
 
 private:
   enum {
-    MNID_TIMES = 1,
-    MNID_ACHIEVEMENTS
+    MNID_ACHIEVEMENTS = 1000 // world rows use their index as id
   };
 
   std::shared_ptr<records::Data> m_data;
@@ -43,33 +42,18 @@ private:
   RecordsMenu& operator=(const RecordsMenu&) = delete;
 };
 
-/** Best times: one entry per world, each opening that world's list. */
-class RecordsTimesMenu final : public Menu
+/** One world: levels solved and perfect, coin, secret and Tux Doll totals, and the best and
+ *  target time of every level finished so far. */
+class RecordsWorldMenu final : public Menu
 {
 public:
-  explicit RecordsTimesMenu(std::shared_ptr<records::Data> data);
+  explicit RecordsWorldMenu(const records::WorldRecord& world);
 
   void menu_action(MenuItem& item) override;
 
 private:
-  std::shared_ptr<records::Data> m_data;
-
-private:
-  RecordsTimesMenu(const RecordsTimesMenu&) = delete;
-  RecordsTimesMenu& operator=(const RecordsTimesMenu&) = delete;
-};
-
-/** Best times and target times of the finished levels of one world. */
-class RecordsWorldTimesMenu final : public Menu
-{
-public:
-  explicit RecordsWorldTimesMenu(const records::WorldRecord& world);
-
-  void menu_action(MenuItem& item) override;
-
-private:
-  RecordsWorldTimesMenu(const RecordsWorldTimesMenu&) = delete;
-  RecordsWorldTimesMenu& operator=(const RecordsWorldTimesMenu&) = delete;
+  RecordsWorldMenu(const RecordsWorldMenu&) = delete;
+  RecordsWorldMenu& operator=(const RecordsWorldMenu&) = delete;
 };
 
 /** Every achievement; locked ones read "???" with a vague hint. */

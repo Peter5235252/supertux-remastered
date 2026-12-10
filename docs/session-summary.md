@@ -1,6 +1,6 @@
-# Session summary: loading, redesign, CI, and the remaster identity
+# Session summary: loading, redesign, CI, the remaster identity, and the records screen
 
-Last updated: 2026-12-09 (end of day). Detailed history lives in `docs/progress.md`; this is the short version.
+Last updated: 2026-12-10. Detailed history lives in `docs/progress.md`; this is the short version.
 
 ## What changed (all merged into `main` unless noted)
 
@@ -41,22 +41,11 @@ Last updated: 2026-12-09 (end of day). Detailed history lives in `docs/progress.
    - Unlocks after the World 3 finale; the Contrib menu shows a lock and a hint until then.
    - Small engine change (`World::is_unlocked`, `Savegame::is_level_solved`), unit-tested; also fixes a `--spawn-pos` crash.
    - Verified headlessly (170 of 170 tests, native smoke, both wasm renderers); not played through by a person.
-
-## Work in progress (dev branch `claude/pensive-wozniak-sr7y7u` only, NOT on main)
-
-**Batch D1: Records screen, Tux Doll shelf, achievements.** The agent was stopped partway at the owner's request on 2026-12-09, so this work is unbuilt, untested and unreviewed. It's saved as a "WIP: batch D1" commit on the dev branch, right after this summary's commit.
-
-- New: `src/supertux/achievements.*`, `src/supertux/records.*`, `src/supertux/menu/records_menu.*`, `tests/unit/achievements_test.cpp`, `tests/unit/records_test.cpp`.
-- Edited: `badguy.cpp`, `player.{hpp,cpp}`, `game_session.cpp`, `gameconfig.*`, `main_menu.*`, `savegame.*`, `screen_manager.cpp`, `worldmap_sector.cpp`, `data/locale/messages.pot`.
-- New files may not be in the CMake lists yet.
-
-Before merging D1:
-
-1. Review every line as untrusted draft code; keep what's sound, fix or redo the rest.
-2. Finish the Records screen (per-world solved and perfect counts, coin, secret and Tux Doll totals, best and target times), the shelf (one doll per world, filled when perfected), and 10 to 14 offline achievements with a toast that respects Reduce Flashes and captions.
-3. Run the full checks: `tools/local-build.sh native`, `test-build`, `smoke`, `wasm`, `wasm-smoke`, and forced WebGL2.
-4. Screenshot the Records screen with a fresh save, a seeded save and text scale at 150%, plus an achievement toast.
-5. Update `docs/progress.md`, `CHANGELOG-FORK.md` and this file.
+7. **Records, Tux Doll shelf, achievements, batch D1** (hash pending)
+   - A "Records" entry in the main menu: levels solved per world, a Tux Doll shelf (one doll per world, lit when the world is perfect), coin, secret and Tux Doll totals, and each finished level's best and target time.
+   - 13 local achievements (offline, stored per profile in the config file), "???" while locked, with a small unlock toast that follows Reduce Flashes, captions and the high-contrast HUD.
+   - Built on data the game already saves; the hooks in `player.cpp`, `badguy.cpp` and `game_session.cpp` only count events. Checked at 150% text scale.
+   - It began as an unreviewed WIP commit (`c6b57b3`); it was reviewed, the Records layout was reworked, and it was verified headlessly (unit tests, smoke, both wasm renderers). No person has earned an achievement in play.
 
 ## What's next (after D1)
 
@@ -69,6 +58,7 @@ Before merging D1:
 
 - **Playtesting:** play World 3, its levels and the AI-written story text. Decide whether "Nolok flees, then credits" is the ending you want.
 - **Feel:** coin drain (now 1 per second), the 1100 px/s fall cap, and ice friction.
+- **Records and achievements:** playtest them and read the text; decide whether "Records" stays in the main menu, and whether achievements should reset with a savegame (they live in the config file, per profile).
 - **World 4:** build it, keep it hidden, or delete it.
 - **Windows installer name:** it still says "SuperTux", because changing it could break upgrading over an existing install.
 - **Attribution:** add an AUTHORS line for the composited `data/images/background/retro/intro.png`.

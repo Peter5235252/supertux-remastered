@@ -1,5 +1,28 @@
 # Fork Changelog
 
+## 2026-12 — Records, Tux Doll shelf, achievements (batch D1)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Records screen:** a new "Records" entry in the main menu. It shows how many levels you have
+  solved in each world, a Tux Doll shelf (one doll per world, bright when every level there is
+  perfect, otherwise dim with "N of M perfect"), your coins, secrets and Tux Dolls, and, per
+  world, the best time and target time of each level you finished. It works with no save, a
+  partial save and a complete save, and the Retro Vault shows up once you have unlocked it.
+- **13 local achievements:** things like beating the Yeti, beating the Ghost Tree, finishing the
+  story, every secret in Icy Island, a perfect level, 1000 coins, a backflip, finishing a level
+  without a scratch, and Penny's fishcrumbs. Locked ones read "???" with a gentle hint. They are
+  stored in your config file, per profile; nothing goes online.
+- **Unlock toast:** a small notice at the top of the screen. It follows Reduce Flashes (no
+  sliding), stays longer with captions on, and gets a solid, high-contrast panel with the
+  high-contrast HUD.
+- **Accessibility:** all new text follows the text scale setting (checked at 150%); long menus
+  scroll with the arrow keys.
+- **Under the hood:** reads only what the game already saves; the hooks in player, badguy and game
+  session code only count events and do not change gameplay. Unit tests cover the achievement
+  conditions and the records totals.
+- The new text is AI-written; see [AI_DISCLOSURE.md](AI_DISCLOSURE.md).
+
 ## 2026-12 — Retro Vault (batch C)
 
 Details are in [docs/progress.md](docs/progress.md).

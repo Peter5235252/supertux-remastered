@@ -74,6 +74,7 @@ struct Data
 {
   std::vector<WorldRecord> worlds; //< the Retro Vault only once it is unlocked
   bool vault_locked = false;       //< the Retro Vault exists but is not open yet
+  int tuxdolls = 0;                //< Tux Dolls in the player status of every savegame read (the global count)
   std::string vault_title;         //< its name, for the locked row
 };
 

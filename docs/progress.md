@@ -4,7 +4,7 @@ Live tracker for the work in [improvement-plan.md](improvement-plan.md). Updated
 
 Status key: **Done**, **In progress**, **Paused**, **Not started**.
 
-**Last updated:** 2026-12-09. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign and the post-Phase 7 remaster identity (batch A) the post-Phase 7 World 3 story and finale (batch B) and the post-Phase 7 Retro Vault (batch C) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
+**Last updated:** 2026-12-10. **Working on now:** nothing (the post-Phase 7 CI fixes are written but unproven until a real CI run); all phases 0 to 7, the post-Phase 7 FSR world-only upscale, the post-Phase 7 faster loading, the post-Phase 7 page redesign, the post-Phase 7 remaster identity (batch A), the post-Phase 7 World 3 story and finale (batch B), the post-Phase 7 Retro Vault (batch C) and the post-Phase 7 records, Tux Doll shelf and achievements (batch D1) are done. What is left is the owner decisions and playtests under "Open decisions for the owner".
 
 ## Overview
 
@@ -22,6 +22,7 @@ Status key: **Done**, **In progress**, **Paused**, **Not started**.
 | Post-7 | Page redesign (loading page and GitHub Pages site) | Done |
 | Post-7 | World 3 story and finale (batch B) | Done |
 | Post-7 | Retro Vault (batch C) | Done (not yet played by a person) |
+| Post-7 | Records, Tux Doll shelf, achievements (batch D1) | Done (not yet played by a person) |
 
 ## Phase 0: Local build and test harness (Done)
 
@@ -256,6 +257,21 @@ Session handoff: [session-summary.md](session-summary.md).
 - Verification (headless: Xvfb, lavapipe, headless Chromium): `native`, `test-build` (170 of 170 ctest tests pass), `smoke`, `wasm`, `wasm-smoke` (WebGPU) and forced WebGL2 `wasm-smoke` all pass with no `[assets] waiting`; the menu was screenshotted locked and unlocked with test savegames and the vault launched from it; all four levels, the worldmap, intro and outro were screenshotted and checked for floating objects; each level's end sequence was run.
 - Not verified: no person or bot played any level start to finish. Fairness rests on jump-distance reasoning (standing jump about 4.2 tiles high, gaps kept well under run-jump range) and the end-sequence runs.
 
+## Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) (Done)
+
+- `pending` A "Records" screen in the main menu, a Tux Doll shelf on it, and 13 local achievements with an unlock toast, all built on data the game already saves. A previous agent left it as an unbuilt, unreviewed WIP commit (`c6b57b3`); it was reviewed as untrusted, kept where sound, reworked where not. No network, no outside service, no new art or sounds (the existing 1up Tux Doll sprite is the shelf doll, the achievement icon and the toast icon).
+- Where it sits: between "Level Editor" and "Credits" in the main menu. It is a look-back screen like Credits, and it must not crowd "Start Game", "Contrib Levels" or "Options". It is reachable without a save.
+- Records screen (`src/supertux/menu/records_menu.*`, data in `src/supertux/records.*`): the shelf (one Tux Doll per world, bright with a gold count when every level of the world is perfect, otherwise dim with "N of M perfect"), one row per world ("N of M solved"; each opens that world's details), a "Collected" line (coins, secrets and the global Tux Doll count from `PlayerStatus`), and the achievements list. A world's details screen shows solved, perfect, coin, secret and Tux Doll totals and, for every finished level, its best time and target time (best time turns green on or under the target). Worlds: Icy Island, Rooted Forest, Tropical Paradise, Bonus Island I, Revenge in Redmond, and the Retro Vault once `World::is_unlocked()` (the same rule as the Contrib menu; developer mode opens it). While it is locked there is one "Finish the story to unlock" row instead.
+- Data sources (nothing is tracked twice): per-level `Statistics` as saved in each worldmap sector of the savegame (`coins-collected`, `secrets-found`, `tuxdolls-collected`, `time-needed` and the two `-total` keys), the `solved` and `perfect` flags, and `PlayerStatus::tuxdolls`. The story worlds share the `world1` savegame; the other worlds each have their own. `Savegame::get_worldmap_level_states()` reads them. Worldmap files give the level list (auto-play cutscene nodes are not counted); a level file is opened only for levels the player finished, to read its name and `target-time`, so a fresh save reads no level file. It works with no save, a partial save and a complete save (screenshots below).
+- Achievements (`src/supertux/achievements.*`): Yeti or Not (beat the Yeti), Leaf It to Tux (beat the Ghost Tree), The End... For Now (finish the story), Snow Business (every secret in Icy Island), Picture Perfect (perfect a level), Shelf Life (perfect every level of a world), Penguin of Means (1000 coins), Flip Out (a backflip), Bottoms Up (50 buttjump bounces), Not a Scratch (finish a level, played for 15 seconds or more, without being hit), Down Memory Lane (step into the Retro Vault), Back in the Day (finish the Retro Vault), Smells Fishy (Penny's fishcrumbs). Locked ones show "???" with a vague hint. Conditions are pure functions of a `Progress` snapshot, so they are unit-tested.
+- Persistence: in the config file, per profile, as an `(achievements (profile (id N) (unlocked ...) (coins ...) (buttjumps ...) (backflips ...) (hitless ...)))` section (`Config::achievements`). The config, not a savegame, because creating a savegame while a game runs replaces the script `state` table the running game uses. Unlocks are never taken back (deleting a savegame does not re-lock them). Progress from before this build is picked up when the Records screen opens (it shows one summary toast, not one per achievement). Coins are summed from the best run of each finished level, and the larger of that and the savegame sum is used.
+- Toast: top centre, the Tux Doll icon, "Achievement unlocked!" and the title; slides in and out, stays 4.5 seconds (7 with captions on); with Reduce Flashes it appears and disappears in place; the high-contrast HUD makes the panel opaque with a solid border. It is drawn from the screen manager with real time, so it keeps going over menus and pauses, and several unlocks queue.
+- Hooks (minimal, no gameplay change): `player.cpp` (counts a backflip the player did; notes a hit in `kill()` after the safety checks; notes a buttjump bounce; a 0.15 s `m_buttjump_grace` timer that only the counter reads), `badguy.cpp` (one line: a buttjump kill), `game_session.cpp` (one line: a level restart from the start forgets earlier hits), `worldmap_sector.cpp` (hands the finished level and the worldmap's level states over after the worldmap saved), `screen_manager.cpp` (draws the toast). Nothing is counted in the editor.
+- Accessibility: all text scales with the text scale setting (checked at 150%); the Records menus scroll with the arrow keys when taller than the window, and start at the top; the shelf names are split evenly over two lines.
+- Reviewing the WIP: kept the achievement logic, the savegame reader, the aggregation, the config store, the toast and the tests. Redone: the Records menu layout (the first version overflowed at 150% text, put help text over its own rows, had a doll shelf whose labels turned blue on focus and a separate "Best Times" level) and one toast sentence. Fixed: the global Tux Doll count now comes from `PlayerStatus`. Nothing suspicious was found: no network calls, no scripts, no edits outside the listed files; `data/locale/messages.pot` was regenerated with the `makepot.sh` xgettext commands.
+- Tests: `tests/unit/achievements_test.cpp` (conditions, thresholds, config round trip, per-profile data, runtime counters, the hit and hitless rules, the catch-up toast) and `tests/unit/records_test.cpp` (aggregation, worldmap and level readers, the shipped worldmaps and the story nodes the achievements rely on).
+- Not verified: no person earned an achievement in play. The backflip, buttjump and hit hooks are checked by code review and unit tests of the counters, not by a scripted playthrough (the headless key injector could not sequence "duck, then jump"). Whether every Icy Island secret can be found in the best run (Snow Business) rests on the level data.
+
 ## Commit log
 
 | Commit | What |
@@ -296,6 +312,7 @@ Session handoff: [session-summary.md](session-summary.md).
 | 536928f | Post-Phase 7: remaster identity (batch A): title subtitle and level, window names, credits chapter, dangling-reference cleanup |
 | 8c01791 | Post-Phase 7: World 3 story and finale (batch B): arrival, midway and finale cutscenes, tropical map pass, credits chaining |
 | 25dc96c | Post-Phase 7: Retro Vault (batch C): four levels, intro, outro, story-gated unlock, tests |
+| pending | Post-Phase 7: records, Tux Doll shelf, achievements (batch D1) |
 
 ## Open decisions for the owner
 
@@ -330,6 +347,13 @@ Collected from every phase and deduplicated. Nothing here blocks the code; each 
 
 - Translation strategy: machine-translate the low-completion locales and the new 5a to 5d strings, or leave them English until Transifex catches up; and whether to regenerate `messages.pot` automatically in CI (the old translation workflows were deleted in 2b).
 - Deferred scope: a rebindable default (SDL gamepad) mode, flashes scripted inside levels (`Effect.fade_*`, tile electrify, badguy light flicker), controller rumble.
+
+**Records and achievements (batch D1)**
+
+- Playtest: earn a few achievements by playing, check the toast over a real level, and read the new text for tone.
+- Whether "Records" belongs in the main menu (current: between Level Editor and Credits) or inside Options.
+- Achievements live in the config file per profile, not in the savegames, so deleting a savegame does not lock them again and they follow the profile. Say if you would rather they reset with the save.
+- Penguin of Means counts coins from the best run of each level (what the game saves), not coins spent or lost to coin drain.
 
 **Retro Vault (batch C)**
 
