@@ -370,7 +370,7 @@ SpriteData::parse_action(const ReaderMapping& mapping)
         region.bottom = region.top + h;
 
         max_w = std::max(max_w, static_cast<float>(w));
-        max_h = std::max(max_w, static_cast<float>(h));
+        max_h = std::max(max_h, static_cast<float>(h));
 
         auto surface = Surface::from_file(FileSystem::join(mapping.get_doc().get_directory(),
                                                            arr[1].as_string()) + m_image_suffix,

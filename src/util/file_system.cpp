@@ -19,6 +19,7 @@
 
 #include <physfs.h>
 #include <cerrno>
+#include <cstdio>
 #include <filesystem>
 #include <iostream>
 #include <sstream>
@@ -371,6 +372,42 @@ open_editor(const std::string& filename)
 #endif
 }
 
+#ifdef __EMSCRIPTEN__
+namespace {
+
+/** Quote a string for safe embedding in generated JavaScript source. */
+std::string js_string_literal(const std::string& value)
+{
+  std::string result = "'";
+  for (unsigned char c : value)
+  {
+    switch (c)
+    {
+      case '\\': result += "\\\\"; break;
+      case '\'': result += "\\'"; break;
+      case '\n': result += "\\n"; break;
+      case '\r': result += "\\r"; break;
+      case '\t': result += "\\t"; break;
+      default:
+        if (c < 0x20)
+        {
+          char escape[8];
+          std::snprintf(escape, sizeof(escape), "\\x%02x", c);
+          result += escape;
+        }
+        else
+        {
+          result += static_cast<char>(c);
+        }
+    }
+  }
+  result += "'";
+  return result;
+}
+
+} // namespace
+#endif
+
 std::string escape_url(const std::string& url)
 {
 #ifdef HAVE_CURL
@@ -383,7 +420,8 @@ std::string escape_url(const std::string& url)
 
   return result;
 #elif defined(__EMSCRIPTEN__)
-  return emscripten_run_script_string(("encodeURIComponent(" + url + ")").c_str());
+  return emscripten_run_script_string(
+    ("encodeURIComponent(" + js_string_literal(url) + ")").c_str());
 #else
   // just to be safe, lets... return nothing ;-/
   return "";
@@ -393,7 +431,8 @@ std::string escape_url(const std::string& url)
 void open_url(const std::string& url)
 {
 #ifdef __EMSCRIPTEN__ // TODO: is this still needed?
-  emscripten_run_script(("window.open('" + url + "');").c_str());
+  emscripten_run_script(
+    ("window.open(" + js_string_literal(url) + ", '_blank');").c_str());
 #else
   SDL_OpenURL(url.c_str());
 //#else

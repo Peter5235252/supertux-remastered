@@ -60,7 +60,16 @@ public:
 
   void empty_cache_directory();
 
-  inline bool has_online_support() const { return true; }
+  inline bool has_online_support() const
+  {
+    // Direct downloads need libcurl and are not implemented for Emscripten,
+    // so do not offer the "Check Online" action where it cannot work.
+#if defined(NETWORKING) && !defined(__EMSCRIPTEN__)
+    return true;
+#else
+    return false;
+#endif
+  }
   inline bool has_been_updated() const { return m_has_been_updated; }
   void check_online();
   TransferStatusPtr request_check_online();

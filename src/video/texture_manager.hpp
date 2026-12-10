@@ -17,7 +17,9 @@
 #pragma once
 
 #include <config.h>
+#include <cstddef>
 #include <unordered_map>
+#include <list>
 #include <map>
 #include <memory>
 #include <ostream>
@@ -63,6 +65,8 @@ public:
 
 private:
   const SDL_Surface& get_surface(const std::string& filename);
+  void touch_surface_cache(const std::string& filename);
+  void evict_surface_cache(const std::string& keep);
   void reap_cache_entry(const Texture::Key& key);
 
   /** on failure a dummy texture is returned and no exception is thrown */
@@ -78,6 +82,10 @@ private:
 private:
   std::map<Texture::Key, std::weak_ptr<Texture>> m_image_textures;
   std::unordered_map<std::string, SDLSurfacePtr> m_surfaces;
+  /** Least-recently-used order for the decoded-surface cache. */
+  std::list<std::string> m_surface_lru;
+  std::unordered_map<std::string, std::list<std::string>::iterator> m_surface_lru_pos;
+  size_t m_surface_cache_bytes;
   bool m_load_successful;
 
 private:

@@ -384,7 +384,7 @@ pair_text(size_t index)
     case 2: return {_("Coins"), _("Coins: still shiny and still worth chasing.")};
     case 3: return {_("Bonus Blocks"), _("Bonus blocks. Different paint, same surprises inside.")};
     case 4: return {_("Nolok's Statue"), _("Nolok's statue, classic pose next to the current bust. Neither one blinks.")};
-    case 5: return {_("Title Screen"), _("The classic Revenge in Redmond title card next to the current logo.")};
+    case 5: return {_("Title Screen"), _("The 2020 Revenge in Redmond anniversary title card next to the current logo.")};
     default: return {};
   }
 }

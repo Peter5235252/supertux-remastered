@@ -342,6 +342,11 @@ public:
       curl_easy_setopt(m_handle, CURLOPT_NOSIGNAL, 1);
       curl_easy_setopt(m_handle, CURLOPT_FAILONERROR, 1);
       curl_easy_setopt(m_handle, CURLOPT_FOLLOWLOCATION, 1);
+#if LIBCURL_VERSION_NUM >= 0x075500 /* 7.85.0 */
+      curl_easy_setopt(m_handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#else
+      curl_easy_setopt(m_handle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
 
       curl_easy_setopt(m_handle, CURLOPT_NOPROGRESS, 0);
       curl_easy_setopt(m_handle, CURLOPT_PROGRESSDATA, this);
@@ -567,6 +572,11 @@ Downloader::download(const std::string& url,
   curl_easy_setopt(curl_handle, CURLOPT_NOSIGNAL, 1);
   curl_easy_setopt(curl_handle, CURLOPT_FAILONERROR, 1);
   curl_easy_setopt(curl_handle, CURLOPT_FOLLOWLOCATION, 1);
+#if LIBCURL_VERSION_NUM >= 0x075500 /* 7.85.0 */
+  curl_easy_setopt(curl_handle, CURLOPT_REDIR_PROTOCOLS_STR, "http,https");
+#else
+  curl_easy_setopt(curl_handle, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTP | CURLPROTO_HTTPS);
+#endif
   setup_tls(curl_handle);
 
   CURLcode result = curl_easy_perform(curl_handle);

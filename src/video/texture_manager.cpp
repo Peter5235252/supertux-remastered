@@ -100,6 +100,17 @@ SDLSurfacePtr create_image_surface(const std::string& filename)
                                FileSystem::extension(filename));
 }
 
+size_t surface_bytes(const SDL_Surface& surface)
+{
+  return static_cast<size_t>(surface.w) * static_cast<size_t>(surface.h) *
+         static_cast<size_t>(SDL_BYTESPERPIXEL(surface.format));
+}
+
+/** Upper bound for the decoded-image cache, so long sessions that visit many
+    worlds do not keep every surface in RAM for the whole process lifetime.
+    Surfaces are reloaded from the VFS on demand if they were evicted. */
+constexpr size_t kSurfaceCacheBudget = 256ull * 1024ull * 1024ull;
+
 } // namespace
 
 const std::string TextureManager::s_dummy_texture = "images/engine/missing.png";
@@ -107,6 +118,9 @@ const std::string TextureManager::s_dummy_texture = "images/engine/missing.png";
 TextureManager::TextureManager() :
   m_image_textures(),
   m_surfaces(),
+  m_surface_lru(),
+  m_surface_lru_pos(),
+  m_surface_cache_bytes(0),
   m_load_successful(false)
 {
 }
@@ -122,6 +136,9 @@ TextureManager::~TextureManager()
   }
   m_image_textures.clear();
   m_surfaces.clear();
+  m_surface_lru.clear();
+  m_surface_lru_pos.clear();
+  m_surface_cache_bytes = 0;
 }
 
 TexturePtr
@@ -299,6 +316,7 @@ TextureManager::get_surface(const std::string& filename)
   auto i = m_surfaces.find(filename);
   if (i != m_surfaces.end())
   {
+    touch_surface_cache(filename);
     return *i->second;
   }
 
@@ -314,7 +332,50 @@ TextureManager::get_surface(const std::string& filename)
     surf = SDL_ConvertSurface(const_cast<SDL_Surface*>(surface.get()), SDL_PIXELFORMAT_RGBA8888);
     surface.reset(surf);
   }
-  return *(m_surfaces[filename] = std::move(surface));
+
+  auto inserted = m_surfaces.emplace(filename, std::move(surface));
+  if (inserted.second)
+  {
+    m_surface_cache_bytes += surface_bytes(*inserted.first->second);
+    m_surface_lru.push_front(filename);
+    m_surface_lru_pos[filename] = m_surface_lru.begin();
+    evict_surface_cache(filename);
+  }
+  return *inserted.first->second;
+}
+
+void
+TextureManager::touch_surface_cache(const std::string& filename)
+{
+  auto pos = m_surface_lru_pos.find(filename);
+  if (pos != m_surface_lru_pos.end())
+  {
+    m_surface_lru.splice(m_surface_lru.begin(), m_surface_lru, pos->second);
+    pos->second = m_surface_lru.begin();
+  }
+}
+
+void
+TextureManager::evict_surface_cache(const std::string& keep)
+{
+  while (m_surface_cache_bytes > kSurfaceCacheBudget && m_surface_lru.size() > 1)
+  {
+    const std::string victim = m_surface_lru.back();
+    if (victim == keep)
+      break;
+
+    m_surface_lru.pop_back();
+    auto pos = m_surface_lru_pos.find(victim);
+    if (pos != m_surface_lru_pos.end())
+      m_surface_lru_pos.erase(pos);
+
+    auto i = m_surfaces.find(victim);
+    if (i != m_surfaces.end())
+    {
+      m_surface_cache_bytes -= surface_bytes(*i->second);
+      m_surfaces.erase(i);
+    }
+  }
 }
 
 SDLSurfacePtr
@@ -432,6 +493,14 @@ TextureManager::reload()
       surface_new = create_dummy_surface();
     }
     surface.second.reset(surface_new);
+  }
+
+  // The reloaded surfaces may have different sizes, so refresh the accounting
+  // that bounds the decoded-surface cache.
+  m_surface_cache_bytes = 0;
+  for (const auto& surface : m_surfaces)
+  {
+    m_surface_cache_bytes += surface_bytes(*surface.second);
   }
 
   // Reload textures
