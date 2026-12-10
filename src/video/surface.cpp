@@ -180,13 +180,14 @@ Surface::clone(Flip flip) const
   {
     // The copy shares the pending texture (and learns the size from it).
     if (m_region_known)
-      return SurfacePtr(new Surface(m_lazy, m_region, m_flip ^ flip, ""));
-    return SurfacePtr(new Surface(m_lazy, m_flip ^ flip, ""));
+      return SurfacePtr(new Surface(m_lazy, m_region, m_flip ^ flip, m_source_filename));
+    return SurfacePtr(new Surface(m_lazy, m_flip ^ flip, m_source_filename));
   }
   return SurfacePtr(new Surface(m_diffuse_texture,
                                 m_displacement_texture,
                                 get_region(),
-                                m_flip ^ flip));
+                                m_flip ^ flip,
+                                m_source_filename));
 }
 
 SurfacePtr

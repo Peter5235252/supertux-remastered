@@ -9,7 +9,7 @@ msgstr ""
 "#-#-#-#-#  main.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"POT-Creation-Date: 2026-12-10 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -21,7 +21,7 @@ msgstr ""
 "#-#-#-#-#  credits.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"POT-Creation-Date: 2026-12-10 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -32,7 +32,7 @@ msgstr ""
 "#-#-#-#-#  objects.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"POT-Creation-Date: 2026-12-10 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -43,7 +43,7 @@ msgstr ""
 "#-#-#-#-#  tilesets.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"POT-Creation-Date: 2026-12-10 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -54,7 +54,7 @@ msgstr ""
 "#-#-#-#-#  converters.pot (SuperTux remastered)  #-#-#-#-#\n"
 "Project-Id-Version: SuperTux remastered\n"
 "Report-Msgid-Bugs-To: https://github.com/SuperTux/supertux/issues\n"
-"POT-Creation-Date: 2026-12-10 07:28+0000\n"
+"POT-Creation-Date: 2026-12-10 08:11+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1010,7 +1010,7 @@ msgstr ""
 msgid "Mole's rock"
 msgstr ""
 
-#: src/badguy/mrbomb.cpp:68
+#: src/badguy/mrbomb.cpp:68 src/supertux/tux_outfit.cpp:120
 msgid "Classic"
 msgstr ""
 
@@ -1426,11 +1426,12 @@ msgstr ""
 #: src/supertux/menu/options_select_menu.cpp:45
 #: src/supertux/menu/profile_menu.cpp:121
 #: src/supertux/menu/profile_name_menu.cpp:45
-#: src/supertux/menu/records_menu.cpp:409
-#: src/supertux/menu/records_menu.cpp:479
-#: src/supertux/menu/records_menu.cpp:503
+#: src/supertux/menu/records_menu.cpp:413
+#: src/supertux/menu/records_menu.cpp:485
+#: src/supertux/menu/records_menu.cpp:509
 #: src/supertux/menu/sorted_contrib_menu.cpp:159
 #: src/supertux/menu/video_system_menu.cpp:52
+#: src/supertux/menu/wardrobe_menu.cpp:197
 #: src/supertux/menu/web_asset_menu.cpp:48
 #: src/supertux/menu/worldmap_cheat_apply_menu.cpp:39
 #: src/supertux/menu/worldmap_cheat_menu.cpp:57
@@ -2216,6 +2217,7 @@ msgid "Only on exit"
 msgstr ""
 
 #: src/editor/particle_editor.cpp:224 src/object/custom_particle_system.cpp:523
+#: src/supertux/menu/wardrobe_menu.cpp:189
 msgid "Never"
 msgstr ""
 
@@ -2941,6 +2943,7 @@ msgid "Delete if off-screen"
 msgstr ""
 
 #: src/object/custom_particle_system.cpp:523
+#: src/supertux/menu/wardrobe_menu.cpp:189
 msgid "Always"
 msgstr ""
 
@@ -3888,28 +3891,28 @@ msgstr ""
 msgid "Unknown object"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:144
+#: src/supertux/levelintro.cpp:142
 msgid "contributed by {}"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:182 src/supertux/statistics.cpp:186
+#: src/supertux/levelintro.cpp:185 src/supertux/statistics.cpp:186
 msgid "Best Level Statistics"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:191 src/supertux/museum.cpp:384
+#: src/supertux/levelintro.cpp:194 src/supertux/museum.cpp:384
 #: src/supertux/statistics.cpp:325
 msgid "Coins"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:197 src/supertux/statistics.cpp:353
+#: src/supertux/levelintro.cpp:200 src/supertux/statistics.cpp:353
 msgid "Secrets"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:203
+#: src/supertux/levelintro.cpp:206
 msgid "Best time"
 msgstr ""
 
-#: src/supertux/levelintro.cpp:207
+#: src/supertux/levelintro.cpp:210
 msgid "Level target time"
 msgstr ""
 
@@ -5142,7 +5145,7 @@ msgstr ""
 msgid "Manage Assets"
 msgstr ""
 
-#: src/supertux/menu/main_menu.cpp:69 src/supertux/menu/records_menu.cpp:369
+#: src/supertux/menu/main_menu.cpp:69 src/supertux/menu/records_menu.cpp:371
 msgid "Records"
 msgstr ""
 
@@ -5318,12 +5321,12 @@ msgid "Then"
 msgstr ""
 
 #: src/supertux/menu/museum_menu.cpp:338 src/supertux/menu/museum_menu.cpp:478
-#: src/supertux/menu/museum_menu.cpp:480 src/supertux/menu/records_menu.cpp:178
-#: src/supertux/menu/records_menu.cpp:225
+#: src/supertux/menu/museum_menu.cpp:480 src/supertux/menu/records_menu.cpp:180
+#: src/supertux/menu/records_menu.cpp:227
 msgid "{} of {}"
 msgstr ""
 
-#: src/supertux/menu/museum_menu.cpp:428 src/supertux/menu/records_menu.cpp:405
+#: src/supertux/menu/museum_menu.cpp:428 src/supertux/menu/records_menu.cpp:407
 msgid "Museum"
 msgstr ""
 
@@ -6103,70 +6106,74 @@ msgstr ""
 msgid "An error occurred while creating the profile."
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:181
-#: src/supertux/menu/records_menu.cpp:226
+#: src/supertux/menu/records_menu.cpp:183
+#: src/supertux/menu/records_menu.cpp:228
 msgid "perfect"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:214
+#: src/supertux/menu/records_menu.cpp:216
 msgid "A doll lights up when its world is perfect."
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:358
+#: src/supertux/menu/records_menu.cpp:360
 msgid "{} of {} solved"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:393
-#: src/supertux/menu/records_menu.cpp:397
+#: src/supertux/menu/records_menu.cpp:395
+#: src/supertux/menu/records_menu.cpp:399
 msgid "Finish the story to unlock"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:401
-#: src/supertux/menu/records_menu.cpp:436
+#: src/supertux/menu/records_menu.cpp:403
+#: src/supertux/menu/records_menu.cpp:442
 msgid "Collected"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:402
-#: src/supertux/menu/records_menu.cpp:437
+#: src/supertux/menu/records_menu.cpp:404
+#: src/supertux/menu/records_menu.cpp:443
 msgid "{} coins, {} secrets, {} Tux Dolls"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:407
+#: src/supertux/menu/records_menu.cpp:408
+msgid "Wardrobe ({} of {} colors)"
+msgstr ""
+
+#: src/supertux/menu/records_menu.cpp:411
 msgid "Achievements ({} of {})"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:433
+#: src/supertux/menu/records_menu.cpp:439
 msgid "Solved"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:434
+#: src/supertux/menu/records_menu.cpp:440
 msgid "{} of {} solved, {} perfect"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:456 src/supertux/statistics.cpp:301
+#: src/supertux/menu/records_menu.cpp:462 src/supertux/statistics.cpp:301
 msgid "Best"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:456 src/worldmap/level_tile.cpp:153
+#: src/supertux/menu/records_menu.cpp:462 src/worldmap/level_tile.cpp:153
 #: src/worldmap/level_tile.hpp:35
 msgid "Level"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:456
+#: src/supertux/menu/records_menu.cpp:462
 msgid "Target"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:470
+#: src/supertux/menu/records_menu.cpp:476
 msgid "No finished levels here yet. Go set a record!"
 msgstr ""
 
-#: src/supertux/menu/records_menu.cpp:475
+#: src/supertux/menu/records_menu.cpp:481
 msgid "{} more level is waiting for you."
 msgid_plural "{} more levels are waiting for you."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/supertux/menu/records_menu.cpp:491
+#: src/supertux/menu/records_menu.cpp:497
 msgid "Achievements"
 msgstr ""
 
@@ -6184,6 +6191,36 @@ msgstr ""
 
 #: src/supertux/menu/video_system_menu.cpp:61
 msgid "Restart game for the changes to take effect"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:133
+msgid "Locked. Hint: "
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:157
+#: src/supertux/menu/wardrobe_menu.cpp:166
+msgid "Locked"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:157
+msgid "Worn"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:182
+msgid "Wardrobe"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:188
+msgid "Santa Hat"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:189
+msgid "Auto (December)"
+msgstr ""
+
+#: src/supertux/menu/wardrobe_menu.cpp:190
+msgid ""
+"Auto wears the hat from December 6th to 31st, just like the title screen."
 msgstr ""
 
 #: src/supertux/menu/web_asset_menu.cpp:42
@@ -6364,6 +6401,58 @@ msgid ""
 "This game comes with ABSOLUTELY NO WARRANTY. This is free software, and you "
 "are welcome to\n"
 "redistribute it under certain conditions; see the license file for details.\n"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:114
+msgid "Glacier"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:115
+msgid "Berry"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:116
+msgid "Meadow"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:117
+msgid "Ember"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:118
+msgid "Twilight"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:119
+msgid "Classic 0.1"
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:127
+msgid "Cool, calm and a little frosty."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:128
+msgid "Fresh from the berry patch. Stains not included."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:129
+msgid "Blends right in with the forest. Mostly."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:130
+msgid "Hot stuff. Does not actually set anything on fire."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:131
+msgid "For penguins who stay up past sunset."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:132
+msgid "The old-school look: pitch-black feathers and a lemon-yellow beak."
+msgstr ""
+
+#: src/supertux/tux_outfit.cpp:133
+msgid "The original. Tux has been rocking this look for years."
 msgstr ""
 
 #: src/trigger/climbable.hpp:45

@@ -28,6 +28,7 @@ images/background/misc/clouds.png
 images/background/misc/moon_glow.png
 images/background/misc/skybox_stars.png
 images/background/misc/transparent_up.png
+images/creatures/tux/santahat/big/stand.png
 images/creatures/tux/small/jump-0.png
 images/creatures/tux/small/jump-3.png
 images/creatures/tux/small/jump-4.png

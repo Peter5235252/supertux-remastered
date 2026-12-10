@@ -82,7 +82,7 @@ and quits. `SUPERTUX_GPU_STATS=N` additionally logs (`GPUSTATS`) per-frame rende
 A config for the run goes in `<userdir>/config` before starting (for example
 `(supertux-config (accessibility (colorblind_mode 2) (text_scale 150)))`).
 `SUPERTUX_AUTOTEST_KEYS="Down,Down,Down,Return,Right,Return"` presses one SDL key name every 15 drawn
-frames (`None` is a pause), so a screenshot can show a menu: with the title screen and
+frames (`None` is a pause; `+Down` holds a key until a later `-Down`), so a screenshot can show a menu: with the title screen and
 `SUPERTUX_AUTOTEST_FRAMES=190`, `Down,Down,Down,Return,Right,Right,Right,Right,Right,Return` opens
 Options > Accessibility. Levels started from the command line use a dummy savegame, so they have
 no coin/time HUD; the HUD only shows in levels entered from a world map.

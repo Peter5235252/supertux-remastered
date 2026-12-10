@@ -23,7 +23,7 @@
 
 /** The Records screen: the Tux Doll shelf, levels solved per world (each opens that world's
  *  details and best times), the Tux Doll total, the achievements and the Museum (jukebox and
- *  "Then and Now" gallery). */
+ *  "Then and Now" gallery) and the Wardrobe (Santa hat and Tux colors). */
 class RecordsMenu final : public Menu
 {
 public:
@@ -34,7 +34,8 @@ public:
 private:
   enum {
     MNID_ACHIEVEMENTS = 1000,
-    MNID_MUSEUM = 1001 // world rows use their index as id
+    MNID_MUSEUM = 1001,
+    MNID_WARDROBE = 1002 // world rows use their index as id
   };
 
   std::shared_ptr<records::Data> m_data;

@@ -464,6 +464,10 @@ Config::load()
   if (config_mapping.get("museum", museum_section))
     museum::read_store(*museum_section, museum_heard);
 
+  std::optional<ReaderCollection> wardrobe_section;
+  if (config_mapping.get("wardrobe", wardrobe_section))
+    outfit::read_store(*wardrobe_section, outfit);
+
   check_values();
   m_initial = false;
 }
@@ -660,6 +664,10 @@ Config::save()
   museum::write_store(writer, museum_heard);
   writer.end_list("museum");
 
+  writer.start_list("wardrobe");
+  outfit::write_store(writer, outfit);
+  writer.end_list("wardrobe");
+
   writer.start_list("editor");
   {
     writer.write("autosave_frequency", editor_autosave_frequency);
@@ -707,5 +715,5 @@ Config::is_christmas() const
   const std::tm* now = std::localtime(&time);
 
   /* Activate Christmas mode from Dec 6th until Dec 31st. */
-  return now->tm_mday >= 6 && now->tm_mon == 11;
+  return outfit::is_santa_season(now->tm_mon, now->tm_mday);
 }

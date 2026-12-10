@@ -663,7 +663,8 @@ ScreenManager::autotest_note_frame_drawn()
 
   // SUPERTUX_AUTOTEST_KEYS="Down,Return,Escape,..." presses one key (SDL key
   // name) every 15 drawn frames from frame 15 on, so a smoke run can open a
-  // menu before the screenshot. Unset: nothing happens.
+  // menu before the screenshot. A token "+Key" presses and holds the key, "-Key"
+  // releases it. Unset: nothing happens.
   static const std::vector<std::string> keys = []{
     std::vector<std::string> result;
     if (const char* v = std::getenv("SUPERTUX_AUTOTEST_KEYS"))
@@ -685,32 +686,37 @@ ScreenManager::autotest_note_frame_drawn()
     }
     return result;
   }();
+  // A name with a leading '+' only presses the key and keeps it held ("+Down" ducks), and
+  // "-Down" lets it go again: that is how a run can hold a direction or the jump key.
+  const auto key_event = [&](size_t index, bool first_half) {
+    std::string name = keys[index];
+    const bool hold = !name.empty() && name[0] == '+';
+    const bool release = !name.empty() && name[0] == '-';
+    const bool plain = !hold && !release;
+    if (!plain)
+      name.erase(0, 1);
+    // A plain name is pressed now and released a few frames later; "+" and "-" act once, now.
+    if (!first_half && !plain)
+      return;
+    const SDL_Keycode key = SDL_GetKeyFromName(name.c_str());
+    if (key == SDLK_UNKNOWN)
+      return;
+    const bool down = first_half && !release;
+    SDL_Event ev{};
+    ev.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+    ev.key.key = key;
+    ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
+    ev.key.down = down;
+    SDL_PushEvent(&ev);
+  };
   if (!keys.empty() && drawn % 15 == 0 && static_cast<size_t>(drawn / 15) <= keys.size())
   {
-    const SDL_Keycode key = SDL_GetKeyFromName(keys[static_cast<size_t>(drawn / 15 - 1)].c_str());
-    if (key != SDLK_UNKNOWN)
-    {
-      SDL_Event ev{};
-      ev.type = SDL_EVENT_KEY_DOWN;
-      ev.key.key = key;
-      ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
-      ev.key.down = true;
-      SDL_PushEvent(&ev);
-    }
+    key_event(static_cast<size_t>(drawn / 15 - 1), true);
   }
   else if (!keys.empty() && drawn % 15 == 3 && drawn / 15 >= 1 && static_cast<size_t>(drawn / 15) <= keys.size())
   {
     // Release a few frames later: a press and release in one frame is not seen as a press.
-    const SDL_Keycode key = SDL_GetKeyFromName(keys[static_cast<size_t>(drawn / 15 - 1)].c_str());
-    if (key != SDLK_UNKNOWN)
-    {
-      SDL_Event ev{};
-      ev.type = SDL_EVENT_KEY_UP;
-      ev.key.key = key;
-      ev.key.scancode = SDL_GetScancodeFromKey(key, nullptr);
-      ev.key.down = false;
-      SDL_PushEvent(&ev);
-    }
+    key_event(static_cast<size_t>(drawn / 15 - 1), false);
   }
 
   if (drawn < wanted)

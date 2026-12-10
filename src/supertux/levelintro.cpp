@@ -26,7 +26,9 @@
 #include "supertux/gameconfig.hpp"
 #include "supertux/level.hpp"
 #include "supertux/player_status.hpp"
+#include "object/tux_hat.hpp"
 #include "supertux/resources.hpp"
+#include "supertux/tux_outfit.hpp"
 #include "supertux/screen_manager.hpp"
 #include "supertux/sector.hpp"
 #include "util/gettext.hpp"
@@ -41,7 +43,7 @@ LevelIntro::LevelIntro(const Level& level, const Statistics* best_level_statisti
   m_level(level),
   m_best_level_statistics(best_level_statistics),
   m_player_sprite(),
-  m_santa_sprite(),
+  m_hat(),
   m_player_sprite_py(),
   m_player_sprite_vy(),
   m_player_sprite_jump_timer(),
@@ -85,11 +87,7 @@ LevelIntro::update(float dt_sec, const Controller& controller)
         && !InputManager::current()->m_uses_keyboard[i] && i != 0)
       continue;
 
-    auto bonus_prefix = m_player_status.get_bonus_prefix(i);
-    if (m_player_status.bonus[i] == BONUS_FIRE && g_config->is_christmas())
-    {
-      bonus_prefix = "big";
-    }
+    const auto bonus_prefix = m_player_status.get_bonus_prefix(i);
 
     m_player_sprite_py[i] += m_player_sprite_vy[i] * dt_sec;
     m_player_sprite_vy[i] += 100 * dt_sec * Sector::get().get_gravity();
@@ -166,10 +164,15 @@ LevelIntro::draw(Compositor& compositor)
       Color(1.f, 1.f, 1.f));
 
     m_player_sprite[i]->set_color(power_color);
-    /*if (m_player_status.bonus[i] > GROWUP_BONUS) {
-      m_santa_sprite[i]->draw(context.color(), Vector((context.get_width() - m_player_sprite[i]->get_current_hitbox_width()) / 2 - offset,
-                                                  static_cast<float>(py) + m_player_sprite_py[i] - m_player_sprite[i]->get_current_hitbox_height()), LAYER_FOREGROUND1);
-    }*/
+    if (outfit::hat_worn_now())
+    {
+      if (!m_hat)
+        m_hat = std::make_unique<TuxHat>();
+      m_hat->draw(context.color(), *m_player_sprite[i],
+                  Vector((context.get_width() - m_player_sprite[i]->get_current_hitbox_width()) / 2 - offset,
+                         static_cast<float>(py) + m_player_sprite_py[i] - m_player_sprite[i]->get_current_hitbox_height()),
+                  LAYER_FOREGROUND1 + 1);
+    }
 
     context.transform().alpha = 1.f;
   }
@@ -235,27 +238,16 @@ LevelIntro::push_player()
     return;
   }
 
-  m_player_sprite.push_back(SpriteManager::current()->create("images/creatures/tux/tux.sprite"));
-  m_santa_sprite.push_back(SpriteManager::current()->create("images/creatures/tux/santahat.sprite"));
+  m_player_sprite.push_back(SpriteManager::current()->create(m_player_status.bonus[i] <= BONUS_GROWUP ?
+                                                                  outfit::tux_sprite_file(outfit::current_color()) : std::string(outfit::TUX_SPRITE_FILE)));
   m_player_sprite_py.push_back(0);
   m_player_sprite_vy.push_back(0);
   m_player_sprite_jump_timer.push_back(std::make_unique<Timer>());
 
   //Show appropriate tux animation for player status.
-  if (m_player_status.bonus[i] == BONUS_FIRE && g_config->is_christmas())
-  {
-    m_player_sprite[i]->set_action("big-walk-right");
-    m_santa_sprite[i]->set_action("default");
-  }
-  else
-  {
-    m_player_sprite[i]->set_action(m_player_status.get_bonus_prefix(i) + "-walk-right");
-  }
+  m_player_sprite[i]->set_action(m_player_status.get_bonus_prefix(i) + "-walk-right");
 
   m_player_sprite_jump_timer[i]->start(graphicsRandom.randf(5,10));
-
-  /* Set Tux powerup sprite action */
-  //m_santa_sprite[i]->set_action(m_player_sprite[i]->get_action());
 }
 
 void
@@ -268,7 +260,6 @@ LevelIntro::pop_player()
   }
 
   m_player_sprite.pop_back();
-  m_santa_sprite.pop_back();
   m_player_sprite_py.pop_back();
   m_player_sprite_vy.pop_back();
   m_player_sprite_jump_timer.pop_back();

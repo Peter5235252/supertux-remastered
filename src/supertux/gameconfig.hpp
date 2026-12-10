@@ -26,6 +26,7 @@
 #include "math/vector.hpp"
 #include "supertux/achievements.hpp"
 #include "supertux/museum.hpp"
+#include "supertux/tux_outfit.hpp"
 #include "video/drawing_context.hpp"
 #include "video/video_system.hpp"
 
@@ -170,6 +171,8 @@ public:
   achievements::Store achievements;
   /** Jukebox tracks heard, per profile (see supertux/museum.hpp). */
   museum::Store museum_heard;
+  /** Santa hat setting and Tux color, per profile (see supertux/tux_outfit.hpp). */
+  outfit::Store outfit;
 
   bool developer_mode;
   bool christmas_mode;

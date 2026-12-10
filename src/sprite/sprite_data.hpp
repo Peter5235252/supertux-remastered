@@ -86,6 +86,8 @@ private:
 
 private:
   const std::string m_filename;
+  /** "#recolor=..." when the sprite was requested as "file.sprite#recolor=...": passed on to every image. */
+  const std::string m_image_suffix;
   bool m_load_successful;
 
   typedef std::unordered_map<std::string, std::unique_ptr<Action>> Actions;

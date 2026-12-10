@@ -32,6 +32,7 @@
 #include "util/reader_mapping.hpp"
 #include "video/color.hpp"
 #include "video/gl.hpp"
+#include "video/recolor.hpp"
 #include "video/sampler.hpp"
 #include "video/sdl_surface.hpp"
 #include "video/texture.hpp"
@@ -79,6 +80,17 @@ GLenum string2filter(const std::string& text)
 
 SDLSurfacePtr create_image_surface(const std::string& filename)
 {
+  // "image.png#recolor=..." is the plain image with the body of a penguin recolored (video/recolor.hpp).
+  std::string base_filename;
+  Recolor recolor_params;
+  if (recolor::split_fragment(filename, base_filename, recolor_params))
+  {
+    SDLSurfacePtr plain = create_image_surface(base_filename);
+    SDL_Surface* raw = plain.release();
+    recolor::apply(raw, recolor_params);
+    return SDLSurfacePtr(raw);
+  }
+
   if (PHYSFS_exists(filename.c_str()))
     return SDLSurface::from_file(filename);
 

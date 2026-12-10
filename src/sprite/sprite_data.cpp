@@ -31,6 +31,7 @@
 #include "util/reader_mapping.hpp"
 #include "util/reader_object.hpp"
 #include "util/string_util.hpp"
+#include "video/recolor.hpp"
 #include "video/surface.hpp"
 #include "video/texture_manager.hpp"
 
@@ -68,7 +69,8 @@ SpriteData::Action::reset(SurfacePtr surface)
 
 
 SpriteData::SpriteData(const std::string& filename) :
-  m_filename(filename),
+  m_filename(filename.substr(0, filename.size() - recolor::fragment_of(filename).size())),
+  m_image_suffix(recolor::fragment_of(filename)),
   m_load_successful(false),
   actions()
 {
@@ -127,7 +129,7 @@ SpriteData::load()
   else
   {
     // Load single image
-    auto surface = Surface::from_file(m_filename);
+    auto surface = Surface::from_file(m_filename + m_image_suffix);
     if (!TextureManager::current()->last_load_successful())
       throw std::runtime_error("Cannot load image.");
 
@@ -371,7 +373,7 @@ SpriteData::parse_action(const ReaderMapping& mapping)
         max_h = std::max(max_w, static_cast<float>(h));
 
         auto surface = Surface::from_file(FileSystem::join(mapping.get_doc().get_directory(),
-                                                           arr[1].as_string()),
+                                                           arr[1].as_string()) + m_image_suffix,
                                           region);
         action->surfaces.push_back(surface);
       }
@@ -388,7 +390,7 @@ SpriteData::parse_action(const ReaderMapping& mapping)
       const bool need_size = action->hitbox_w < 1 || action->hitbox_h < 1;
       for (const auto& image : images)
       {
-        auto surface = Surface::from_file(FileSystem::join(mapping.get_doc().get_directory(), image));
+        auto surface = Surface::from_file(FileSystem::join(mapping.get_doc().get_directory(), image) + m_image_suffix);
         if (need_size)
         {
           max_w = std::max(max_w, static_cast<float>(surface->get_width()));

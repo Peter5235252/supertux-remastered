@@ -37,6 +37,7 @@
 #include "object/music_object.hpp"
 #include "object/particles.hpp"
 #include "object/portable.hpp"
+#include "object/tux_hat.hpp"
 #include "object/sprite_particle.hpp"
 #include "sprite/sprite.hpp"
 #include "sprite/sprite_manager.hpp"
@@ -48,6 +49,7 @@
 #include "supertux/resources.hpp"
 #include "supertux/sector.hpp"
 #include "supertux/tile.hpp"
+#include "supertux/tux_outfit.hpp"
 #include "trigger/climbable.hpp"
 #include "trigger/trigger_base.hpp"
 #include "video/surface.hpp"
@@ -206,8 +208,10 @@ Player::Player(PlayerStatus& player_status, const std::string& name_, int player
   m_jump_early_apex(false),
   m_on_ice(false),
   m_ice_this_frame(false),
-  //m_santahatsprite(SpriteManager::current()->create("images/creatures/tux/santahat.sprite")),
   m_multiplayer_arrow(SpriteManager::current()->create("images/engine/hud/arrowdown.png")),
+  m_hat(),
+  m_outfit_sprite_file(outfit::TUX_SPRITE_FILE),
+  m_outfit_sprite(nullptr),
   m_tag_timer(),
   m_tag_fade(nullptr),
   m_tag_alpha(1.f),
@@ -286,7 +290,6 @@ Player::Player(PlayerStatus& player_status, const std::string& name_, int player
   m_col.set_physic_hint(m_physic);
 
   m_sprite->set_angle(0.0f);
-  //m_santahatsprite->set_angle(0.0f);
 
   m_physic.reset();
 }
@@ -518,7 +521,6 @@ Player::update(float dt_sec)
       m_dir = (m_physic.get_velocity_x() >= 0.f) ? Direction::RIGHT : Direction::LEFT;
       m_water_jump = false;
       m_swimboosting = false;
-      //m_santahatsprite->set_angle(0.f);
     }
     m_no_water = true;
 
@@ -691,7 +693,6 @@ Player::update(float dt_sec)
       m_sliding = false;
       m_slidejumping = false;
     }
-    //m_santahatsprite->set_angle(0.f);
   }
 
   m_in_walljump_tile = false;
@@ -759,7 +760,6 @@ Player::update(float dt_sec)
       m_physic.set_velocity_x(0);
       if (!m_stone && !m_sliding) {
         m_sprite->set_angle(0.0f);
-        //m_santahatsprite->set_angle(0.0f);
       }
 
       // if controls are currently deactivated, we take care of standing up ourselves
@@ -828,12 +828,10 @@ Player::update(float dt_sec)
     if ((m_physic.get_velocity_x() == 0) && (m_physic.get_velocity_y() == 0))
     {
       m_sprite->pause_animation();
-      //m_santahatsprite->pause_animation();
     }
     else if (!m_growing)
     {
       m_sprite->resume_animation();
-      //m_santahatsprite->resume_animation();
     }
   }
 
@@ -1176,7 +1174,6 @@ Player::swim(float pointx, float pointy, bool boost)
   if (m_water_jump && !m_swimming && std::abs(m_physic.get_velocity_x()) < 10.f)
   {
     m_sprite->set_angle(math::degrees(m_swimming_angle));
-    //m_santahatsprite->set_angle(math::degrees(m_swimming_angle));
   }
   else
   {
@@ -1186,7 +1183,6 @@ Player::swim(float pointx, float pointy, bool boost)
                     math::degrees(math::PI + m_swimming_angle);
 
     m_sprite->set_angle(angle);
-    //m_santahatsprite->set_angle(angle);
 
     //Force the speed to point in the direction Tux is going unless Tux is being pushed by something else
     if (m_swimming && !m_water_jump && boost && m_boost == 0.f && !m_velocity_override)
@@ -1679,7 +1675,6 @@ Player::handle_input()
     if (!m_water_jump && !m_backflipping && !m_sliding)
     {
       m_sprite->set_angle(0);
-      //m_santahatsprite->set_angle(0);
     }
 
     if (!m_jump_early_apex) {
@@ -2180,6 +2175,8 @@ Player::draw(DrawingContext& context)
       ? "-right" : "-left";
   }
 
+  update_outfit();
+
   /* Set Tux sprite action */
   if (m_dying) {
     m_sprite->set_angle(0.0f);
@@ -2352,17 +2349,6 @@ Player::draw(DrawingContext& context)
     }
   }
 
-  /* Set Tux powerup sprite action */
-  if (g_config->is_christmas())
-  {
-    //TODO: Implement new santa hats
-    //m_santahatsprite->set_action(m_sprite->get_action());
-    /*if (m_santahatsprite->get_frames() == m_sprite->get_frames())
-    {
-      m_santahatsprite->set_frame(m_sprite->get_current_frame());
-      m_santahatsprite->set_frame_progress(m_sprite->get_current_frame_progress());
-    }*/
-  }
   /*
   // Tux is holding something
   if ((grabbed_object != 0 && physic.get_velocity_y() == 0) ||
@@ -2389,9 +2375,21 @@ Player::draw(DrawingContext& context)
   else if (m_dying)
     m_sprite->draw(context.color(), draw_pos, Sector::get().get_foremost_opaque_layer() + 1);
   else
+  {
     m_sprite->draw(context.color(), draw_pos, LAYER_OBJECTS + 1);
 
-  //TODO: Replace recoloring with proper costumes
+    if (wears_hat())
+    {
+      if (!m_hat)
+        m_hat = std::make_unique<TuxHat>();
+      // The hat is drawn after the sprite, so the power-up tint below (which only colors the
+      // sprite) leaves it red.
+      m_hat->draw(context.color(), *m_sprite, draw_pos, LAYER_OBJECTS + 2);
+    }
+  }
+
+  // Power-ups tint the whole sprite (the art is shared with big Tux); the Tux color chosen in the
+  // Wardrobe is already in the sprite's pixels, see update_outfit().
   Color power_color = (get_bonus() == BONUS_FIRE ? Color(1.f, 0.7f, 0.5f) :
     get_bonus() == BONUS_ICE ? Color(0.7f, 1.f, 1.f) :
     get_bonus() == BONUS_AIR ? Color(0.7f, 1.f, 0.5f) :
@@ -2403,6 +2401,45 @@ Player::draw(DrawingContext& context)
     bubble_sprite.first->draw(context.color(), bubble_sprite.second, LAYER_TILES - 5);
   }
   m_sprite->set_color(m_stone ? Color(1.f, 1.f, 1.f) : power_color);
+}
+
+void
+Player::update_outfit()
+{
+  // A sprite that something else installed (a level script, for example) is left alone.
+  if (m_sprite.get() != m_outfit_sprite)
+  {
+    m_outfit_sprite = nullptr;
+    m_outfit_sprite_file = outfit::TUX_SPRITE_FILE;
+  }
+  if (m_sprite_name != outfit::TUX_SPRITE_FILE)
+    return;
+
+  // The Tux color is for plain Tux (small and big). The power-up looks tint the body themselves, and a
+  // recolored body under them muddies the cue (a green Tux with a fire flower looks brown), so they
+  // keep the classic body.
+  const bool plain = get_bonus() == BONUS_NONE || get_bonus() == BONUS_GROWUP;
+  const std::string wanted = plain ? outfit::tux_sprite_file(outfit::current_color()) : std::string(outfit::TUX_SPRITE_FILE);
+  if (wanted == m_outfit_sprite_file)
+    return;
+
+  SpritePtr fresh = SpriteManager::current()->create(wanted);
+  if (!fresh->load_successful())
+    return;
+  fresh->set_action(m_sprite->get_action(), Sprite::LOOPS_CONTINUED);
+  fresh->set_frame(m_sprite->get_current_frame());
+  fresh->set_frame_progress(m_sprite->get_current_frame_progress());
+  fresh->set_angle(m_sprite->get_angle());
+  fresh->set_color(m_sprite->get_color());
+  m_sprite = std::move(fresh);
+  m_outfit_sprite = m_sprite.get();
+  m_outfit_sprite_file = wanted;
+}
+
+bool
+Player::wears_hat() const
+{
+  return !m_dying && !m_stone && outfit::hat_worn_now();
 }
 
 void
@@ -2613,7 +2650,6 @@ Player::kill(bool completely)
   m_boost = 0.f;
 
   m_sprite->set_angle(0.0f);
-  //m_santahatsprite->set_angle(0.0f);
 
   if (!completely && is_big()) {
     SoundManager::current()->play("sounds/hurt.wav", get_pos());
@@ -3026,7 +3062,6 @@ Player::stop_backflipping()
   m_backflipping = false;
   m_backflip_direction = 0;
   m_sprite->set_angle(0.0f);
-  //m_santahatsprite->set_angle(0.0f);
 }
 
 void

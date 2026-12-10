@@ -34,6 +34,7 @@
 class BadGuy;
 class Climbable;
 class Controller;
+class TuxHat;
 class CodeController;
 class Key;
 class Portable;
@@ -562,8 +563,17 @@ private:
   bool m_jump_early_apex;
   bool m_on_ice;
   bool m_ice_this_frame;
-  //SpritePtr m_santahatsprite;
   SpritePtr m_multiplayer_arrow;
+
+  // Cosmetics (supertux/tux_outfit.hpp): the Santa hat, and the sprite recolored for the chosen Tux color.
+  std::unique_ptr<TuxHat> m_hat;
+  std::string m_outfit_sprite_file; /**< Sprite file m_outfit_sprite was made from */
+  const Sprite* m_outfit_sprite; /**< The sprite update_outfit() installed; anything else replaced it */
+
+  /** Swaps in the recolored Tux sprite when the chosen color changed (keeps the animation going). */
+  void update_outfit();
+  /** The Santa hat is shown now: the setting and the date, and a Tux that is drawn upright and alive. */
+  bool wears_hat() const;
 
   // Multiplayer tag stuff (number displayed over the players)
   Timer m_tag_timer;

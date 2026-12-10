@@ -1,5 +1,14 @@
 # Fork Changelog
 
+## 2026-12 — Santa hat and Tux colors (batch D4)
+
+Details are in [docs/progress.md](docs/progress.md).
+
+- **Santa hat:** Tux wears a hat that follows his animations (small, big, ducking, sliding, swimming, climbing). It shows from December 6 to 31, like the title logo, or always or never. States with no head to wear it on hide it.
+- **Tux colors:** Classic plus six: Glacier from the start, Berry, Meadow, Ember and Twilight from achievements and the story, and "Classic 0.1" (black, lemon beak and feet) from finishing the Retro Vault. Belly, eyes, beak and feet stay put. Power-up Tux keeps the classic body so fire, ice, air and earth still read.
+- **Wardrobe:** a new screen under Records with a live preview, the hat setting and the colors. Saved per profile.
+- Existing art only. No gameplay change.
+
 ## 2026-12 — Nolok's Menagerie (batch D3)
 
 Details are in [docs/progress.md](docs/progress.md).
